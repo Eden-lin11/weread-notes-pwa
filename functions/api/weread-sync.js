@@ -43,6 +43,39 @@ function formatUnixDateCn(ts) {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
 
+function formatUnixDateTimeCn(ts) {
+  const v = Number(ts || 0);
+  if (!v || v <= 0) return "";
+  const d = new Date(v * 1000 + 8 * 3600 * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+
+function normalizePublishTime(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (m) return m[1];
+  const ym = s.match(/^(\d{4}-\d{2})/);
+  if (ym) return ym[1];
+  return cleanInline(s).slice(0, 20);
+}
+
+function formatWeReadRating(raw) {
+  const n = Number(raw || 0);
+  if (!n || n <= 0) return "";
+  if (n > 100) return `${(n / 10).toFixed(1)}%`;
+  return `${n}%`;
+}
+
+function convertWeReadStarToTenScale(star) {
+  const n = Number(star);
+  if (isNaN(n) || n <= 0) return "";
+  if (n <= 5) return (n * 2).toFixed(1);
+  if (n <= 100) return (n / 10).toFixed(1);
+  return "";
+}
+
 function formatDurationCn(sec) {
   const s = Math.max(0, Number(sec || 0));
   const totalMins = Math.floor(s / 60);
@@ -220,19 +253,28 @@ export async function onRequest(context) {
       });
     }
 
-    // Action 2: 同步单本书的完整元数据 + 划线 + 想法（严格遵循 export_weread_notes.ps1 匹配口径）
+    // Action 2: 同步单本书的完整元数据 + 划线 + 想法（严格遵循 weread-skills 接口规范）
     if (action === "book_sync") {
       const bookId = String(reqBody.bookId || "").trim();
       const nbMeta = reqBody.meta || {};
       if (!bookId) return jsonRes({ ok: false, error: "缺少 bookId" }, 400);
 
-      // 并发拉取单书的 4 个核心接口（共 4 次子请求，远低于 50 次上限）
-      const [readInfo, chapInfo, bmList, reviewRes] = await Promise.all([
+      // 并发拉取单书的 5 个核心接口（共 5 次子请求，并行不增加额外耗时，远低于 50 次上限）
+      const [bookInfo, readInfo, chapInfo, bmList, reviewRes] = await Promise.all([
+        callWeReadGateway(auth.apiKey, { api_name: "/book/info", bookId }, auth.secrets).catch(() => null),
         callWeReadGateway(auth.apiKey, { api_name: "/book/readinfo", bookId }, auth.secrets).catch(() => null),
         callWeReadGateway(auth.apiKey, { api_name: "/book/chapterinfo", bookId }, auth.secrets).catch(() => null),
         callWeReadGateway(auth.apiKey, { api_name: "/book/bookmarklist", bookId }, auth.secrets).catch(() => null),
         callWeReadGateway(auth.apiKey, { api_name: "/review/list/mine", bookid: bookId, count: 500, synckey: 0 }, auth.secrets).catch(() => null)
       ]);
+
+      // 若 readinfo 缺失时长或进度，兜底补一次 /book/getprogress
+      let progressInfo = null;
+      const hasReadTime = Number(readInfo?.readingTime || readInfo?.readDetail?.totalReadingTime || 0) > 0;
+      const hasProgress = readInfo?.readingProgress !== undefined && readInfo?.readingProgress !== null;
+      if (!hasReadTime || !hasProgress) {
+        progressInfo = await callWeReadGateway(auth.apiKey, { api_name: "/book/getprogress", bookId }, auth.secrets).catch(() => null);
+      }
 
       let revsAll = Array.isArray(reviewRes?.reviews) ? reviewRes.reviews : [];
       const totalRev = Number(reviewRes?.totalCount || revsAll.length);
@@ -246,48 +288,101 @@ export async function onRequest(context) {
         if (Array.isArray(rev2?.reviews)) revsAll = rev2.reviews;
       }
 
-      let wordCount = 0;
-      if (Array.isArray(chapInfo?.chapters)) {
+      // 1. 计算全书字数（优先 /book/info.wordCount，其次汇总 /book/chapterinfo 各章字数；万字保留 2 位小数）
+      let wordCount = Number(bookInfo?.wordCount || 0);
+      if (!wordCount && Array.isArray(chapInfo?.chapters)) {
         for (const c of chapInfo.chapters) {
           wordCount += Number(c.wordCount || 0);
         }
       }
       const importedWords = wordCount > 0 ? Number((wordCount / 10000).toFixed(2)) : "";
 
-      const rtSec = Number(readInfo?.readingTime || readInfo?.readDetail?.totalReadingTime || 0);
+      // 2. 分离整本书评与章节想法，提取个人评分与读完标记
+      const bms = Array.isArray(bmList?.updated) ? bmList.updated : [];
+      const chapterReviews = [];
+      const bookLevelReviews = [];
+      for (const r of revsAll) {
+        const rv = r?.review;
+        if (!rv) continue;
+        if (rv.type === 4 || !rv.chapterUid) bookLevelReviews.push(rv);
+        else chapterReviews.push(rv);
+      }
+      bookLevelReviews.sort((a, b) => Number(a.createTime || 0) - Number(b.createTime || 0));
+
+      const finishReview = bookLevelReviews.find((rv) => Number(rv.isFinish) === 1 || rv.isFinish === true);
+      let importedMyScore = "";
+      for (let i = bookLevelReviews.length - 1; i >= 0; i--) {
+        const s = convertWeReadStarToTenScale(bookLevelReviews[i].star);
+        if (s) { importedMyScore = s; break; }
+      }
+
+      // 3. 计算阅读时长、开读/读完/最近阅读日期、阅读天数、进度与状态
+      const progBook = progressInfo?.book || {};
+      const rtSec = Number(readInfo?.readingTime || readInfo?.readDetail?.totalReadingTime || progBook.recordReadingTime || 0);
       const durationMins = Math.floor(rtSec / 60);
-      const duration = formatDurationCn(rtSec);
-      const finishDate = formatUnixDateCn(readInfo?.finishedDate);
-      const startDate = formatUnixDateCn(readInfo?.readDetail?.beginReadingDate);
-      const progressRaw = readInfo?.readingProgress ?? nbMeta.readingProgress ?? 0;
+      const duration = rtSec > 0 ? formatDurationCn(rtSec) : "";
+      const finishDate = formatUnixDateCn(readInfo?.finishedDate)
+        || formatUnixDateCn(progBook.finishTime)
+        || (finishReview ? formatUnixDateCn(finishReview.createTime) : "");
+      const startDate = formatUnixDateCn(readInfo?.readingBookDate)
+        || formatUnixDateCn(readInfo?.readDetail?.beginReadingDate);
+      const lastReadDate = formatUnixDateCn(readInfo?.readDetail?.lastReadingDate)
+        || formatUnixDateCn(progBook.updateTime);
+      const readDays = Number(readInfo?.readDetail?.totalReadDay || 0) || "";
+      const progressRaw = readInfo?.readingProgress ?? progBook.progress ?? nbMeta.readingProgress ?? 0;
       const importedProgress = Number(progressRaw || 0);
-      const isFinished = Boolean(finishDate) || Number(readInfo?.markedStatus) === 4 || importedProgress >= 100;
+      const isFinished = Boolean(finishDate) || Number(readInfo?.markedStatus) === 4 || Number(nbMeta.markedStatus) === 4 || importedProgress >= 100;
 
       const bmBook = bmList?.book || {};
-      const title = cleanInline(nbMeta.title || bmBook.title || bookId);
-      const author = cleanInline(nbMeta.author || bmBook.author || "");
-      const coverUrl = String(nbMeta.coverUrl || bmBook.cover || "");
-      const wereadUrl = String(nbMeta.wereadUrl || bmBook.readerLink || bmBook.deepLink || "");
-      const isbn = String(nbMeta.isbn || bmBook.isbn || "");
-      const category = cleanInline(nbMeta.category || "");
+      const title = cleanInline(nbMeta.title || bookInfo?.title || bmBook.title || bookId);
+      const author = cleanInline(bookInfo?.author || nbMeta.author || bmBook.author || "");
+      const translator = cleanInline(bookInfo?.translator || "");
+      const publisher = cleanInline(bookInfo?.publisher || bmBook.publisher || "");
+      const publishTime = normalizePublishTime(bookInfo?.publishTime || bmBook.publishTime || "");
+      const intro = String(bookInfo?.intro || bmBook.intro || "").trim();
+      const coverUrl = String(bookInfo?.cover || nbMeta.coverUrl || bmBook.cover || "");
+      const wereadUrl = String(bookInfo?.readerLink || nbMeta.wereadUrl || bmBook.readerLink || bookInfo?.deepLink || bmBook.deepLink || "");
+      const isbn = String(bookInfo?.isbn || nbMeta.isbn || bmBook.isbn || "").trim();
+      const category = cleanInline(nbMeta.category || bookInfo?.category || "");
+      const wereadRating = formatWeReadRating(bookInfo?.newRating);
+      const wereadRatingCount = Number(bookInfo?.newRatingCount || 0) || "";
 
       const bookObj = {
+        bookId,
         title,
         author,
+        translator,
+        publisher,
+        publishTime,
+        intro,
         category,
         status: isFinished ? "读完" : "在读",
         duration,
         durationMins,
         startDate,
         finishDate,
+        lastReadDate,
+        readDays,
         isbn,
         wereadUrl,
         coverUrl,
+        wereadRating,
+        wereadRatingCount,
         importedWords,
+        importedMyScore,
         importedProgress: isFinished ? 100 : (importedProgress > 0 ? importedProgress : "")
       };
 
+      // 4. 构建章节映射
       const chapMap = new Map();
+      if (Array.isArray(chapInfo?.chapters)) {
+        for (const c of chapInfo.chapters) {
+          chapMap.set(String(c.chapterUid), {
+            idx: Number(c.chapterIdx || 0),
+            title: cleanInline(c.title || "")
+          });
+        }
+      }
       if (Array.isArray(bmList?.chapters)) {
         for (const c of bmList.chapters) {
           chapMap.set(String(c.chapterUid), {
@@ -306,16 +401,7 @@ export async function onRequest(context) {
         }
       }
 
-      const bms = Array.isArray(bmList?.updated) ? bmList.updated : [];
-      const chapterReviews = [];
-      const bookLevelReviews = [];
-      for (const r of revsAll) {
-        const rv = r?.review;
-        if (!rv) continue;
-        if (rv.type === 4 || !rv.chapterUid) bookLevelReviews.push(rv);
-        else chapterReviews.push(rv);
-      }
-
+      // 5. 配对划线与想法，并为每条划线与每条想法分别保留精确创建时间（YYYY-MM-DD HH:mm）
       const bmReviewMap = new Map();
       const standaloneReviews = [];
       for (const rv of chapterReviews) {
@@ -338,18 +424,23 @@ export async function onRequest(context) {
         }
       }
 
+      const nowStr = formatUnixDateTimeCn(Date.now() / 1000);
       const notesOut = [];
       for (const bm of bms) {
         const quote = String(bm.markText || "").trim();
         if (!quote) continue;
         const bmId = String(bm.bookmarkId);
         const chap = chapMap.get(String(bm.chapterUid))?.title || "";
-        const linkedRevs = bmReviewMap.get(bmId) || [];
+        const linkedRevs = (bmReviewMap.get(bmId) || [])
+          .slice()
+          .sort((a, b) => Number(a.createTime || 0) - Number(b.createTime || 0));
         const thought = linkedRevs
           .map((rv) => String(rv.content || "").trim())
           .filter(Boolean)
           .join("\n");
-        const createdAt = formatUnixDateCn(bm.createTime) || formatUnixDateCn(Date.now() / 1000);
+        const latestRevTs = linkedRevs.reduce((max, rv) => Math.max(max, Number(rv.createTime || 0)), 0);
+        const thoughtCreatedAt = latestRevTs > 0 ? formatUnixDateTimeCn(latestRevTs) : "";
+        const createdAt = formatUnixDateTimeCn(bm.createTime) || thoughtCreatedAt || nowStr;
         notesOut.push({
           id: `wr_api_${bookId}_bm_${bmId}`,
           book: title,
@@ -357,7 +448,8 @@ export async function onRequest(context) {
           quote,
           thought,
           createdAt,
-          updatedAt: createdAt
+          thoughtCreatedAt,
+          updatedAt: thoughtCreatedAt || createdAt
         });
       }
 
@@ -367,20 +459,26 @@ export async function onRequest(context) {
         if (!quote) continue;
         const chap = chapMap.get(String(rv.chapterUid))?.title || cleanInline(rv.chapterName || "");
         const rvId = String(rv.reviewId || `${rv.chapterUid}_${rv.createTime || Math.random()}`);
-        const createdAt = formatUnixDateCn(rv.createTime) || formatUnixDateCn(Date.now() / 1000);
+        const rvTime = formatUnixDateTimeCn(rv.createTime) || nowStr;
         notesOut.push({
           id: `wr_api_${bookId}_rv_${rvId}`,
           book: title,
           chapter: chap,
           quote,
           thought,
-          createdAt,
-          updatedAt: createdAt
+          createdAt: rvTime,
+          thoughtCreatedAt: thought ? rvTime : "",
+          updatedAt: rvTime
         });
       }
 
       const bookReviewText = bookLevelReviews
-        .map((rv) => String(rv.content || "").trim())
+        .map((rv) => {
+          const txt = String(rv.content || "").trim();
+          if (!txt) return "";
+          const dt = formatUnixDateCn(rv.createTime);
+          return bookLevelReviews.length > 1 && dt ? `[${dt}] ${txt}` : txt;
+        })
         .filter(Boolean)
         .join("\n\n");
 

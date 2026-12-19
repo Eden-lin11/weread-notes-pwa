@@ -1,5 +1,6 @@
 // sync-and-backup.js
-// 本地时间戳备份、电脑固定备份目录（File System Access API）与微信读书 Skills 一键增量同步（支持 BYOK）
+// 本地时间戳备份、电脑固定备份目录（File System Access API）、微信读书 Skills 一键增量同步（支持 BYOK）
+// 以及全量元数据回填、时间戳精度升级与本次导入/同步更新清单弹窗（支持一键快速整理）
 // 安全约束：SYNC_TOKEN 与 wr_weread_api_key 仅保存在独立 localStorage 键中，绝不写入 appPrefs 或任何导出的 .json 备份文件。
 
 (function initSyncAndBackupModule() {
@@ -17,6 +18,11 @@
   let _wereadSyncCancelled = false;
   let _wereadSyncAbortController = null;
 
+  // 本次同步/导入更新清单状态
+  let _lastImportDiffReport = null;
+  let _importDiffBookFilter = "all";
+  let _importDiffTypeFilter = "all"; // "all" | "thought" | "untagged"
+
   function _escHtml(str) {
     return String(str || "")
       .replace(/&/g, "&amp;")
@@ -24,6 +30,18 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function _escJsSingle(str) {
+    return String(str || "")
+      .replace(/\\/g, "\\\\")
+      .replace(/'/g, "\\'")
+      .replace(/\r/g, "")
+      .replace(/\n/g, "\\n");
+  }
+
+  function _escAttr(str) {
+    return encodeURIComponent(String(str || "")).replace(/'/g, "%27");
   }
 
   function _pad2(n) {
@@ -40,6 +58,50 @@
     if (b < 1024) return `${b} B`;
     if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
     return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function _hasTimePrecision(ts) {
+    return /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(String(ts || "").trim());
+  }
+
+  function _isValidDateLike(ts) {
+    return /^\d{4}-\d{2}-\d{2}/.test(String(ts || "").trim());
+  }
+
+  function _isMorePreciseTimestamp(incoming, existing) {
+    const inc = String(incoming || "").trim();
+    const cur = String(existing || "").trim();
+    if (!inc || !_isValidDateLike(inc)) return false;
+    if (!cur || !_isValidDateLike(cur)) return true;
+    if (_hasTimePrecision(inc) && !_hasTimePrecision(cur)) return true;
+    return false;
+  }
+
+  function _mergeBookReviewText(existingReview, incomingReview) {
+    const cur = String(existingReview || "").trim();
+    const inc = String(incomingReview || "").trim();
+    if (!inc) return { changed: false, value: cur };
+    if (!cur) return { changed: true, value: inc };
+
+    const norm = (s) =>
+      typeof normalizeForDedup === "function"
+        ? normalizeForDedup(s)
+        : String(s || "").replace(/\s+/g, "").toLowerCase();
+
+    const curNorm = norm(cur);
+    const incBlocks = inc
+      .split(/\n{2,}/)
+      .map((b) => b.trim())
+      .filter(Boolean);
+    const toAppend = [];
+    for (const blk of incBlocks) {
+      const blkNorm = norm(blk);
+      if (blkNorm && !curNorm.includes(blkNorm)) {
+        toAppend.push(blk);
+      }
+    }
+    if (!toAppend.length) return { changed: false, value: cur };
+    return { changed: true, value: `${cur}\n\n${toAppend.join("\n\n")}` };
   }
 
   // ==================== 1. SYNC_TOKEN 与 API Key 独立存储（绝不进入备份 JSON） ====================
@@ -178,7 +240,7 @@
   }
 
   function buildFullBackupPayload() {
-    // 严格只包含应用知识库状态；SYNC_TOKEN 存储在独立 localStorage 键中，绝不写入此处
+    // 严格只包含应用知识库状态；SYNC_TOKEN 与 API Key 存储在独立 localStorage 键中，绝不写入此处
     return {
       app: "weread-notes-backup",
       exportedAt: new Date().toISOString(),
@@ -491,7 +553,7 @@
     }
   }
 
-  // ==================== 4. 微信读书 Skills 按书增量同步（复用现有去重合并逻辑） ====================
+  // ==================== 4. 微信读书 Skills 按书增量同步 + 全量元数据回填 + 变更追踪 ====================
 
   function onWeReadSyncRangeChange() {
     const sel = document.getElementById("wereadSyncRange");
@@ -521,13 +583,20 @@
     if (!candidate) return null;
     const normCand = normalizeForDedup(candidate.title);
     const candUrl = String(candidate.wereadUrl || "").trim();
+    const candId = String(candidate.bookId || "").trim();
     for (const b of books) {
       if (!b) continue;
+      if (candId && b.bookId && String(b.bookId).trim() === candId) return b;
       if (b.title === candidate.title || (b.origTitle && b.origTitle === candidate.title)) return b;
       if (candUrl && b.wereadUrl && b.wereadUrl.trim() === candUrl) return b;
       if (normCand && (normalizeForDedup(b.title) === normCand || (b.origTitle && normalizeForDedup(b.origTitle) === normCand))) return b;
     }
     return null;
+  }
+
+  function _ensureBookEditBucket(title) {
+    bookEdits[title] = bookEdits[title] || { words: "", douban: "", myScore: "" };
+    return bookEdits[title];
   }
 
   function mergeIncrementalBooksAndNotes(incomingBooks, incomingNotes, bookReviewsByTitle = {}) {
@@ -537,9 +606,31 @@
     const existingByTitle = new Map();
     const existingByNormTitle = new Map();
     const existingByUrl = new Map();
+    const existingById = new Map();
+
+    const bookDiffMap = new Map();
+    const getOrCreateBookDiff = (title, defaultAction = "updated") => {
+      if (!bookDiffMap.has(title)) {
+        bookDiffMap.set(title, {
+          title,
+          action: defaultAction,
+          updatedFields: [],
+          newNoteCount: 0,
+          updatedNoteCount: 0
+        });
+      }
+      return bookDiffMap.get(title);
+    };
+    const markBookFieldUpdated = (title, fieldLabel) => {
+      const entry = getOrCreateBookDiff(title, "updated");
+      if (fieldLabel && !entry.updatedFields.includes(fieldLabel)) {
+        entry.updatedFields.push(fieldLabel);
+      }
+    };
 
     const indexBook = (b) => {
       if (!b) return;
+      if (b.bookId) existingById.set(String(b.bookId).trim(), b);
       if (b.title) {
         existingByTitle.set(b.title, b);
         existingByNormTitle.set(normalizeForDedup(b.title), b);
@@ -570,6 +661,7 @@
 
     activeIncomingBooks.forEach((nb) => {
       const exist =
+        (nb.bookId && existingById.get(String(nb.bookId).trim())) ||
         existingByTitle.get(nb.title) ||
         (nb.wereadUrl && existingByUrl.get(nb.wereadUrl.trim())) ||
         existingByNormTitle.get(normalizeForDedup(nb.title));
@@ -578,20 +670,56 @@
         if (nb.title && nb.title !== exist.title) existingByTitle.set(nb.title, exist);
         const isMod = modifiedBooks.includes(exist.title) || (exist.origTitle && modifiedBooks.includes(exist.origTitle));
         let changed = false;
+        const fieldsChanged = [];
 
-        if (!(exist.author || "").trim() && nb.author) { exist.author = nb.author; changed = true; }
-        if (!(exist.category || "").trim() && nb.category) { exist.category = nb.category; changed = true; }
-        if (!(exist.coverUrl || "").trim() && nb.coverUrl) { exist.coverUrl = nb.coverUrl; changed = true; }
-        if (!(exist.isbn || "").trim() && nb.isbn) { exist.isbn = nb.isbn; changed = true; }
-        if (!(exist.wereadUrl || "").trim() && nb.wereadUrl) {
-          exist.wereadUrl = nb.wereadUrl;
-          existingByUrl.set(nb.wereadUrl.trim(), exist);
+        const backfillStr = (prop, label) => {
+          const val = String(nb[prop] || "").trim();
+          if (!(String(exist[prop] || "").trim()) && val) {
+            exist[prop] = val;
+            changed = true;
+            if (label) fieldsChanged.push(label);
+            return true;
+          }
+          return false;
+        };
+
+        if (backfillStr("bookId", "")) {
+          existingById.set(String(exist.bookId).trim(), exist);
+        }
+        backfillStr("author", "作者");
+        backfillStr("translator", "译者");
+        backfillStr("publisher", "出版社");
+        backfillStr("publishTime", "出版时间");
+        backfillStr("intro", "简介");
+        backfillStr("category", "分类");
+        backfillStr("coverUrl", "封面");
+        backfillStr("isbn", "ISBN");
+        if (backfillStr("wereadUrl", "链接")) {
+          existingByUrl.set(exist.wereadUrl.trim(), exist);
+        }
+        backfillStr("startDate", "开读日期");
+        if (backfillStr("finishDate", "读完日期")) {
+          if (!isMod) exist.status = "读完";
+        }
+
+        const incLastRead = String(nb.lastReadDate || "").trim();
+        const curLastRead = String(exist.lastReadDate || "").trim();
+        if (incLastRead && (!curLastRead || incLastRead > curLastRead)) {
+          exist.lastReadDate = incLastRead;
           changed = true;
         }
-        if (!(exist.startDate || "").trim() && nb.startDate) { exist.startDate = nb.startDate; changed = true; }
-        if (!(exist.finishDate || "").trim() && nb.finishDate) {
-          exist.finishDate = nb.finishDate;
-          if (!isMod) exist.status = "读完";
+
+        const incReadDays = Number(nb.readDays || 0);
+        if (incReadDays > Number(exist.readDays || 0)) {
+          exist.readDays = incReadDays;
+          changed = true;
+          fieldsChanged.push("阅读天数");
+        }
+
+        backfillStr("wereadRating", "微信读书评分");
+        const incRatingCount = Number(nb.wereadRatingCount || 0);
+        if (incRatingCount > Number(exist.wereadRatingCount || 0)) {
+          exist.wereadRatingCount = incRatingCount;
           changed = true;
         }
 
@@ -599,74 +727,111 @@
           if (exist.status !== "读完" && nb.status === "读完") {
             exist.status = "读完";
             changed = true;
+            fieldsChanged.push("阅读状态");
           }
           if ((nb.durationMins || 0) > (exist.durationMins || 0)) {
             exist.duration = nb.duration;
             exist.durationMins = nb.durationMins;
             changed = true;
+            fieldsChanged.push("阅读时长");
           }
         }
 
-        if (nb.importedWords !== undefined && nb.importedWords !== "") {
-          bookEdits[exist.title] = bookEdits[exist.title] || { words: "", douban: "", myScore: "" };
-          if (bookEdits[exist.title].words === "" || bookEdits[exist.title].words === undefined) {
-            bookEdits[exist.title].words = nb.importedWords;
+        if (nb.importedWords !== undefined && nb.importedWords !== "" && Number(nb.importedWords) > 0) {
+          const edit = _ensureBookEditBucket(exist.title);
+          if (edit.words === "" || edit.words === undefined || edit.words === null) {
+            edit.words = nb.importedWords;
             changed = true;
+            fieldsChanged.push("总字数");
+          }
+        }
+
+        if (nb.importedMyScore !== undefined && nb.importedMyScore !== "" && nb.importedMyScore !== null) {
+          const edit = _ensureBookEditBucket(exist.title);
+          if (edit.myScore === "" || edit.myScore === undefined || edit.myScore === null) {
+            edit.myScore = nb.importedMyScore;
+            changed = true;
+            fieldsChanged.push("我的评分");
           }
         }
 
         if (exist.status === "读完") {
-          bookEdits[exist.title] = bookEdits[exist.title] || { words: "", douban: "", myScore: "" };
-          if (bookEdits[exist.title].progress !== "100") {
-            bookEdits[exist.title].progress = "100";
+          const edit = _ensureBookEditBucket(exist.title);
+          if (edit.progress !== "100") {
+            edit.progress = "100";
           }
         } else if (nb.importedProgress !== undefined && nb.importedProgress !== "") {
-          bookEdits[exist.title] = bookEdits[exist.title] || { words: "", douban: "", myScore: "" };
-          const curProg = Number(bookEdits[exist.title].progress || 0);
+          const edit = _ensureBookEditBucket(exist.title);
+          const curProg = Number(edit.progress || 0);
           const newProg = Number(nb.importedProgress || 0);
-          if (!bookEdits[exist.title].progress || (!isMod && newProg > curProg)) {
-            bookEdits[exist.title].progress = String(nb.importedProgress);
+          if (!edit.progress || (!isMod && newProg > curProg)) {
+            edit.progress = String(nb.importedProgress);
             changed = true;
+            fieldsChanged.push("阅读进度");
           }
         }
 
-        const revText = (bookReviewsByTitle && bookReviewsByTitle[nb.title]) ? String(bookReviewsByTitle[nb.title]).trim() : "";
+        const revText = String(
+          (bookReviewsByTitle && (bookReviewsByTitle[nb.title] || bookReviewsByTitle[exist.title])) ||
+          nb.bookReviewText ||
+          ""
+        ).trim();
         if (revText) {
-          bookEdits[exist.title] = bookEdits[exist.title] || { words: "", douban: "", myScore: "" };
-          if (!(bookEdits[exist.title].review || "").trim()) {
-            bookEdits[exist.title].review = revText;
+          const edit = _ensureBookEditBucket(exist.title);
+          const mergedRev = _mergeBookReviewText(edit.review, revText);
+          if (mergedRev.changed) {
+            edit.review = mergedRev.value;
             changed = true;
+            fieldsChanged.push("书评");
           }
         }
 
-        if (changed) enrichedBookCount++;
+        if (changed) {
+          enrichedBookCount++;
+          getOrCreateBookDiff(exist.title, "updated");
+          fieldsChanged.forEach((f) => markBookFieldUpdated(exist.title, f));
+        }
       } else if (!modifiedBooks.includes(nb.title)) {
-        const { importedProgress, importedWords, ...cleanBook } = nb;
+        const { importedProgress, importedWords, importedMyScore, bookReviewText, ...cleanBook } = nb;
         books.push(cleanBook);
         indexBook(cleanBook);
-        if (importedWords !== undefined && importedWords !== "") {
-          bookEdits[cleanBook.title] = bookEdits[cleanBook.title] || { words: "", douban: "", myScore: "" };
-          if (bookEdits[cleanBook.title].words === "" || bookEdits[cleanBook.title].words === undefined) {
-            bookEdits[cleanBook.title].words = importedWords;
+
+        if (importedWords !== undefined && importedWords !== "" && Number(importedWords) > 0) {
+          const edit = _ensureBookEditBucket(cleanBook.title);
+          if (edit.words === "" || edit.words === undefined || edit.words === null) {
+            edit.words = importedWords;
+          }
+        }
+        if (importedMyScore !== undefined && importedMyScore !== "" && importedMyScore !== null) {
+          const edit = _ensureBookEditBucket(cleanBook.title);
+          if (edit.myScore === "" || edit.myScore === undefined || edit.myScore === null) {
+            edit.myScore = importedMyScore;
           }
         }
         if (cleanBook.status === "读完") {
-          bookEdits[cleanBook.title] = bookEdits[cleanBook.title] || { words: "", douban: "", myScore: "" };
-          bookEdits[cleanBook.title].progress = "100";
+          const edit = _ensureBookEditBucket(cleanBook.title);
+          edit.progress = "100";
         } else if (importedProgress !== undefined && importedProgress !== "") {
-          bookEdits[cleanBook.title] = bookEdits[cleanBook.title] || { words: "", douban: "", myScore: "" };
-          if (!bookEdits[cleanBook.title].progress) {
-            bookEdits[cleanBook.title].progress = String(importedProgress);
+          const edit = _ensureBookEditBucket(cleanBook.title);
+          if (!edit.progress) {
+            edit.progress = String(importedProgress);
           }
         }
-        const revText = (bookReviewsByTitle && bookReviewsByTitle[nb.title]) ? String(bookReviewsByTitle[nb.title]).trim() : "";
+        const revText = String(
+          (bookReviewsByTitle && bookReviewsByTitle[nb.title]) ||
+          bookReviewText ||
+          ""
+        ).trim();
         if (revText) {
-          bookEdits[cleanBook.title] = bookEdits[cleanBook.title] || { words: "", douban: "", myScore: "" };
-          if (!(bookEdits[cleanBook.title].review || "").trim()) {
-            bookEdits[cleanBook.title].review = revText;
+          const edit = _ensureBookEditBucket(cleanBook.title);
+          const mergedRev = _mergeBookReviewText(edit.review, revText);
+          if (mergedRev.changed) {
+            edit.review = mergedRev.value;
           }
         }
         addedBookCount++;
+        const diffEntry = getOrCreateBookDiff(cleanBook.title, "added");
+        diffEntry.action = "added";
       }
     });
 
@@ -684,6 +849,7 @@
     let addedNoteCount = 0;
     let enrichedNoteCount = 0;
     let skippedDupNotes = 0;
+    const noteDiffs = [];
 
     (incomingNotes || []).forEach((nn) => {
       if (!nn || !nn.quote) return;
@@ -707,15 +873,47 @@
       const existNote = existingNoteByFp.get(fp) || existingNoteById.get(nn.id);
       if (existNote) {
         let noteChanged = false;
+        let thoughtAdded = false;
+
         if (!(existNote.thought || "").trim() && (nn.thought || "").trim()) {
           existNote.thought = nn.thought;
+          if (nn.thoughtCreatedAt) existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
+          noteChanged = true;
+          thoughtAdded = true;
+        } else if ((existNote.thought || "").trim() && _isMorePreciseTimestamp(nn.thoughtCreatedAt, existNote.thoughtCreatedAt)) {
+          existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
           noteChanged = true;
         }
+
         if (!(existNote.chapter || "").trim() && (nn.chapter || "").trim()) {
           existNote.chapter = nn.chapter;
           noteChanged = true;
         }
+
+        if (_isMorePreciseTimestamp(nn.createdAt, existNote.createdAt)) {
+          existNote.createdAt = nn.createdAt;
+          noteChanged = true;
+        }
+        if (nn.updatedAt && _isMorePreciseTimestamp(nn.updatedAt, existNote.updatedAt)) {
+          existNote.updatedAt = nn.updatedAt;
+          noteChanged = true;
+        }
+
         if (noteChanged) enrichedNoteCount++;
+        if (thoughtAdded) {
+          const bDiff = getOrCreateBookDiff(existNote.book || targetBookTitle, "updated");
+          bDiff.updatedNoteCount += 1;
+          noteDiffs.push({
+            id: existNote.id,
+            book: existNote.book || targetBookTitle,
+            chapter: existNote.chapter || "",
+            quote: existNote.quote,
+            thought: existNote.thought || "",
+            createdAt: existNote.createdAt || "",
+            thoughtCreatedAt: existNote.thoughtCreatedAt || "",
+            action: "thought_added"
+          });
+        }
         skippedDupNotes++;
         return;
       }
@@ -725,15 +923,361 @@
       existingNoteById.set(newNote.id, newNote);
       existingNoteByFp.set(fp, newNote);
       addedNoteCount++;
+
+      const bDiff = getOrCreateBookDiff(targetBookTitle, "updated");
+      bDiff.newNoteCount += 1;
+      noteDiffs.push({
+        id: newNote.id,
+        book: targetBookTitle,
+        chapter: newNote.chapter || "",
+        quote: newNote.quote,
+        thought: newNote.thought || "",
+        createdAt: newNote.createdAt || "",
+        thoughtCreatedAt: newNote.thoughtCreatedAt || "",
+        action: "added"
+      });
     });
+
+    const bookDiffs = Array.from(bookDiffMap.values());
 
     return {
       addedBookCount,
       enrichedBookCount,
       addedNoteCount,
       enrichedNoteCount,
-      skippedDupNotes
+      skippedDupNotes,
+      bookDiffs,
+      noteDiffs
     };
+  }
+
+  function _aggregateBookDiffs(targetMap, incomingDiffs) {
+    (incomingDiffs || []).forEach((bd) => {
+      if (!bd || !bd.title) return;
+      const cur = targetMap.get(bd.title);
+      if (!cur) {
+        targetMap.set(bd.title, {
+          title: bd.title,
+          action: bd.action || "updated",
+          updatedFields: [...(bd.updatedFields || [])],
+          newNoteCount: Number(bd.newNoteCount || 0),
+          updatedNoteCount: Number(bd.updatedNoteCount || 0)
+        });
+      } else {
+        if (bd.action === "added") cur.action = "added";
+        (bd.updatedFields || []).forEach((f) => {
+          if (!cur.updatedFields.includes(f)) cur.updatedFields.push(f);
+        });
+        cur.newNoteCount += Number(bd.newNoteCount || 0);
+        cur.updatedNoteCount += Number(bd.updatedNoteCount || 0);
+      }
+    });
+  }
+
+  // ==================== 4.5 本次同步/导入更新清单弹窗（含快速打标/挂入/提炼/编辑） ====================
+
+  function _refreshImportDiffTriggerBtn() {
+    const btn = document.getElementById("viewLastImportDiffBtn");
+    if (!btn) return;
+    const hasDiff = !!(
+      _lastImportDiffReport &&
+      ((_lastImportDiffReport.bookDiffs && _lastImportDiffReport.bookDiffs.length > 0) ||
+        (_lastImportDiffReport.noteDiffs && _lastImportDiffReport.noteDiffs.length > 0))
+    );
+    btn.classList.toggle("hidden", !hasDiff);
+    if (hasDiff) {
+      const nCount = _lastImportDiffReport.noteDiffs.length;
+      const bCount = _lastImportDiffReport.bookDiffs.length;
+      btn.textContent = nCount > 0 ? `📋 查看本次新增 (${nCount}条)` : `📋 查看本次更新 (${bCount}本)`;
+    }
+  }
+
+  function recordAndShowImportDiffReport(report, autoOpen = true) {
+    if (!report) return;
+    const bookDiffs = Array.isArray(report.bookDiffs) ? report.bookDiffs : [];
+    const noteDiffs = Array.isArray(report.noteDiffs) ? report.noteDiffs : [];
+    const hasChanges = bookDiffs.length > 0 || noteDiffs.length > 0;
+    if (!hasChanges) return;
+
+    _lastImportDiffReport = {
+      source: String(report.source || "导入 / 同步"),
+      timestamp: report.timestamp || _formatDateTimeReadable(Date.now()),
+      bookDiffs,
+      noteDiffs
+    };
+    _importDiffBookFilter = "all";
+    _importDiffTypeFilter = "all";
+    _refreshImportDiffTriggerBtn();
+
+    if (autoOpen) {
+      if (typeof closeSettingsModal === "function") closeSettingsModal();
+      openImportDiffModal();
+    }
+  }
+
+  function openImportDiffModal() {
+    const modal = document.getElementById("importDiffModal");
+    if (!modal) return;
+    if (!_lastImportDiffReport) {
+      showToast("暂无本次同步或导入的新增记录");
+      return;
+    }
+    renderImportDiffModal();
+    modal.classList.remove("hidden");
+    if (typeof pushNavState === "function") {
+      pushNavState({ tab: typeof currentTabName !== "undefined" ? currentTabName : "review", view: "modal-import-diff" });
+    }
+  }
+
+  function closeImportDiffModal() {
+    const modal = document.getElementById("importDiffModal");
+    if (modal) modal.classList.add("hidden");
+  }
+
+  function setImportDiffBookFilter(encodedBook) {
+    const val = encodedBook === "all" ? "all" : decodeURIComponent(encodedBook);
+    _importDiffBookFilter = (_importDiffBookFilter === val && val !== "all") ? "all" : val;
+    renderImportDiffModal();
+  }
+
+  function setImportDiffTypeFilter(mode) {
+    _importDiffTypeFilter = mode || "all";
+    renderImportDiffModal();
+  }
+
+  function openBookFromImportDiff(encodedBook) {
+    const title = decodeURIComponent(encodedBook || "");
+    closeImportDiffModal();
+    if (title && typeof openBookFromAnywhere === "function") {
+      openBookFromAnywhere(_escAttr(title));
+    }
+  }
+
+  function toggleImportDiffNoteTag(encodedNoteId, encodedTag) {
+    const noteId = decodeURIComponent(encodedNoteId || "");
+    const tag = decodeURIComponent(encodedTag || "");
+    if (!noteId || !tag) return;
+
+    noteEdits[noteId] = noteEdits[noteId] || { tags: [], extra: "" };
+    const curTags = Array.isArray(noteEdits[noteId].tags) ? [...noteEdits[noteId].tags] : [];
+    const idx = curTags.indexOf(tag);
+    if (idx >= 0) {
+      curTags.splice(idx, 1);
+    } else {
+      curTags.push(tag);
+    }
+    noteEdits[noteId].tags = curTags;
+
+    const ts = typeof nowStamp === "function" ? nowStamp() : _formatDateTimeReadable(Date.now());
+    noteEdits[noteId].updatedAt = ts;
+    if (Array.isArray(notes)) {
+      const liveNote = notes.find((n) => n && n.id === noteId);
+      if (liveNote) liveNote.updatedAt = ts;
+    }
+
+    if (typeof saveNoteEditsOnly === "function") saveNoteEditsOnly();
+    else if (typeof saveAll === "function") saveAll();
+
+    if (idx < 0 && typeof recordHabitAction === "function") {
+      recordHabitAction("note", noteId);
+    }
+
+    renderImportDiffModal();
+    if (typeof renderBooks === "function") renderBooks();
+    if (typeof renderVault === "function") renderVault();
+    if (typeof renderCarousel === "function") renderCarousel();
+    if (typeof renderWeeklyPipeline === "function") renderWeeklyPipeline();
+    if (typeof updateVaultOverviewCount === "function") updateVaultOverviewCount();
+  }
+
+  function _getLiveNoteForDiff(diffItem) {
+    if (!diffItem) return null;
+    if (Array.isArray(notes)) {
+      const found = notes.find((n) => n && n.id === diffItem.id);
+      if (found) return found;
+    }
+    return diffItem;
+  }
+
+  function renderImportDiffModal() {
+    if (!_lastImportDiffReport) return;
+    const titleEl = document.getElementById("importDiffModalTitle");
+    const summaryEl = document.getElementById("importDiffSummary");
+    const booksWrap = document.getElementById("importDiffBooksWrap");
+    const filterBar = document.getElementById("importDiffFilterBar");
+    const notesWrap = document.getElementById("importDiffNotesWrap");
+    if (!booksWrap || !filterBar || !notesWrap) return;
+
+    const { source, timestamp, bookDiffs, noteDiffs } = _lastImportDiffReport;
+    const addedBooks = bookDiffs.filter((b) => b.action === "added").length;
+    const updatedBooks = bookDiffs.filter((b) => b.action !== "added").length;
+    const newNotesCount = noteDiffs.filter((n) => n.action === "added").length;
+    const thoughtAddedCount = noteDiffs.filter((n) => n.action === "thought_added").length;
+
+    let taggedDoneCount = 0;
+    noteDiffs.forEach((nd) => {
+      const tags = (noteEdits && noteEdits[nd.id] && Array.isArray(noteEdits[nd.id].tags)) ? noteEdits[nd.id].tags : [];
+      if (tags.length > 0) taggedDoneCount++;
+    });
+
+    if (titleEl) titleEl.textContent = `📥 本次${source}更新清单`;
+    if (summaryEl) {
+      const parts = [];
+      if (addedBooks > 0) parts.push(`新增 <b>${addedBooks}</b> 本书`);
+      if (updatedBooks > 0) parts.push(`更新/补全 <b>${updatedBooks}</b> 本书`);
+      if (newNotesCount > 0) parts.push(`新增 <b>${newNotesCount}</b> 条划线/想法`);
+      if (thoughtAddedCount > 0) parts.push(`补充 <b>${thoughtAddedCount}</b> 条想法`);
+      const progressTxt = noteDiffs.length > 0
+        ? ` · 已打标整理 <b>${taggedDoneCount}/${noteDiffs.length}</b>`
+        : "";
+      summaryEl.innerHTML = `${_escHtml(timestamp)} · ${parts.join(" · ")}${progressTxt}`;
+    }
+
+    // 1. 书籍更新概览卡片
+    if (!bookDiffs.length) {
+      booksWrap.innerHTML = "";
+    } else {
+      booksWrap.innerHTML = `
+        <div style="font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">📚 涉及书籍（点击书卡可筛选下方新增笔记）</div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px;">
+          ${bookDiffs.map((bd) => {
+            const isSelected = _importDiffBookFilter === bd.title;
+            const encTitle = _escAttr(bd.title);
+            const badgeHtml = bd.action === "added"
+              ? `<span class="diff-badge-new">新书</span>`
+              : `<span class="diff-badge-upd">有更新</span>`;
+            const statBits = [];
+            if (bd.newNoteCount > 0) statBits.push(`+${bd.newNoteCount} 条笔记`);
+            if (bd.updatedNoteCount > 0) statBits.push(`+${bd.updatedNoteCount} 条想法`);
+            const fieldsStr = (bd.updatedFields && bd.updatedFields.length)
+              ? `补全：${bd.updatedFields.slice(0, 6).join("、")}${bd.updatedFields.length > 6 ? "等" : ""}`
+              : "";
+            return `
+              <div onclick="setImportDiffBookFilter('${encTitle}')" style="cursor: pointer; padding: 9px 11px; border-radius: 10px; border: 1.5px solid ${isSelected ? "#4f46e5" : "#e2e8f0"}; background: ${isSelected ? "#eef2ff" : "#f8fafc"}; transition: all .15s;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
+                  <div style="font-size: 13px; font-weight: 700; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${_escHtml(bd.title)}">《${_escHtml(bd.title)}》</div>
+                  ${badgeHtml}
+                </div>
+                <div style="font-size: 11.5px; color: #475569; line-height: 1.45;">
+                  ${statBits.length ? `<span style="font-weight: 600; color: #312e81;">${_escHtml(statBits.join(" · "))}</span>` : ""}
+                  ${statBits.length && fieldsStr ? " · " : ""}
+                  ${fieldsStr ? `<span>${_escHtml(fieldsStr)}</span>` : (!statBits.length ? "已入库" : "")}
+                </div>
+                <div style="margin-top: 6px; display: flex; justify-content: flex-end;">
+                  <button type="button" class="ghost" style="padding: 2px 8px; font-size: 11px;" onclick="event.stopPropagation(); openBookFromImportDiff('${encTitle}')">打开书页 →</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    // 2. 筛选栏
+    const booksWithNotes = [...new Set(noteDiffs.map((n) => n.book).filter(Boolean))];
+    if (!noteDiffs.length) {
+      filterBar.innerHTML = "";
+      notesWrap.innerHTML = `<div class="muted" style="font-size: 13px; padding: 14px; text-align: center; background: #f8fafc; border-radius: 10px; border: 1px dashed #cbd5e1;">本次主要是书籍元数据补全（出版社、字数、时长、日期或书评），没有新增划线或想法。</div>`;
+      return;
+    }
+
+    const typeButtons = [
+      { id: "all", label: `全部新增 (${noteDiffs.length})` },
+      { id: "thought", label: `仅带想法 (${noteDiffs.filter((n) => !!((_getLiveNoteForDiff(n)?.thought || "").trim())).length})` },
+      { id: "untagged", label: `未打标 (${noteDiffs.filter((n) => !(noteEdits && noteEdits[n.id] && noteEdits[n.id].tags && noteEdits[n.id].tags.length)).length})` }
+    ];
+
+    filterBar.innerHTML = `
+      ${typeButtons.map((tb) => `
+        <button type="button" class="${_importDiffTypeFilter === tb.id ? "" : "secondary"}" style="padding: 4px 10px; font-size: 12px;" onclick="setImportDiffTypeFilter('${tb.id}')">${tb.label}</button>
+      `).join("")}
+      ${booksWithNotes.length > 1 ? `
+        <span style="width: 1px; background: #e2e8f0; margin: 0 2px;"></span>
+        <button type="button" class="${_importDiffBookFilter === "all" ? "" : "ghost"}" style="padding: 4px 9px; font-size: 12px;" onclick="setImportDiffBookFilter('all')">全部书籍</button>
+        ${booksWithNotes.map((bt) => `
+          <button type="button" class="${_importDiffBookFilter === bt ? "" : "ghost"}" style="padding: 4px 9px; font-size: 12px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" onclick="setImportDiffBookFilter('${_escAttr(bt)}')" title="${_escHtml(bt)}">《${_escHtml(bt)}》</button>
+        `).join("")}
+      ` : ""}
+    `;
+
+    // 3. 新增划线/想法卡片列表（带快速整理操作）
+    const filteredNotes = noteDiffs.filter((nd) => {
+      if (_importDiffBookFilter !== "all" && nd.book !== _importDiffBookFilter) return false;
+      const live = _getLiveNoteForDiff(nd);
+      if (_importDiffTypeFilter === "thought" && !((live?.thought || "").trim())) return false;
+      if (_importDiffTypeFilter === "untagged") {
+        const t = (noteEdits && noteEdits[nd.id] && Array.isArray(noteEdits[nd.id].tags)) ? noteEdits[nd.id].tags : [];
+        if (t.length > 0) return false;
+      }
+      return true;
+    });
+
+    if (!filteredNotes.length) {
+      notesWrap.innerHTML = `<div class="muted" style="font-size: 13px; padding: 14px; text-align: center; background: #f8fafc; border-radius: 10px;">当前筛选条件下没有待显示的笔记 🎉</div>`;
+      return;
+    }
+
+    const rawPurposeTags = (typeof NOTE_PURPOSE_TAGS !== "undefined" && Array.isArray(NOTE_PURPOSE_TAGS))
+      ? NOTE_PURPOSE_TAGS
+      : [
+          { name: "洞察/观点", icon: "💡", desc: "" },
+          { name: "方法/实践", icon: "🚀", desc: "" },
+          { name: "知识/事实", icon: "📚", desc: "" },
+          { name: "金句/文采", icon: "✨", desc: "" },
+          { name: "阅读随记", icon: "🔇", mute: true, desc: "" }
+        ];
+    const purposeTags = rawPurposeTags
+      .map((item) =>
+        typeof item === "string"
+          ? { name: item, icon: "", desc: "", mute: false }
+          : { name: String(item?.name || ""), icon: String(item?.icon || ""), desc: String(item?.desc || ""), mute: !!item?.mute }
+      )
+      .filter((t) => t.name);
+
+    notesWrap.innerHTML = filteredNotes.map((nd) => {
+      const live = _getLiveNoteForDiff(nd) || nd;
+      const curTags = (noteEdits && noteEdits[live.id] && Array.isArray(noteEdits[live.id].tags)) ? noteEdits[live.id].tags : [];
+      const encId = _escAttr(live.id);
+      const actionBadge = nd.action === "thought_added"
+        ? `<span class="diff-badge-upd">补充想法</span>`
+        : `<span class="diff-badge-new">新增</span>`;
+      const hlTime = live.createdAt ? `<span>🕒 划线 ${_escHtml(live.createdAt)}</span>` : "";
+      const thTime = (live.thought && live.thoughtCreatedAt)
+        ? `<span class="thought-time-badge">💭 想法 ${_escHtml(live.thoughtCreatedAt)}</span>`
+        : "";
+      const linkedHtml = (typeof renderNoteLinkedBadgeHtml === "function") ? renderNoteLinkedBadgeHtml(live.id) : "";
+
+      return `
+        <div style="border: 1px solid ${curTags.length ? "#c7d2fe" : "#e2e8f0"}; background: ${curTags.length ? "#fafaff" : "#ffffff"}; border-radius: 12px; padding: 11px 13px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
+            <div style="font-size: 12.5px; font-weight: 700; color: #1e293b;">
+              《${_escHtml(live.book)}》${live.chapter ? ` <span style="font-weight: 400; color: #64748b;">· ${_escHtml(live.chapter)}</span>` : ""}
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              ${curTags.length ? `<span style="font-size: 11px; color: #15803d; font-weight: 600;">✓ 已打标</span>` : ""}
+              ${actionBadge}
+            </div>
+          </div>
+          ${(hlTime || thTime) ? `<div class="note-time-row" style="margin-bottom: 6px;">${hlTime}${thTime}</div>` : ""}
+          <div class="quote-box" style="margin: 6px 0; font-size: 13.5px;">${_escHtml(live.quote)}</div>
+          ${live.thought ? `<div class="thought-box" style="margin: 6px 0; font-size: 13px;">💭 当时想法：${_escHtml(live.thought)}</div>` : ""}
+          ${linkedHtml ? `<div style="margin: 4px 0 6px;">${linkedHtml}</div>` : ""}
+          <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e2e8f0; align-items: center;">
+            ${purposeTags.map((tagObj) => {
+              const active = curTags.includes(tagObj.name);
+              const label = tagObj.icon ? `${tagObj.icon} ${tagObj.name}` : tagObj.name;
+              const activeBg = tagObj.mute ? "#64748b" : "#4f46e5";
+              const activeBorder = tagObj.mute ? "#64748b" : "#4f46e5";
+              return `<button type="button" title="${_escHtml(tagObj.desc)}" onclick="toggleImportDiffNoteTag('${encId}', '${_escAttr(tagObj.name)}')" style="padding: 3px 8px; font-size: 11.5px; border-radius: 999px; border: 1px solid ${active ? activeBorder : "#cbd5e1"}; background: ${active ? activeBg : "#fff"}; color: ${active ? "#fff" : "#334155"}; cursor: pointer;">${_escHtml(label)}</button>`;
+            }).join("")}
+            <span style="flex: 1;"></span>
+            <button type="button" class="secondary" style="padding: 3px 8px; font-size: 11.5px;" onclick="if(typeof openAttachZettelModal==='function') openAttachZettelModal('${encId}')">📎 挂入</button>
+            <button type="button" class="secondary" style="padding: 3px 8px; font-size: 11.5px;" onclick="if(typeof openZettelFromNote==='function') openZettelFromNote('${encId}')">🧬 提炼</button>
+            <button type="button" class="ghost" style="padding: 3px 8px; font-size: 11.5px;" onclick="if(typeof openNoteEditModal==='function') openNoteEditModal('${encId}')">✏️ 编辑</button>
+          </div>
+        </div>
+      `;
+    }).join("");
   }
 
   async function _callWeReadSyncApi({ token, apiKey }, payload, signal) {
@@ -831,6 +1375,8 @@
     let totalEnrichedNotes = 0;
     let totalSkippedDupNotes = 0;
     const failedBooks = [];
+    const aggregatedBookDiffMap = new Map();
+    const aggregatedNoteDiffs = [];
 
     try {
       const nbRes = await _callWeReadSyncApi(
@@ -905,6 +1451,10 @@
             totalAddedNotes += merged.addedNoteCount;
             totalEnrichedNotes += merged.enrichedNoteCount;
             totalSkippedDupNotes += merged.skippedDupNotes;
+            _aggregateBookDiffs(aggregatedBookDiffMap, merged.bookDiffs);
+            if (Array.isArray(merged.noteDiffs) && merged.noteDiffs.length) {
+              aggregatedNoteDiffs.push(...merged.noteDiffs);
+            }
             processedBooks++;
 
             // 全量初始化模式：每完成 1 本立刻落盘保存数据并记录断点，防止切后台/断网丢进度
@@ -939,8 +1489,10 @@
         renderBooks();
         renderVault();
         if (typeof renderTrash === "function") renderTrash();
-        if (typeof selectedBook !== "undefined" && selectedBook && typeof renderBookDetail === "function") {
-          renderBookDetail();
+        const detailEl = document.getElementById("shelfDetailView");
+        const detailHeader = document.getElementById("detailBookHeader");
+        if (detailEl && !detailEl.classList.contains("hidden") && detailHeader && detailHeader.dataset.title && typeof openBookDetail === "function") {
+          openBookDetail(detailHeader.dataset.title, typeof bookDetailReturnContext !== "undefined" ? bookDetailReturnContext : null);
         }
       }
 
@@ -956,7 +1508,7 @@
       summaryParts.push(`新增 ${totalAddedBooks} 本书`);
       if (totalEnrichedBooks > 0) summaryParts.push(`补全 ${totalEnrichedBooks} 本书`);
       summaryParts.push(`新增 ${totalAddedNotes} 条笔记`);
-      if (totalEnrichedNotes > 0) summaryParts.push(`补全 ${totalEnrichedNotes} 条想法/章节`);
+      if (totalEnrichedNotes > 0) summaryParts.push(`补全 ${totalEnrichedNotes} 条想法/时间`);
       if (totalSkippedDupNotes > 0) summaryParts.push(`跳过 ${totalSkippedDupNotes} 条重复`);
       if (skippedShortBooks > 0) summaryParts.push(`略过 ${skippedShortBooks} 本短时未读完`);
       if (failedBooks.length > 0) summaryParts.push(`${failedBooks.length} 本拉取失败（已保留断点可续传）`);
@@ -967,6 +1519,15 @@
       const finalMsg = `${prefix}（本次处理 ${processedBooks}/${bookList.length} 本）：${summaryParts.join("，")}`;
       _setSyncProgressUI({ running: false, visible: true, text: finalMsg, percent: 100 });
       showToast(finalMsg);
+
+      const finalBookDiffs = Array.from(aggregatedBookDiffMap.values());
+      if (finalBookDiffs.length > 0 || aggregatedNoteDiffs.length > 0) {
+        recordAndShowImportDiffReport({
+          source: isAllMode ? "微信读书全量同步" : (isKeywordSearch ? `微信读书同步「${keyword}」` : "微信读书增量同步"),
+          bookDiffs: finalBookDiffs,
+          noteDiffs: aggregatedNoteDiffs
+        }, true);
+      }
     } catch (err) {
       if (_wereadSyncCancelled || (err && err.name === "AbortError")) {
         _setSyncProgressUI({ running: false, visible: true, text: "已停止增量同步", percent: 100 });
@@ -1074,7 +1635,8 @@
           chapter: activeHighlight.chapter,
           quote: q,
           thought: "",
-          createdAt: activeHighlight.createdAt || ""
+          createdAt: activeHighlight.createdAt || "",
+          thoughtCreatedAt: ""
         });
       }
       activeHighlight = null;
@@ -1089,14 +1651,16 @@
           chapter: activeThought.chapter,
           quote: orig,
           thought: th,
-          createdAt: activeThought.createdAt || ""
+          createdAt: activeThought.createdAt || "",
+          thoughtCreatedAt: activeThought.createdAt || ""
         });
       } else if (th) {
         rawItems.push({
           chapter: activeThought.chapter,
           quote: th,
           thought: "",
-          createdAt: activeThought.createdAt || ""
+          createdAt: activeThought.createdAt || "",
+          thoughtCreatedAt: ""
         });
       }
       activeThought = null;
@@ -1199,6 +1763,9 @@
         if (item.thought) {
           if (!existing.thought) existing.thought = item.thought;
           else if (!existing.thought.includes(item.thought)) existing.thought = `${existing.thought}\n${item.thought}`;
+          if (item.thoughtCreatedAt && !existing.thoughtCreatedAt) {
+            existing.thoughtCreatedAt = item.thoughtCreatedAt;
+          }
         }
         if (!existing.chapter && item.chapter) existing.chapter = item.chapter;
         if (item.createdAt && (!existing.createdAt || existing.createdAt === todayStr)) {
@@ -1215,6 +1782,7 @@
         quote: item.quote,
         thought: item.thought || "",
         createdAt: dateVal,
+        thoughtCreatedAt: item.thoughtCreatedAt || "",
         updatedAt: dateVal
       };
       mergedMap.set(normKey, noteObj);
@@ -1325,12 +1893,21 @@
     if (merged.addedBookCount > 0) parts.push(`新增 ${merged.addedBookCount} 本书`);
     if (merged.enrichedBookCount > 0) parts.push(`补全 ${merged.enrichedBookCount} 本书`);
     parts.push(`新增 ${merged.addedNoteCount} 条笔记`);
-    if (merged.enrichedNoteCount > 0) parts.push(`补全 ${merged.enrichedNoteCount} 条想法/章节`);
+    if (merged.enrichedNoteCount > 0) parts.push(`补全 ${merged.enrichedNoteCount} 条想法/时间`);
     if (merged.skippedDupNotes > 0) parts.push(`跳过 ${merged.skippedDupNotes} 条重复`);
 
     const msg = `✅ 已导入《${parsed.book.title}》：${parts.join("，")}`;
     if (statusEl) statusEl.textContent = msg;
     showToast(msg);
+
+    if ((merged.bookDiffs && merged.bookDiffs.length > 0) || (merged.noteDiffs && merged.noteDiffs.length > 0)) {
+      recordAndShowImportDiffReport({
+        source: "微信读书粘贴导入",
+        bookDiffs: merged.bookDiffs || [],
+        noteDiffs: merged.noteDiffs || []
+      }, true);
+    }
+
     return { ok: true, bookTitle: parsed.book.title, ...merged };
   }
 
@@ -1366,6 +1943,15 @@
   window.cancelWeReadSync = cancelWeReadSync;
   window.mergeIncrementalBooksAndNotes = mergeIncrementalBooksAndNotes;
 
+  window.recordAndShowImportDiffReport = recordAndShowImportDiffReport;
+  window.openImportDiffModal = openImportDiffModal;
+  window.closeImportDiffModal = closeImportDiffModal;
+  window.renderImportDiffModal = renderImportDiffModal;
+  window.setImportDiffBookFilter = setImportDiffBookFilter;
+  window.setImportDiffTypeFilter = setImportDiffTypeFilter;
+  window.openBookFromImportDiff = openBookFromImportDiff;
+  window.toggleImportDiffNoteTag = toggleImportDiffNoteTag;
+
   window.parseWeReadNativeExportText = parseWeReadNativeExportText;
   window.pasteWeReadNotesFromClipboard = pasteWeReadNotesFromClipboard;
   window.clearPastedWeReadNotes = clearPastedWeReadNotes;
@@ -1375,9 +1961,11 @@
     document.addEventListener("DOMContentLoaded", () => {
       syncSyncTokenToUI();
       refreshLocalDirBackupUI();
+      _refreshImportDiffTriggerBtn();
     });
   } else {
     syncSyncTokenToUI();
     refreshLocalDirBackupUI();
+    _refreshImportDiffTriggerBtn();
   }
 })();

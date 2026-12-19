@@ -1867,6 +1867,41 @@
       background: linear-gradient(90deg, #4f46e5, #0ea5e9);
       transition: width 0.2s ease;
     }
+    .note-time-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11.5px;
+      color: #64748b;
+      margin: 4px 0 8px;
+    }
+    .thought-time-badge {
+      display: inline-block;
+      margin-left: 6px;
+      font-size: 11px;
+      font-weight: 400;
+      color: #64748b;
+    }
+    .diff-badge-new {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+      font-size: 11px;
+      font-weight: 600;
+      margin-right: 5px;
+    }
+    .diff-badge-upd {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #e0e7ff;
+      color: #3730a3;
+      font-size: 11px;
+      font-weight: 600;
+      margin-right: 5px;
+    }
   </style>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#2563eb" />
@@ -2284,6 +2319,7 @@
           <input type="text" id="wereadSyncKeyword" class="hidden" placeholder="输入书名关键词..." style="flex: 1; font-size: 12.5px;" />
         </div>
         <div class="row" style="gap: 6px; justify-content: flex-end; flex-wrap: wrap;">
+          <button type="button" id="viewLastImportDiffBtn" class="ghost hidden" onclick="openImportDiffModal()" style="padding: 6px 10px; font-size: 12px;">📋 查看本次新增</button>
           <button type="button" id="wereadSyncClearCheckpointBtn" class="ghost hidden" onclick="clearWeReadFullSyncCheckpoint()" style="padding: 6px 10px; font-size: 12px;">🧹 清除断点重拉</button>
           <button type="button" id="wereadSyncStartBtn" onclick="runWeReadIncrementalSync()" style="padding: 6px 12px; font-size: 12.5px;">🔄 开始增量同步</button>
           <button type="button" id="wereadSyncStopBtn" class="ghost hidden" onclick="cancelWeReadSync()" style="padding: 6px 10px; font-size: 12px;">停止</button>
@@ -2372,6 +2408,20 @@
           <button type="button" class="ghost" onclick="closeSettingsModal(); loadSampleData()">🧪 载入示例</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 本次导入/同步更新清单弹窗（支持原地快速整理新增划线与想法） -->
+  <div id="importDiffModal" class="modal-backdrop hidden" style="z-index: 880;" onclick="if(event.target===this) closeImportDiffModal()">
+    <div class="modal-card" style="max-width: 640px;">
+      <div class="between" style="margin-bottom: 10px; gap: 8px;">
+        <h2 style="margin: 0; font-size: 17px;" id="importDiffModalTitle">📥 本次同步/导入更新清单</h2>
+        <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeImportDiffModal()">关闭</button>
+      </div>
+      <div id="importDiffSummary" class="muted" style="font-size: 12.5px; margin-bottom: 10px; line-height: 1.55;"></div>
+      <div id="importDiffBooksWrap" style="margin-bottom: 12px;"></div>
+      <div id="importDiffFilterBar" class="row" style="gap: 6px; margin-bottom: 10px; flex-wrap: wrap;"></div>
+      <div id="importDiffNotesWrap" style="display: flex; flex-direction: column; gap: 10px;"></div>
     </div>
   </div>
 
@@ -2671,6 +2721,16 @@
             <input type="number" id="editBookProgress" min="0" max="100" step="1" placeholder="0~100" />
             <span class="unit-tag">%</span>
           </div>
+        </div>
+      </div>
+      <div class="row" style="gap: 10px;">
+        <div class="form-group" style="flex: 1;">
+          <label class="field-label">出版社</label>
+          <input type="text" id="editBookPublisher" placeholder="例如：上海人民出版社" />
+        </div>
+        <div class="form-group" style="flex: 1;">
+          <label class="field-label">出版时间</label>
+          <input type="text" id="editBookPublishTime" placeholder="例如：2021-08" />
         </div>
       </div>
       <div class="row" style="gap: 10px;">
@@ -3601,6 +3661,9 @@
       if (currentTabName === "review" && currentReviewMode === "zettel" && typeof renderRevisitZettelCard === "function") {
         renderRevisitZettelCard();
       }
+      if (typeof renderImportDiffModal === "function" && !document.getElementById("importDiffModal")?.classList.contains("hidden")) {
+        renderImportDiffModal();
+      }
     }
 
     function toggleSortPref(scope, field, defaultDir = "desc") {
@@ -3944,7 +4007,7 @@
     }
 
     function getTopOpenModalId() {
-      const order = ["helpPopoverModal", "manualOverlay", "helpGuideModal", "confirmModal", "settingsModal", "attachZettelModal", "quickCaptureModal", "collisionModal", "mocModal", "zettelModal", "cardEditorModal", "graphPreviewModal", "noteEditModal", "bookEditModal", "trashModal"];
+      const order = ["helpPopoverModal", "manualOverlay", "helpGuideModal", "confirmModal", "settingsModal", "attachZettelModal", "quickCaptureModal", "collisionModal", "mocModal", "zettelModal", "cardEditorModal", "graphPreviewModal", "noteEditModal", "bookEditModal", "importDiffModal", "trashModal"];
       return order.find((id) => {
         const el = document.getElementById(id);
         return el && !el.classList.contains("hidden");
@@ -3978,6 +4041,7 @@
       }
       if (topModal === "noteEditModal" && typeof closeNoteEditModal === "function") { closeNoteEditModal(); return true; }
       if (topModal === "bookEditModal" && typeof closeBookEditModal === "function") { closeBookEditModal(); return true; }
+      if (topModal === "importDiffModal" && typeof closeImportDiffModal === "function") { closeImportDiffModal(); return true; }
       if (topModal === "trashModal" && typeof closeTrashModal === "function") { closeTrashModal(); return true; }
       return false;
     }
@@ -4779,7 +4843,13 @@
             mode = "none";
             continue;
           }
-          if (/^\*划线\s*·\s*\d{4}-\d{2}-\d{2}\*$/.test(trimmed)) {
+          const hlDateM = trimmed.match(/^\*划线\s*·\s*(\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2})?)\*$/);
+          if (hlDateM) {
+            if (parsedNotes.length > 0) {
+              const last = parsedNotes[parsedNotes.length - 1];
+              last.createdAt = hlDateM[1];
+              if (!last.updatedAt) last.updatedAt = hlDateM[1];
+            }
             mode = "none";
             continue;
           }
@@ -4813,14 +4883,20 @@
             continue;
           }
 
-          // 划线想法 / 想法
-          const thoughtM = trimmed.match(/^-\s+\*\*(?:划线想法|想法)\*\*（[^）]*）[:：]\s*(.*)$/);
+          // 划线想法 / 想法（保留精确时间）
+          const thoughtM = trimmed.match(/^-\s+\*\*(?:划线想法|想法)\*\*（([^）]*)）[:：]\s*(.*)$/);
           if (thoughtM) {
-            const tText = thoughtM[1].trim();
+            const tMeta = (thoughtM[1] || "").trim();
+            const tDateM = tMeta.match(/(\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2})?)/);
+            const tText = thoughtM[2].trim();
             if (parsedNotes.length > 0) {
               const last = parsedNotes[parsedNotes.length - 1];
               if (tText) {
                 last.thought = last.thought ? last.thought + "\n" + tText : tText;
+              }
+              if (tDateM) {
+                last.thoughtCreatedAt = tDateM[1];
+                last.updatedAt = tDateM[1];
               }
               mode = "thought";
             }
@@ -5035,6 +5111,40 @@
         } else if (file.name.toLowerCase().endsWith(".md")) {
           processMarkdownText(file.name, await file.text());
         }
+      }
+
+      // 若已加载 sync-and-backup.js，直接复用统一增量合并 + 变更清单报告
+      if (typeof mergeIncrementalBooksAndNotes === "function") {
+        const merged = mergeIncrementalBooksAndNotes(incomingBooks, incomingNotes);
+        ensureTimestampsAll();
+        applyPrefilledCatalog();
+        saveAll();
+        updateSummary();
+        pickFiveNotes();
+        renderShelf();
+        renderBooks();
+        renderVault();
+        if (typeof renderTrash === "function") renderTrash();
+        const detailEl = document.getElementById("shelfDetailView");
+        const detailHeader = document.getElementById("detailBookHeader");
+        if (detailEl && !detailEl.classList.contains("hidden") && detailHeader && detailHeader.dataset.title && typeof openBookDetail === "function") {
+          openBookDetail(detailHeader.dataset.title, typeof bookDetailReturnContext !== "undefined" ? bookDetailReturnContext : null);
+        }
+        event.target.value = "";
+        const msgParts = [`新增 ${merged.addedBookCount} 本书`];
+        if (merged.enrichedBookCount > 0) msgParts.push(`补全 ${merged.enrichedBookCount} 本已有书信息`);
+        msgParts.push(`新增 ${merged.addedNoteCount} 条笔记`);
+        if (merged.enrichedNoteCount > 0) msgParts.push(`补全 ${merged.enrichedNoteCount} 条想法/章节`);
+        msgParts.push(`跳过 ${merged.skippedDupNotes} 条重复`);
+        showToast(`导入完成：${msgParts.join("，")}`);
+        if (typeof recordAndShowImportDiffReport === "function") {
+          recordAndShowImportDiffReport({
+            source: "文件导入 (.zip / .md)",
+            bookDiffs: merged.bookDiffs || [],
+            noteDiffs: merged.noteDiffs || []
+          }, true);
+        }
+        return;
       }
 
       // 1. 增量合并书籍：保留已有内容与编辑记录，同时为已有书籍补齐之前缺失的字段（封面、开读/读完时间、ISBN、链接、更长阅读时长、进度等）
@@ -5763,7 +5873,10 @@
         const addTagHtml = "";
 
         const thoughtHtml = note.thought
-          ? `<div class="thought-box">💭 当时想法：${escapeHtml(note.thought)}</div>`
+          ? `<div class="thought-box">💭 当时想法${note.thoughtCreatedAt ? `<span class="thought-time-badge">🕒 ${escapeHtml(note.thoughtCreatedAt)}</span>` : ""}：${escapeHtml(note.thought)}</div>`
+          : "";
+        const timeRowHtml = (note.createdAt || note.thoughtCreatedAt)
+          ? `<div class="note-time-row">${note.createdAt ? `<span>🕒 划线：${escapeHtml(note.createdAt)}</span>` : ""}${note.thoughtCreatedAt && note.thoughtCreatedAt !== note.createdAt ? `<span>💭 想法：${escapeHtml(note.thoughtCreatedAt)}</span>` : ""}</div>`
           : "";
 
         slide.innerHTML = `
@@ -5778,6 +5891,7 @@
               <button class="danger-ghost" onclick=\"deleteNoteById('${escAttr(note.id)}')\">🗑️</button>
             </div>
           </div>
+          ${timeRowHtml}
           <div class="quote-box">${escapeHtml(note.quote)}</div>
           ${thoughtHtml}
           <div class="row" style="margin-bottom: 8px; gap: 6px;">
@@ -6161,6 +6275,8 @@
       document.getElementById("editBookCategory").value = b.category || "";
       document.getElementById("editBookStatus").value = isDropped(b) ? "弃读" : (b.status === "读完" ? "读完" : "在读");
       document.getElementById("editBookDuration").value = b.duration || "";
+      document.getElementById("editBookPublisher").value = b.publisher || "";
+      document.getElementById("editBookPublishTime").value = b.publishTime || "";
       document.getElementById("editBookIsbn").value = b.isbn || "";
       document.getElementById("editBookDouban").value = bookEdits[b.title]?.douban ?? "";
       document.getElementById("editBookCoverUrl").value = b.coverUrl || "";
@@ -6192,6 +6308,8 @@
         c: document.getElementById("editBookCategory")?.value || "",
         s: document.getElementById("editBookStatus")?.value || "",
         d: document.getElementById("editBookDuration")?.value || "",
+        pub: document.getElementById("editBookPublisher")?.value || "",
+        pubT: document.getElementById("editBookPublishTime")?.value || "",
         i: document.getElementById("editBookIsbn")?.value || "",
         db: document.getElementById("editBookDouban")?.value || "",
         cu: document.getElementById("editBookCoverUrl")?.value || "",
@@ -6275,6 +6393,8 @@
       b.category = document.getElementById("editBookCategory").value.trim();
       b.duration = durStr;
       b.durationMins = parseDurationMins(durStr);
+      b.publisher = (document.getElementById("editBookPublisher")?.value || "").trim();
+      b.publishTime = (document.getElementById("editBookPublishTime")?.value || "").trim();
       b.isbn = document.getElementById("editBookIsbn").value.trim();
       b.coverUrl = coverUrlVal;
 
@@ -6696,27 +6816,52 @@
       const myStarPct = (edit.myScore !== "" && edit.myScore !== undefined) ? getStarPct(edit.myScore) : 0;
       const doubanUrl = `https://search.douban.com/book/subject_search?search_text=${encodeURIComponent(b.isbn || b.title)}`;
 
+      const metaLine1Parts = [
+        `作者：${escapeHtml(b.author || "-")}`,
+        b.translator ? `译者：${escapeHtml(b.translator)}` : "",
+        b.publisher ? `出版社：${escapeHtml(b.publisher)}` : "",
+        b.publishTime ? `出版：${escapeHtml(b.publishTime)}` : "",
+        `分类：${escapeHtml(b.category || "-")}`,
+        b.isbn ? `ISBN：${escapeHtml(b.isbn)}` : ""
+      ].filter(Boolean);
+      const dateDetailParts = [];
+      if (b.startDate) dateDetailParts.push(`开读 ${escapeHtml(b.startDate)}`);
+      if (b.finishDate) dateDetailParts.push(`读完 ${escapeHtml(b.finishDate)}`);
+      if (b.lastReadDate && b.lastReadDate !== b.finishDate) dateDetailParts.push(`最近阅读 ${escapeHtml(b.lastReadDate)}`);
+      if (!dateDetailParts.length) dateDetailParts.push(getBookDateDisplay(b));
+      const metaLine2Parts = [
+        `状态：${isDropped(b) ? "已弃读" : b.status}`,
+        `时长：${b.duration || "-"}`,
+        b.readDays ? `共读 ${escapeHtml(String(b.readDays))} 天` : "",
+        ...dateDetailParts
+      ].filter(Boolean);
+
       headerEl.innerHTML = `
         <div class="book-flex">
           ${renderCoverHtml(b, true)}
           <div style="flex: 1; min-width: 0;">
-            <div class="between">
+            <div class="between" style="gap:8px; flex-wrap:wrap;">
               <h2 style="margin:0;">${escapeHtml(b.title)}</h2>
               <div class="row" style="gap:6px;">
-                
-                <a class="link-pill" href="${doubanUrl}" target="_blank">豆瓣 ↗</a>
+                ${b.wereadUrl ? `<a class="link-pill" href="${escapeHtml(b.wereadUrl)}" target="_blank" rel="noopener">微信读书 ↗</a>` : ""}
+                <a class="link-pill" href="${doubanUrl}" target="_blank" rel="noopener">豆瓣 ↗</a>
               </div>
             </div>
-            <div class="muted" style="margin-top:6px;">
-              作者：${escapeHtml(b.author || "-")} · 分类：${escapeHtml(b.category || "-")} · 状态：${isDropped(b) ? "已弃读" : b.status} · 时长：${b.duration || "-"} · ${getBookDateDisplay(b)}
+            <div class="muted" style="margin-top:6px; line-height:1.55;">
+              ${metaLine1Parts.join(" · ")}
             </div>
-            <div class="row" style="margin-top:10px; gap:14px;">
+            <div class="muted" style="margin-top:4px; line-height:1.55;">
+              ${metaLine2Parts.join(" · ")}
+            </div>
+            <div class="row" style="margin-top:10px; gap:14px; flex-wrap:wrap;">
               <span class="muted">全书字数：<b>${edit.words || "未填"}</b> 万字</span>
               <span class="muted">已读：<b>${readWordsWan.toFixed(1)} 万字</b>${progress !== "" ? ` (${progress}%)` : ""}</span>
               <span class="muted">✏️ 划线：<b>${hCount}</b> · 💭 想法：<b>${tCount}</b></span>
+              ${b.wereadRating ? `<span class="muted">微信读书推荐值：<b>${escapeHtml(b.wereadRating)}</b>${b.wereadRatingCount ? ` (${escapeHtml(String(b.wereadRatingCount))}人)` : ""}</span>` : ""}
               <span class="muted">我的评分：<b>${(edit.myScore !== "" && edit.myScore !== undefined) ? Number(edit.myScore).toFixed(1) : "未评"}</b>${(edit.myScore !== "" && edit.myScore !== undefined) ? ` <span class="star-rating" style="font-size:14px;">★★★★★<span class="star-fill" style="width:${myStarPct}%;">★★★★★</span></span>` : ""}</span>
               ${edit.douban ? `<span class="muted">豆瓣：<b>${escapeHtml(edit.douban)}</b> <span class="star-rating" style="font-size:14px;">★★★★★<span class="star-fill" style="width:${starPct}%;">★★★★★</span></span></span>` : ""}
             </div>
+            ${b.intro ? `<details style="margin-top:8px; font-size:12.5px; color:#475569;"><summary style="cursor:pointer; font-weight:600; color:#4338ca;">📖 书籍简介</summary><div style="margin-top:4px; line-height:1.65; white-space:pre-wrap; color:#334155;">${escapeHtml(b.intro)}</div></details>` : ""}
           </div>
         </div>
       `;
@@ -6775,8 +6920,9 @@
             </div>
           </div>
           <div class="quote-box" style="margin:8px 0;">${escapeHtml(n.quote)}</div>
-          ${n.thought ? `<div class="thought-box">💭 当时想法：${escapeHtml(n.thought)}</div>` : ""}
+          ${n.thought ? `<div class="thought-box">💭 当时想法${n.thoughtCreatedAt ? `<span class="thought-time-badge">🕒 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}：${escapeHtml(n.thought)}</div>` : ""}
           ${ne.extra ? `<div class="muted" style="color:#1d4ed8;">✍️ 整理备注：${escapeHtml(ne.extra)}</div>` : ""}
+          ${(n.createdAt || n.thoughtCreatedAt) ? `<div class="card-time-meta">${n.createdAt ? `<span>🕒 划线 ${escapeHtml(n.createdAt)}</span>` : ""}${n.thoughtCreatedAt && n.thoughtCreatedAt !== n.createdAt ? `<span>💭 想法 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}</div>` : ""}
         `;
         notesEl.appendChild(item);
       });
@@ -10433,7 +10579,17 @@
       tagsEl.innerHTML = tags.map((t) => `<span class="tag-pill">${getNoteTagIcon(t)}${escapeHtml(t)}</span>`).join("");
       const metaEl = document.getElementById("graphPreviewMeta");
       if (metaEl) {
-        if (createdAtVal || updatedAtVal) {
+        if (cur.type === "note") {
+          const curNoteObj = notes.find((x) => x.id === cur.id);
+          const thAt = curNoteObj?.thoughtCreatedAt || "";
+          if (createdAtVal || thAt || updatedAtVal) {
+            metaEl.innerHTML = `${createdAtVal ? `<span>🕒 划线 ${escapeHtml(createdAtVal)}</span>` : ""}${thAt && thAt !== createdAtVal ? `<span>💭 想法 ${escapeHtml(thAt)}</span>` : ""}${updatedAtVal && updatedAtVal !== createdAtVal && updatedAtVal !== thAt ? `<span>编辑 ${escapeHtml(updatedAtVal)}</span>` : ""}`;
+            metaEl.classList.remove("hidden");
+          } else {
+            metaEl.innerHTML = "";
+            metaEl.classList.add("hidden");
+          }
+        } else if (createdAtVal || updatedAtVal) {
           metaEl.innerHTML = `${createdAtVal ? `<span>创建 ${escapeHtml(createdAtVal)}</span>` : ""}${updatedAtVal ? `<span>编辑 ${escapeHtml(updatedAtVal)}</span>` : ""}`;
           metaEl.classList.remove("hidden");
         } else {
@@ -11800,11 +11956,12 @@
             </div>
           </div>
           <div class="quote-box" style="margin:8px 0;">${escapeHtml(n.quote)}</div>
-          ${n.thought ? `<div class="thought-box">💭 当时想法：${escapeHtml(n.thought)}</div>` : ""}
+          ${n.thought ? `<div class="thought-box">💭 当时想法${n.thoughtCreatedAt ? `<span class="thought-time-badge">🕒 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}：${escapeHtml(n.thought)}</div>` : ""}
           ${e.extra ? `<div class="muted" style="color:#1d4ed8;">✍️ 整理备注：${escapeHtml(e.extra)}</div>` : ""}
           <div class="card-time-meta">
-            ${n.createdAt ? `<span>创建 ${escapeHtml(n.createdAt)}</span>` : ""}
-            ${n.updatedAt ? `<span>编辑 ${escapeHtml(n.updatedAt)}</span>` : ""}
+            ${n.createdAt ? `<span>🕒 划线 ${escapeHtml(n.createdAt)}</span>` : ""}
+            ${n.thoughtCreatedAt && n.thoughtCreatedAt !== n.createdAt ? `<span>💭 想法 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}
+            ${n.updatedAt && n.updatedAt !== n.createdAt && n.updatedAt !== n.thoughtCreatedAt ? `<span>编辑 ${escapeHtml(n.updatedAt)}</span>` : ""}
           </div>
         `;
         container.appendChild(div);
