@@ -1,0 +1,21 @@
+# Cloudflare / Node local artifacts
+.wrangler/
+.dev.vars
+.dev.vars.*
+node_modules/
+
+# Personal backup files (keep manifest.json)
+weread-notes-backup*.json
+
+# Temporary and test files
+tmp/
+scratch/
+*.tmp
+*.log
+verify_*.mjs
+test_*.mjs
+test-*.mjs
+
+# OS metadata
+.DS_Store
+Thumbs.db
