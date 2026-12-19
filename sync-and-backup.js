@@ -7,8 +7,15 @@
   const WR_SYNC_TOKEN_KEY = "wr_weread_sync_token";
   const WR_API_KEY_KEY = "wr_weread_api_key";
   const WR_FULL_SYNC_CHECKPOINT_KEY = "wr_weread_full_sync_checkpoint";
+  const WR_LAST_SYNC_AT_KEY = "wr_weread_last_sync_at";
+  const WR_LAST_EXTERNAL_BACKUP_AT_KEY = "wr_last_external_backup_at";
   const WR_LOCAL_DIR_HANDLE_KEY = "wr_local_backup_dir_handle";
+  const WR_AUTO_SNAPSHOTS_KEY = "wr_auto_snapshots";
+  const AUTO_SNAPSHOT_MAX = 7;
+  const LOCAL_DIR_SUBFOLDER_NAME = "weread-notes-backups";
+  const LOCAL_DIR_MAX_BACKUPS = 7;
   const FULL_SYNC_RATE_LIMIT_MS = 300;
+  let _cachedAutoSnapshots = [];
 
   let _memSyncToken = "";
   let _memWeReadApiKey = "";
@@ -146,6 +153,63 @@
     } catch (_) {}
   }
 
+  function getLastWeReadSyncAt() {
+    try {
+      const raw = window.localStorage.getItem(WR_LAST_SYNC_AT_KEY);
+      return raw ? Number(raw) || 0 : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function setLastWeReadSyncAt(ms = Date.now()) {
+    try {
+      window.localStorage.setItem(WR_LAST_SYNC_AT_KEY, String(ms));
+    } catch (_) {}
+    refreshLastSyncUI();
+  }
+
+  function refreshLastSyncUI() {
+    const el = document.getElementById("wereadLastSyncLabel");
+    if (!el) return;
+    const ms = getLastWeReadSyncAt();
+    el.textContent = ms ? `上次同步：${_formatDateTimeReadable(ms)}` : "上次同步：尚未同步";
+  }
+
+  function getLastExternalBackupAt() {
+    try {
+      const raw = window.localStorage.getItem(WR_LAST_EXTERNAL_BACKUP_AT_KEY);
+      return raw ? Number(raw) || 0 : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function setLastExternalBackupAt(ms = Date.now()) {
+    try {
+      window.localStorage.setItem(WR_LAST_EXTERNAL_BACKUP_AT_KEY, String(ms));
+    } catch (_) {}
+    refreshBackupStatusUI();
+  }
+
+  function switchWeReadImportMode(mode) {
+    const m = mode === "paste" ? "paste" : "sync";
+    const syncPane = document.getElementById("wereadModeSyncPane");
+    const pastePane = document.getElementById("wereadModePastePane");
+    const syncTab = document.getElementById("wereadTabSyncBtn");
+    const pasteTab = document.getElementById("wereadTabPasteBtn");
+    if (syncPane) syncPane.classList.toggle("hidden", m !== "sync");
+    if (pastePane) pastePane.classList.toggle("hidden", m !== "paste");
+    if (syncTab) {
+      syncTab.classList.toggle("active", m === "sync");
+      syncTab.setAttribute("aria-selected", m === "sync" ? "true" : "false");
+    }
+    if (pasteTab) {
+      pasteTab.classList.toggle("active", m === "paste");
+      pasteTab.setAttribute("aria-selected", m === "paste" ? "true" : "false");
+    }
+  }
+
   function syncSyncTokenToUI() {
     const apiKeyInput = document.getElementById("wereadApiKeyInput");
     if (apiKeyInput) apiKeyInput.value = getWeReadApiKey();
@@ -153,6 +217,8 @@
     if (tokenInput) tokenInput.value = getWeReadSyncToken();
     onWeReadSyncRangeChange();
     refreshFullSyncCheckpointUI();
+    refreshLastSyncUI();
+    refreshBackupStatusUI();
   }
 
   function getWeReadFullSyncCheckpoint() {
@@ -196,7 +262,7 @@
     const cp = getWeReadFullSyncCheckpoint();
     const count = cp.doneIds.length;
     if (count > 0) {
-      btn.textContent = `🧹 清除断点重拉 (已完 ${count} 本)`;
+      btn.textContent = `🧹 清除上次进度重拉 (已完 ${count} 本)`;
       btn.classList.remove("hidden");
     } else {
       btn.classList.add("hidden");
@@ -396,17 +462,77 @@
     }
   }
 
+  async function _getBackupSubdirHandle(parentHandle, createSub = true) {
+    if (!parentHandle) return null;
+    if (parentHandle.name === LOCAL_DIR_SUBFOLDER_NAME) return parentHandle;
+    try {
+      return await parentHandle.getDirectoryHandle(LOCAL_DIR_SUBFOLDER_NAME, { create: !!createSub });
+    } catch (_) {
+      return parentHandle;
+    }
+  }
+
+  async function _pruneLocalDirBackups(dirHandle, maxKeep = LOCAL_DIR_MAX_BACKUPS) {
+    try {
+      const files = [];
+      for await (const entry of dirHandle.values()) {
+        if (!entry || entry.kind !== "file") continue;
+        if (!/^weread-notes-backup_.*\.json$/i.test(entry.name)) continue;
+        try {
+          const f = await entry.getFile();
+          files.push({ name: entry.name, lastModified: f.lastModified || 0 });
+        } catch (_) {}
+      }
+      if (files.length <= maxKeep) return 0;
+      files.sort((a, b) => (b.lastModified - a.lastModified) || b.name.localeCompare(a.name));
+      const toRemove = files.slice(maxKeep);
+      let removed = 0;
+      for (const oldFile of toRemove) {
+        try {
+          await dirHandle.removeEntry(oldFile.name);
+          removed++;
+        } catch (_) {}
+      }
+      return removed;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   async function refreshLocalDirBackupUI() {
     const box = document.getElementById("localDirBackupBox");
     const label = document.getElementById("localDirNameLabel");
+    const explainBox = document.getElementById("backupExplainBox");
+    const deviceTitle = document.getElementById("backupDeviceSectionTitle");
+    const isDesktopDir = isLocalDirApiSupported();
+
+    if (deviceTitle) {
+      deviceTitle.textContent = isDesktopDir
+        ? "💾 数据备份（当前：电脑端 · 自动快照 + 7 份滚动文件夹）"
+        : "💾 数据备份（当前：手机端 · 自动快照 + 外部文件备份）";
+    }
+    if (explainBox) {
+      explainBox.innerHTML = isDesktopDir
+        ? `· <b>应用内 7 天自动快照</b>：每天首次打开静默保存 1 份（最多 7 份），适合<b>误删、误改卡片时一键回滚</b>。<br/>· <b>电脑备份文件夹 / 导出文件</b>：直接存入本机 <code>weread-notes-backups</code> 文件夹（自动滚动保留最新 7 份）或导出单份 <code>.json</code>，适合<b>清缓存或换设备前</b>留档。`
+        : `· <b>应用内 7 天自动快照</b>：每天首次打开静默保存 1 份（最多 7 份），适合<b>误删、误改卡片时一键回滚</b>。<br/>· <b>导出外部备份文件 (.json)</b>：手机浏览器不支持直写系统文件夹，请定期点下方导出带时间戳的 <code>.json</code> 存到手机文件/网盘，防止<b>清理缓存或换手机</b>丢失数据。`;
+    }
+
     if (!box) return;
-    if (!isLocalDirApiSupported()) {
+    if (!isDesktopDir) {
       box.classList.add("hidden");
       return;
     }
     box.classList.remove("hidden");
     const handle = await loadSavedLocalDirHandle();
-    if (label) label.textContent = handle && handle.name ? handle.name : "未绑定";
+    if (label) {
+      if (handle && handle.name) {
+        label.textContent = handle.name === LOCAL_DIR_SUBFOLDER_NAME
+          ? handle.name
+          : `${handle.name}/${LOCAL_DIR_SUBFOLDER_NAME}`;
+      } else {
+        label.textContent = "未选择（首次备份会自动创建 weread-notes-backups 文件夹）";
+      }
+    }
   }
 
   async function bindLocalBackupDir() {
@@ -424,14 +550,17 @@
       }
       if (!handle) return null;
       await saveLocalDirHandle(handle);
-      const label = document.getElementById("localDirNameLabel");
-      if (label) label.textContent = handle.name || "已绑定目录";
+      await _getBackupSubdirHandle(handle, true);
+      await refreshLocalDirBackupUI();
       const listEl = document.getElementById("localDirBackupList");
       if (listEl) {
         listEl.innerHTML = "";
         listEl.classList.add("hidden");
       }
-      showToast(`✅ 已绑定固定备份目录：${handle.name}`);
+      const displayPath = handle.name === LOCAL_DIR_SUBFOLDER_NAME
+        ? handle.name
+        : `${handle.name}/${LOCAL_DIR_SUBFOLDER_NAME}`;
+      showToast(`✅ 已绑定备份文件夹：${displayPath}`);
       return handle;
     } catch (err) {
       if (err && err.name === "AbortError") return null;
@@ -442,7 +571,7 @@
 
   async function backupToLocalDir() {
     if (!isLocalDirApiSupported()) {
-      showToast("当前浏览器不支持固定目录备份，请使用上方全量备份下载 .json");
+      showToast("当前浏览器不支持固定目录备份，请点击「导出备份文件」下载 .json");
       return;
     }
     let handle = await loadSavedLocalDirHandle();
@@ -456,27 +585,62 @@
       return;
     }
     try {
+      const targetDir = await _getBackupSubdirHandle(handle, true);
       const filename = buildTimestampedBackupFilename();
       const payload = buildFullBackupPayload();
       const content = JSON.stringify(payload, null, 2);
-      const fileHandle = await handle.getFileHandle(filename, { create: true });
+      const fileHandle = await targetDir.getFileHandle(filename, { create: true });
       const writable = await fileHandle.createWritable();
       await writable.write(content);
       await writable.close();
-      showToast(`✅ 已备份到固定目录：${handle.name}/${filename}`);
+
+      const pruned = await _pruneLocalDirBackups(targetDir, LOCAL_DIR_MAX_BACKUPS);
+      setLastExternalBackupAt(Date.now());
+      const pruneHint = pruned > 0 ? `（已自动清理 ${pruned} 份旧备份，保留最新 ${LOCAL_DIR_MAX_BACKUPS} 份）` : "";
+      showToast(`✅ 已备份到 ${targetDir.name}/${filename}${pruneHint}`);
 
       const listEl = document.getElementById("localDirBackupList");
       if (listEl && !listEl.classList.contains("hidden")) {
         await listLocalDirBackups(true);
       }
     } catch (err) {
-      showToast(`写入固定目录失败：${err && err.message ? err.message : "请检查目录权限"}`);
+      showToast(`写入备份目录失败：${err && err.message ? err.message : "请检查目录权限"}`);
     }
+  }
+
+  async function _scanLocalDirBackups(handle) {
+    const targetDir = await _getBackupSubdirHandle(handle, false);
+    const entries = [];
+    const seen = new Set();
+    const scanOne = async (dir) => {
+      if (!dir) return;
+      for await (const entry of dir.values()) {
+        if (!entry || entry.kind !== "file") continue;
+        if (!entry.name.toLowerCase().endsWith(".json")) continue;
+        if (seen.has(entry.name)) continue;
+        seen.add(entry.name);
+        try {
+          const file = await entry.getFile();
+          entries.push({
+            name: entry.name,
+            size: file.size,
+            lastModified: file.lastModified || 0,
+            handle: entry
+          });
+        } catch (_) {}
+      }
+    };
+    await scanOne(targetDir);
+    if (targetDir !== handle && entries.length === 0) {
+      await scanOne(handle);
+    }
+    entries.sort((a, b) => (b.lastModified - a.lastModified) || b.name.localeCompare(a.name));
+    return entries;
   }
 
   async function listLocalDirBackups(silent = false) {
     if (!isLocalDirApiSupported()) {
-      showToast("当前浏览器不支持直接读取固定目录，请用上方文件选择恢复 .json");
+      showToast("当前浏览器不支持直接读取固定目录，请用上方按钮选择 .json 文件恢复");
       return;
     }
     let handle = await loadSavedLocalDirHandle();
@@ -494,28 +658,13 @@
     if (!listEl) return;
 
     try {
-      const entries = [];
-      for await (const entry of handle.values()) {
-        if (!entry || entry.kind !== "file") continue;
-        if (!entry.name.toLowerCase().endsWith(".json")) continue;
-        try {
-          const file = await entry.getFile();
-          entries.push({
-            name: entry.name,
-            size: file.size,
-            lastModified: file.lastModified || 0,
-            handle: entry
-          });
-        } catch (_) {}
-      }
-
-      entries.sort((a, b) => (b.lastModified - a.lastModified) || b.name.localeCompare(a.name));
+      const entries = await _scanLocalDirBackups(handle);
       _localDirBackupEntries = entries;
       listEl.classList.remove("hidden");
 
       if (!entries.length) {
-        listEl.innerHTML = `<div class="muted" style="font-size: 12px; padding: 6px 2px;">目录「${_escHtml(handle.name)}」中暂无 .json 备份文件。</div>`;
-        if (!silent) showToast("该目录中暂无 .json 备份文件");
+        listEl.innerHTML = `<div class="muted" style="font-size: 12px; padding: 6px 2px;">备份文件夹中暂无 .json 备份文件。</div>`;
+        if (!silent) showToast("备份文件夹中暂无 .json 备份文件");
         return;
       }
 
@@ -523,17 +672,45 @@
         .map((item, idx) => `
           <div class="cloud-item">
             <div style="min-width: 0; flex: 1;">
-              <div style="font-weight: 600; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${_escHtml(item.name)}">${_escHtml(item.name)}</div>
-              <div class="muted" style="font-size: 11px; margin-top: 2px;">${_formatDateTimeReadable(item.lastModified)} · ${_formatFileSize(item.size)}</div>
+              <div style="font-weight: 600; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${_escHtml(item.name)}">${idx === 0 ? "⚡ " : ""}${_escHtml(item.name)}</div>
+              <div class="muted" style="font-size: 11px; margin-top: 2px;">${_formatDateTimeReadable(item.lastModified)} · ${_formatFileSize(item.size)}${idx === 0 ? " · 最新" : ""}</div>
             </div>
             <button type="button" class="secondary" style="padding: 4px 10px; font-size: 12px; flex-shrink: 0;" onclick="restoreLocalDirBackupByIndex(${idx})">还原</button>
           </div>
         `)
         .join("");
 
-      if (!silent) showToast(`已读取目录中 ${entries.length} 个备份文件`);
+      if (!silent) showToast(`已读取目录中 ${entries.length} 份备份文件`);
     } catch (err) {
-      showToast(`读取固定目录失败：${err && err.message ? err.message : "请重试"}`);
+      showToast(`读取备份目录失败：${err && err.message ? err.message : "请重试"}`);
+    }
+  }
+
+  async function restoreLatestLocalDirBackup() {
+    if (!isLocalDirApiSupported()) {
+      showToast("当前浏览器不支持直接读取固定目录，请通过「选择 .json 备份文件恢复」导入");
+      return;
+    }
+    let handle = await loadSavedLocalDirHandle();
+    if (!handle) {
+      handle = await bindLocalBackupDir();
+      if (!handle) return;
+    }
+    const granted = await ensureDirPermission(handle, "read");
+    if (!granted) {
+      showToast("未获得该目录的读取权限，请重新授权或更换目录");
+      return;
+    }
+    try {
+      const entries = await _scanLocalDirBackups(handle);
+      _localDirBackupEntries = entries;
+      if (!entries.length) {
+        showToast("备份文件夹中暂无 .json 备份文件");
+        return;
+      }
+      await restoreLocalDirBackupByIndex(0);
+    } catch (err) {
+      showToast(`读取最新备份失败：${err && err.message ? err.message : "请重试"}`);
     }
   }
 
@@ -551,6 +728,142 @@
     } catch (_) {
       showToast("备份文件读取或解析失败，请检查 JSON 文件是否完整");
     }
+  }
+
+  // ==================== 3.5 双层备份第一层：全平台 7 天静默自动快照 ====================
+
+  function _todayDateKey(date = new Date()) {
+    const d = date instanceof Date ? date : new Date(date);
+    return `${d.getFullYear()}-${_pad2(d.getMonth() + 1)}-${_pad2(d.getDate())}`;
+  }
+
+  async function loadAutoSnapshots() {
+    let list = [];
+    try {
+      if (typeof idbStore !== "undefined" && idbStore && typeof idbStore.get === "function") {
+        const saved = await idbStore.get(WR_AUTO_SNAPSHOTS_KEY);
+        if (Array.isArray(saved)) list = saved;
+      }
+    } catch (_) {}
+    if (!list.length) {
+      try {
+        const raw = window.localStorage.getItem(WR_AUTO_SNAPSHOTS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) list = parsed;
+        }
+      } catch (_) {}
+    }
+    list.sort((a, b) => (Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0)));
+    _cachedAutoSnapshots = list.slice(0, AUTO_SNAPSHOT_MAX);
+    return _cachedAutoSnapshots;
+  }
+
+  async function saveAutoSnapshots(list) {
+    const trimmed = (Array.isArray(list) ? list : [])
+      .sort((a, b) => (Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0)))
+      .slice(0, AUTO_SNAPSHOT_MAX);
+    _cachedAutoSnapshots = trimmed;
+    let savedToIdb = false;
+    try {
+      if (typeof idbStore !== "undefined" && idbStore && typeof idbStore.set === "function") {
+        await idbStore.set(WR_AUTO_SNAPSHOTS_KEY, trimmed);
+        savedToIdb = true;
+      }
+    } catch (_) {}
+    if (!savedToIdb) {
+      try {
+        window.localStorage.setItem(WR_AUTO_SNAPSHOTS_KEY, JSON.stringify(trimmed.slice(0, 3)));
+      } catch (_) {}
+    }
+    refreshBackupStatusUI();
+  }
+
+  async function runDailyAutoSnapshotIfNeeded(force = false) {
+    try {
+      const noteCount = typeof allNotes !== "undefined" && Array.isArray(allNotes) ? allNotes.length : 0;
+      const zettelCount = typeof zettelCards !== "undefined" && Array.isArray(zettelCards) ? zettelCards.length : 0;
+      const bookCount = typeof allBooks !== "undefined" && Array.isArray(allBooks) ? allBooks.length : 0;
+      if (noteCount === 0 && zettelCount === 0 && bookCount === 0) return false;
+
+      const list = await loadAutoSnapshots();
+      const todayKey = _todayDateKey();
+      if (!force && list.some((s) => s && s.dateKey === todayKey)) {
+        refreshBackupStatusUI();
+        return false;
+      }
+
+      const payload = buildFullBackupPayload();
+      const nowMs = Date.now();
+      const entry = {
+        id: `snap_${nowMs}`,
+        dateKey: todayKey,
+        createdAtMs: nowMs,
+        stats: { books: bookCount, notes: noteCount, zettels: zettelCount },
+        payload
+      };
+      // 同一天强制触发时覆盖当日快照，保持每日 1 份、最多 7 份滚动
+      const next = [entry, ...list.filter((s) => s && s.dateKey !== todayKey)].slice(0, AUTO_SNAPSHOT_MAX);
+      await saveAutoSnapshots(next);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function refreshBackupStatusUI() {
+    const snapEl = document.getElementById("autoSnapshotStatusLabel");
+    const extEl = document.getElementById("externalBackupStatusLabel");
+    if (snapEl) {
+      const list = _cachedAutoSnapshots.length ? _cachedAutoSnapshots : await loadAutoSnapshots();
+      if (list.length) {
+        const latest = list[0];
+        snapEl.textContent = `最近自动快照：${_formatDateTimeReadable(latest.createdAtMs)}（已保留 ${list.length}/${AUTO_SNAPSHOT_MAX} 份）`;
+      } else {
+        snapEl.textContent = "最近自动快照：将在有笔记数据后每日首次打开时自动生成";
+      }
+    }
+    if (extEl) {
+      const extMs = getLastExternalBackupAt();
+      extEl.textContent = extMs ? `最近外部备份：${_formatDateTimeReadable(extMs)}` : "最近外部备份：尚未导出";
+    }
+  }
+
+  async function toggleAutoSnapshotsList(forceOpen = false) {
+    const listEl = document.getElementById("autoSnapshotsList");
+    if (!listEl) return;
+    if (!forceOpen && !listEl.classList.contains("hidden")) {
+      listEl.classList.add("hidden");
+      return;
+    }
+    const list = await loadAutoSnapshots();
+    listEl.classList.remove("hidden");
+    if (!list.length) {
+      listEl.innerHTML = `<div class="muted" style="font-size: 12px; padding: 6px 2px;">暂无自动快照。当你导入或写下笔记后，每天首次打开应用会自动保存 1 份，最多滚动保留 7 份。</div>`;
+      return;
+    }
+    listEl.innerHTML = list.map((snap, idx) => {
+      const st = snap.stats || {};
+      return `
+        <div class="cloud-item">
+          <div style="min-width: 0; flex: 1;">
+            <div style="font-weight: 600; color: #0f172a;">${idx === 0 ? "🕒 " : ""}${_escHtml(snap.dateKey || "")} 自动快照${idx === 0 ? "（最新）" : ""}</div>
+            <div class="muted" style="font-size: 11px; margin-top: 2px;">${_formatDateTimeReadable(snap.createdAtMs)} · ${st.books || 0} 本书 · ${st.notes || 0} 条书摘 · ${st.zettels || 0} 张卡片</div>
+          </div>
+          <button type="button" class="secondary" style="padding: 4px 10px; font-size: 12px; flex-shrink: 0;" onclick="restoreAutoSnapshotByIndex(${idx})">回滚</button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function restoreAutoSnapshotByIndex(idx) {
+    const list = _cachedAutoSnapshots.length ? _cachedAutoSnapshots : await loadAutoSnapshots();
+    const snap = list[idx];
+    if (!snap || !snap.payload) {
+      showToast("未找到该自动快照，请重试");
+      return;
+    }
+    restoreJsonBackupWithConfirm(snap.payload, `${snap.dateKey || ""} 自动快照`);
   }
 
   // ==================== 4. 微信读书 Skills 按书增量同步 + 全量元数据回填 + 变更追踪 ====================
@@ -1217,7 +1530,9 @@
       return;
     }
 
-    const rawPurposeTags = (typeof NOTE_PURPOSE_TAGS !== "undefined" && Array.isArray(NOTE_PURPOSE_TAGS))
+    const rawPurposeTags = (typeof getVisiblePurposeTags === "function")
+      ? getVisiblePurposeTags()
+      : (typeof NOTE_PURPOSE_TAGS !== "undefined" && Array.isArray(NOTE_PURPOSE_TAGS))
       ? NOTE_PURPOSE_TAGS
       : [
           { name: "洞察/观点", icon: "💡", desc: "" },
@@ -1251,7 +1566,9 @@
         <div style="border: 1px solid ${curTags.length ? "#c7d2fe" : "#e2e8f0"}; background: ${curTags.length ? "#fafaff" : "#ffffff"}; border-radius: 12px; padding: 11px 13px;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
             <div style="font-size: 12.5px; font-weight: 700; color: #1e293b;">
-              《${_escHtml(live.book)}》${live.chapter ? ` <span style="font-weight: 400; color: #64748b;">· ${_escHtml(live.chapter)}</span>` : ""}
+              ${typeof formatNoteSource === "function"
+                ? _escHtml(formatNoteSource(live))
+                : `《${_escHtml(live.book)}》${live.chapter ? ` · ${_escHtml(live.chapter)}` : ""}`}
             </div>
             <div style="display: flex; align-items: center; gap: 6px;">
               ${curTags.length ? `<span style="font-size: 11px; color: #15803d; font-weight: 600;">✓ 已打标</span>` : ""}
@@ -1281,6 +1598,9 @@
   }
 
   async function _callWeReadSyncApi({ token, apiKey }, payload, signal) {
+    if (!/^https?:$/i.test(window.location.protocol)) {
+      throw new Error("当前处于离线预览环境，无法直连同步接口。请部署到 Cloudflare Pages 后使用自动同步，或切换到「复制粘贴导入」体验导入流程。");
+    }
     const headers = {
       "Content-Type": "application/json"
     };
@@ -1358,7 +1678,7 @@
       visible: true,
       text: isAllMode
         ? (checkpointSet.size > 0
-          ? `正在拉取全部有笔记的书单（将自动跳过断点已完成 ${checkpointSet.size} 本）...`
+          ? `正在拉取全部有笔记的书单（将自动跳过上次已完成 ${checkpointSet.size} 本）...`
           : "正在拉取全部有笔记的微信读书书单（支持断点续传）...")
         : (isKeywordSearch
           ? `正在按关键词「${keyword}」查找微信读书书单...`
@@ -1496,7 +1816,12 @@
         }
       }
 
-      // 全量模式全部拉取完成且无中断/失败时，自动清除断点
+      // 记录上次同步时间
+      if (processedBooks > 0 || bookList.length === 0) {
+        setLastWeReadSyncAt(Date.now());
+      }
+
+      // 全量模式全部拉取完成且无中断/失败时，自动清除上次进度
       if (isAllMode && !_wereadSyncCancelled && failedBooks.length === 0) {
         clearWeReadFullSyncCheckpoint(true);
       } else if (isAllMode) {
@@ -1504,17 +1829,17 @@
       }
 
       const summaryParts = [];
-      if (skippedCheckpointBooks > 0) summaryParts.push(`跳过断点已完成 ${skippedCheckpointBooks} 本`);
+      if (skippedCheckpointBooks > 0) summaryParts.push(`跳过上次已完成 ${skippedCheckpointBooks} 本`);
       summaryParts.push(`新增 ${totalAddedBooks} 本书`);
       if (totalEnrichedBooks > 0) summaryParts.push(`补全 ${totalEnrichedBooks} 本书`);
       summaryParts.push(`新增 ${totalAddedNotes} 条笔记`);
       if (totalEnrichedNotes > 0) summaryParts.push(`补全 ${totalEnrichedNotes} 条想法/时间`);
       if (totalSkippedDupNotes > 0) summaryParts.push(`跳过 ${totalSkippedDupNotes} 条重复`);
       if (skippedShortBooks > 0) summaryParts.push(`略过 ${skippedShortBooks} 本短时未读完`);
-      if (failedBooks.length > 0) summaryParts.push(`${failedBooks.length} 本拉取失败（已保留断点可续传）`);
+      if (failedBooks.length > 0) summaryParts.push(`${failedBooks.length} 本拉取失败（已保存进度，下次自动接着同步）`);
 
       const prefix = _wereadSyncCancelled
-        ? (isAllMode ? "全量同步已暂停（断点已保存）" : "同步已手动停止")
+        ? (isAllMode ? "全量同步已暂停（进度已保存）" : "同步已手动停止")
         : (isAllMode ? "全量初始化完成" : "增量同步完成");
       const finalMsg = `${prefix}（本次处理 ${processedBooks}/${bookList.length} 本）：${summaryParts.join("，")}`;
       _setSyncProgressUI({ running: false, visible: true, text: finalMsg, percent: 100 });
@@ -1932,11 +2257,25 @@
   window.applyFullBackupObject = applyFullBackupObject;
   window.restoreJsonBackupWithConfirm = restoreJsonBackupWithConfirm;
 
+  window.getLastWeReadSyncAt = getLastWeReadSyncAt;
+  window.setLastWeReadSyncAt = setLastWeReadSyncAt;
+  window.refreshLastSyncUI = refreshLastSyncUI;
+  window.getLastExternalBackupAt = getLastExternalBackupAt;
+  window.setLastExternalBackupAt = setLastExternalBackupAt;
+  window.refreshBackupStatusUI = refreshBackupStatusUI;
+  window.switchWeReadImportMode = switchWeReadImportMode;
+
   window.refreshLocalDirBackupUI = refreshLocalDirBackupUI;
   window.bindLocalBackupDir = bindLocalBackupDir;
   window.backupToLocalDir = backupToLocalDir;
   window.listLocalDirBackups = listLocalDirBackups;
+  window.restoreLatestLocalDirBackup = restoreLatestLocalDirBackup;
   window.restoreLocalDirBackupByIndex = restoreLocalDirBackupByIndex;
+
+  window.loadAutoSnapshots = loadAutoSnapshots;
+  window.runDailyAutoSnapshotIfNeeded = runDailyAutoSnapshotIfNeeded;
+  window.toggleAutoSnapshotsList = toggleAutoSnapshotsList;
+  window.restoreAutoSnapshotByIndex = restoreAutoSnapshotByIndex;
 
   window.onWeReadSyncRangeChange = onWeReadSyncRangeChange;
   window.runWeReadIncrementalSync = runWeReadIncrementalSync;

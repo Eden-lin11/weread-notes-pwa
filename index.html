@@ -1902,6 +1902,226 @@
       font-weight: 600;
       margin-right: 5px;
     }
+
+    /* === v2.0.0 新增样式 === */
+    .version-pill-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 999px;
+      border: 1px solid #c7d2fe;
+      background: #eef2ff;
+      color: #4338ca;
+      cursor: pointer;
+      letter-spacing: 0.02em;
+    }
+    .version-pill-btn:hover { background: #e0e7ff; }
+    .import-mode-tabs {
+      display: flex;
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .import-mode-tab {
+      flex: 1;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #475569;
+      cursor: pointer;
+    }
+    .import-mode-tab.active {
+      background: #ffffff;
+      color: #3730a3;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .zettel-card.seed-card {
+      border: 1.5px dashed #94a3b8;
+      background: #f8fafc;
+    }
+    .seed-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px dashed #f59e0b;
+    }
+    .zettel-link-pill.seed-pill {
+      border-style: dashed;
+      background: #fffbeb;
+      color: #92400e;
+      border-color: #f59e0b;
+    }
+    .link-reason-text {
+      font-size: 10.5px;
+      color: #64748b;
+      font-weight: 400;
+      margin-left: 3px;
+    }
+    .link-editor-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      width: 100%;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .link-reason-input {
+      flex: 1;
+      min-width: 140px;
+      padding: 3px 8px !important;
+      font-size: 12px !important;
+      border-radius: 6px !important;
+      background: #fff !important;
+    }
+    .v2-banner {
+      margin: 8px 0 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .v2-banner.seed-warn {
+      background: #fffbeb;
+      border: 1px dashed #f59e0b;
+      color: #78350f;
+    }
+    .v2-banner.moc-emerge {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      color: #134e4a;
+    }
+    .emerge-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      background: #ffffff;
+      border: 1px solid #99f6e4;
+      color: #0f766e;
+    }
+    .emerge-chip.seed-chip {
+      border-style: dashed;
+      border-color: #f59e0b;
+      color: #92400e;
+      background: #fffbeb;
+    }
+    .emerge-chip-x {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 2px;
+      font-size: 12px;
+      line-height: 1;
+    }
+    .emerge-chip-x:hover { color: #dc2626; }
+    .tag-mgr-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: #ffffff;
+      margin-bottom: 6px;
+    }
+    .tag-mgr-row.is-hidden {
+      opacity: 0.65;
+      background: #f8fafc;
+      border-style: dashed;
+    }
+    .workflow-hero-card {
+      background: linear-gradient(135deg, #eef2ff 0%, #f0fdfa 100%);
+      border: 1.5px solid #c7d2fe;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .workflow-steps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .workflow-step-card {
+      background: rgba(255,255,255,0.92);
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .backup-explain-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      line-height: 1.6;
+      color: #475569;
+      margin-bottom: 10px;
+    }
+
+    .expandable-text.is-clamped {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .expand-toggle-btn {
+      display: inline-block;
+      margin-top: 3px;
+      padding: 1px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #4338ca;
+      cursor: pointer;
+    }
+    .expand-toggle-btn:hover { background: #eef2ff; }
+    .zettel-source-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    .zettel-source-item {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #78350f;
+    }
+    .zettel-rec-scroll-body {
+      max-height: 62vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 2px;
+    }
   </style>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#2563eb" />
@@ -1913,7 +2133,8 @@
   <!-- 原生 App 极简顶栏 -->
   <div class="app-top-bar">
     <div class="app-top-title" id="appTopTitle">🎲 随机回顾</div>
-    <div class="row" style="gap: 6px;">
+    <div class="row" style="gap: 6px; align-items: center;">
+      <button type="button" class="version-pill-btn" onclick="openChangelogModal()" title="查看 v2.0.0 更新日志">v2.0.0</button>
       <button type="button" class="app-top-btn" onclick="openHelpGuide('workflow')" title="完整使用手册">📖</button>
       <button type="button" class="app-top-btn" onclick="openSettingsModal()" title="设置与数据管理">⚙️</button>
     </div>
@@ -2180,11 +2401,14 @@
         <button type="button" onclick="openZettelModal()" style="padding: 8px 12px; font-size: 13px;">＋ 新建永久卡</button>
       </div>
       <div id="zettelDraftsDrawer" class="hidden" style="margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: #fefce8; border: 1px solid #fde047;"></div>
+      <div id="seedReminderBanner" class="v2-banner seed-warn hidden"></div>
+      <div id="mocEmergenceBanner" class="v2-banner moc-emerge hidden"></div>
       <div id="zettelFilterBar" class="filter-pills-bar"></div>
       <div id="zettelSortBar" class="sort-bar"></div>
       <div class="between" style="margin-bottom: 8px; gap: 6px;">
         <span class="muted" style="font-size: 12px;">双击标题或正文直达编辑 · 点父卡可折叠子卡</span>
         <div class="row" style="gap: 5px; flex-shrink: 0;">
+          <button type="button" class="secondary hidden" id="zettelBatchMocBtn" style="padding: 3px 8px; font-size: 11px;" onclick="createMocFromFilteredZettels()">🗺️ 归纳为主题卡</button>
           <button type="button" class="ghost" id="zettelFoldAllBtn" style="padding: 3px 8px; font-size: 11px;" onclick="toggleFoldAllZettels()">折叠子卡</button>
           <button type="button" class="help-chip-btn" onclick="openHelpGuide('zettel')">ⓘ 说明</button>
         </div>
@@ -2293,103 +2517,149 @@
 
   <!-- 设置与数据管理弹窗 -->
   <div id="settingsModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeSettingsModal()">
-    <div class="modal-card" style="max-width: 540px;">
+    <div class="modal-card" style="max-width: 560px;">
       <div class="between" style="margin-bottom: 12px;">
-        <h2 style="margin: 0;">⚙️ 设置与数据管理</h2>
+        <div class="row" style="gap: 8px; align-items: center;">
+          <h2 style="margin: 0;">⚙️ 设置与数据管理</h2>
+          <button type="button" class="version-pill-btn" onclick="closeSettingsModal(); openChangelogModal()" title="查看更新日志">v2.0.0</button>
+        </div>
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeSettingsModal()">关闭</button>
-      </div>
-      <div class="settings-section">
-        <div class="settings-section-title">📊 当前本地数据状态</div>
-        <div class="muted" id="dataSummary" style="line-height: 1.55;">仅导入阅读超过 10 分钟或已读完的书籍</div>
-        <div class="muted" id="deletedSummary" style="margin-top: 4px; font-size: 12px;"></div>
-      </div>
-      <div class="settings-section">
-        <div class="settings-section-title">🔄 微信读书 Skills 一键增量同步（手机可用）</div>
-        <div class="row" style="gap: 6px; margin-bottom: 8px;">
-          <input type="password" id="wereadApiKeyInput" autocomplete="off" placeholder="填写你的微信读书 API Key（wrk-...，仅存本机，不进备份）" oninput="saveWeReadApiKeyFromUI()" style="flex: 1; font-size: 12.5px;" />
-        </div>
-        <div class="row" style="gap: 6px; margin-bottom: 8px;">
-          <select id="wereadSyncRange" onchange="onWeReadSyncRangeChange()" style="flex: 1; font-size: 12.5px;">
-            <option value="7">最近 7 天有更新的书</option>
-            <option value="30" selected>最近 30 天有更新的书</option>
-            <option value="90">最近 90 天有更新的书</option>
-            <option value="all">全部有笔记的书（首次初始化·断点续传）</option>
-            <option value="keyword">按书名/作者关键词同步</option>
-          </select>
-          <input type="text" id="wereadSyncKeyword" class="hidden" placeholder="输入书名关键词..." style="flex: 1; font-size: 12.5px;" />
-        </div>
-        <div class="row" style="gap: 6px; justify-content: flex-end; flex-wrap: wrap;">
-          <button type="button" id="viewLastImportDiffBtn" class="ghost hidden" onclick="openImportDiffModal()" style="padding: 6px 10px; font-size: 12px;">📋 查看本次新增</button>
-          <button type="button" id="wereadSyncClearCheckpointBtn" class="ghost hidden" onclick="clearWeReadFullSyncCheckpoint()" style="padding: 6px 10px; font-size: 12px;">🧹 清除断点重拉</button>
-          <button type="button" id="wereadSyncStartBtn" onclick="runWeReadIncrementalSync()" style="padding: 6px 12px; font-size: 12.5px;">🔄 开始增量同步</button>
-          <button type="button" id="wereadSyncStopBtn" class="ghost hidden" onclick="cancelWeReadSync()" style="padding: 6px 10px; font-size: 12px;">停止</button>
-        </div>
-        <div id="wereadSyncProgressBox" class="sync-progress-wrap hidden">
-          <div id="wereadSyncProgressText">准备连接微信读书接口...</div>
-          <div class="sync-progress-track"><div id="wereadSyncProgressFill" class="sync-progress-fill"></div></div>
-        </div>
-        <div class="muted" style="font-size: 11px; margin-top: 6px; line-height: 1.5;">
-          通过无状态代理直连微信读书官方网关，仅增量补齐新书与新划线/想法，绝不覆盖已有评分、标签与永久卡。你的 API Key 仅保存在当前设备本地，不经过云端存储，也不会写入任何导出的 .json 备份。
-        </div>
-        <details style="margin-top: 6px; font-size: 11.5px; color: #475569;">
-          <summary style="cursor: pointer; font-weight: 600; color: #4338ca;">💡 手机上如何获取自己的 wrk- API Key？</summary>
-          <div class="muted" style="margin-top: 4px; line-height: 1.6; padding-left: 8px; border-left: 2px solid #c7d2fe;">
-            打开微信读书 App →「我」→「设置」或微信读书官方 Skills / AI 助手授权页（或使用浏览器访问微信读书开放授权入口）生成个人 <code>wrk-</code> 开头的 API Key，复制后粘贴到上方输入框即可；Key 仅存当前手机本地，不会上传留存或写入备份。
-          </div>
-        </details>
-        <details id="wereadAdvancedSyncDetails" style="margin-top: 6px; font-size: 11.5px; color: #475569;">
-          <summary style="cursor: pointer; color: #64748b;">⚙️ 高级设置（私有部署口令，一般留空）</summary>
-          <div style="margin-top: 6px; padding-left: 8px; border-left: 2px solid #e2e8f0;">
-            <input type="password" id="cloudSyncTokenInput" autocomplete="off" placeholder="私有部署 SYNC_TOKEN（普通用户请留空）" oninput="saveSyncTokenFromUI()" style="width: 100%; font-size: 12px;" />
-            <div class="muted" style="font-size: 11px; margin-top: 4px; line-height: 1.5;">
-              仅当你自行私有部署并在服务端配置了 <code>SYNC_TOKEN</code> + <code>WEREAD_API_KEY</code> 时才需要填写；普通自带 Key 用户直接留空即可。
-            </div>
-          </div>
-        </details>
       </div>
 
       <div class="settings-section">
-        <div class="settings-section-title">📂 本地文件导入与恢复备份</div>
-        <input type="file" id="fileInput" accept=".zip,.md,.json" multiple onchange="handleImport(event)" style="width: 100%;" />
-        <div class="muted" style="font-size: 11px; margin-top: 6px; line-height: 1.55;">
-          · <b>.zip / .md</b>：增量合并，保留你已修改的评分、标签、备注与永久卡；<br/>
-          · <b>.json</b>：全量备份恢复（若本地已有数据会先弹窗二次确认，防止误覆盖）。
+        <div class="between" style="margin-bottom: 4px;">
+          <div class="settings-section-title" style="margin: 0;">📊 当前本地数据状态</div>
+          <button type="button" class="secondary" style="padding: 3px 9px; font-size: 12px;" onclick="openTagManagerModal()">🏷️ 标签管理</button>
         </div>
-        <details id="pasteWeReadNotesDetails" style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;">
-          <summary style="cursor: pointer; font-size: 12.5px; font-weight: 600; color: #334155;">📋 粘贴微信读书 App 原生导出笔记（零 Key 零电脑）</summary>
-          <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+        <div class="muted" id="dataSummary" style="line-height: 1.55;">仅导入阅读超过 10 分钟或已读完的书籍</div>
+        <div class="muted" id="deletedSummary" style="margin-top: 4px; font-size: 12px;"></div>
+      </div>
+
+      <!-- 合并后的微信读书导入（方式一：自动同步 | 方式二：复制粘贴导入） -->
+      <div class="settings-section">
+        <div class="between" style="margin-bottom: 8px; gap: 6px; flex-wrap: wrap;">
+          <div class="settings-section-title" style="margin: 0;">📥 导入微信读书笔记</div>
+          <span id="wereadLastSyncLabel" class="muted" style="font-size: 11.5px;">上次同步：尚未同步</span>
+        </div>
+        <div class="import-mode-tabs" role="tablist">
+          <button type="button" id="wereadTabSyncBtn" class="import-mode-tab active" role="tab" aria-selected="true" onclick="switchWeReadImportMode('sync')">🔄 方式一：自动同步</button>
+          <button type="button" id="wereadTabPasteBtn" class="import-mode-tab" role="tab" aria-selected="false" onclick="switchWeReadImportMode('paste')">📋 方式二：复制粘贴导入</button>
+        </div>
+
+        <div id="wereadModeSyncPane">
+          <div class="row" style="gap: 6px; margin-bottom: 8px;">
+            <input type="password" id="wereadApiKeyInput" autocomplete="off" placeholder="粘贴你的微信读书同步密钥（wrk- 开头，仅存本机，不进备份）" oninput="saveWeReadApiKeyFromUI()" style="flex: 1; font-size: 12.5px;" />
+          </div>
+          <div class="row" style="gap: 6px; margin-bottom: 8px;">
+            <select id="wereadSyncRange" onchange="onWeReadSyncRangeChange()" style="flex: 1; font-size: 12.5px;">
+              <option value="7">最近 7 天有更新的书</option>
+              <option value="30" selected>最近 30 天有更新的书</option>
+              <option value="90">最近 90 天有更新的书</option>
+              <option value="all">全部书籍（超过 90 天未同步或首次导入选此项，自动跳过已有内容）</option>
+              <option value="keyword">按书名 / 作者单本同步（刚读完某一本想立刻同步时用）</option>
+            </select>
+            <input type="text" id="wereadSyncKeyword" class="hidden" placeholder="输入书名或作者关键词..." style="flex: 1; font-size: 12.5px;" />
+          </div>
+          <div class="row" style="gap: 6px; justify-content: flex-end; flex-wrap: wrap;">
+            <button type="button" id="viewLastImportDiffBtn" class="ghost hidden" onclick="openImportDiffModal()" style="padding: 6px 10px; font-size: 12px;">📋 查看本次新增</button>
+            <button type="button" id="wereadSyncClearCheckpointBtn" class="ghost hidden" onclick="clearWeReadFullSyncCheckpoint()" style="padding: 6px 10px; font-size: 12px;">🧹 清除上次进度重拉</button>
+            <button type="button" id="wereadSyncStartBtn" onclick="runWeReadIncrementalSync()" style="padding: 6px 12px; font-size: 12.5px;">🔄 开始同步</button>
+            <button type="button" id="wereadSyncStopBtn" class="ghost hidden" onclick="cancelWeReadSync()" style="padding: 6px 10px; font-size: 12px;">停止</button>
+          </div>
+          <div id="wereadSyncProgressBox" class="sync-progress-wrap hidden">
+            <div id="wereadSyncProgressText">准备连接微信读书接口...</div>
+            <div class="sync-progress-track"><div id="wereadSyncProgressFill" class="sync-progress-fill"></div></div>
+          </div>
+          <div class="muted" style="font-size: 11.5px; margin-top: 7px; line-height: 1.55;">
+            · 仅补充新书、新划线与新想法，绝不覆盖你已写好的标签、备注和永久卡。<br/>
+            · 同步开始后可<b>关闭设置弹窗</b>继续看笔记，但请保持浏览器页面打开；若意外中断，下次选「全部书籍」会自动接着上次进度继续。
+          </div>
+          <details style="margin-top: 7px; font-size: 11.5px; color: #475569;">
+            <summary style="cursor: pointer; font-weight: 600; color: #4338ca;">📖 如何获取同步密钥？（3 步操作教程）</summary>
+            <ol class="muted" style="margin: 6px 0 0; padding-left: 18px; line-height: 1.65;">
+              <li>打开微信读书 App → 底部「我」→「设置」→「AI 助手 / 开放接口授权」（或用浏览器登录微信读书官方授权页）。</li>
+              <li>点击「生成新密钥」，复制以 <code>wrk-</code> 开头的完整字符串。</li>
+              <li>粘贴到上方输入框即可开始同步。密钥只保存在当前设备浏览器里，绝不会上传或写入备份文件。</li>
+            </ol>
+          </details>
+          <details id="wereadAdvancedSyncDetails" style="margin-top: 6px; font-size: 11.5px; color: #475569;">
+            <summary style="cursor: pointer; color: #64748b;">⚙️ 高级选项（仅自建服务端用户填写，一般留空）</summary>
+            <div style="margin-top: 6px; padding-left: 8px; border-left: 2px solid #e2e8f0;">
+              <input type="password" id="cloudSyncTokenInput" autocomplete="off" placeholder="自建服务端访问口令（普通用户请留空）" oninput="saveSyncTokenFromUI()" style="width: 100%; font-size: 12px;" />
+            </div>
+          </details>
+        </div>
+
+        <div id="wereadModePastePane" class="hidden">
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div class="muted" style="font-size: 11.5px; line-height: 1.55;">
+              无需密钥：在微信读书 App 打开任意一本书 → 笔记 → 导出 → 复制，再粘贴到下方即可导入单本笔记。
+            </div>
             <input type="text" id="pasteWeReadBookTitleInput" placeholder="书名（通常自动识别；若原文不含《书名》可在此补填）" style="font-size: 12px;" />
-            <textarea id="pasteWeReadTextarea" rows="5" placeholder="在微信读书 App 打开某本书 → 笔记 → 导出 → 复制，再点下方「一键从剪贴板粘贴」或直接粘贴到这里..." style="font-size: 12px; line-height: 1.5; resize: vertical;"></textarea>
+            <textarea id="pasteWeReadTextarea" rows="5" placeholder="粘贴微信读书 App 导出的单本书笔记文本..." style="font-size: 12px; line-height: 1.5; resize: vertical;"></textarea>
             <div class="row" style="gap: 6px; flex-wrap: wrap;">
-              <button type="button" class="secondary" onclick="pasteWeReadNotesFromClipboard()" style="padding: 5px 10px; font-size: 12px;">📋 一键从剪贴板粘贴</button>
+              <button type="button" class="secondary" onclick="pasteWeReadNotesFromClipboard()" style="padding: 5px 10px; font-size: 12px;">📋 从剪贴板粘贴</button>
               <button type="button" onclick="importPastedWeReadNotes()" style="padding: 5px 12px; font-size: 12px;">📥 解析并导入</button>
               <button type="button" class="ghost" onclick="clearPastedWeReadNotes()" style="padding: 5px 10px; font-size: 12px;">清空</button>
             </div>
             <div id="pasteWeReadStatus" class="muted" style="font-size: 11.5px; line-height: 1.5;"></div>
           </div>
-        </details>
+        </div>
       </div>
+
+      <!-- 双层备份体系 -->
       <div class="settings-section">
         <div class="between" style="margin-bottom: 6px;">
-          <div class="settings-section-title" style="margin: 0;">💾 本地导出与电脑固定备份目录</div>
-          <button type="button" class="help-chip-btn" onclick="openHelpPopover('export')">ⓘ 导出区别</button>
+          <div class="settings-section-title" id="backupDeviceSectionTitle" style="margin: 0;">💾 数据备份（自动快照 + 外部文件备份）</div>
+          <button type="button" class="help-chip-btn" onclick="openHelpPopover('export')">ⓘ 区别说明</button>
         </div>
-        <div class="row" style="gap: 8px;">
-          <button type="button" class="secondary" onclick="exportFullBackup()">💾 全量备份 (带时间戳 .json)</button>
-          <button type="button" class="secondary" onclick="exportZettelKnowledgeBaseMd()">📦 Obsidian 知识库 (.zip)</button>
+        <div class="backup-explain-box" id="backupExplainBox">
+          · <b>应用内 7 天自动快照</b>：每天首次打开自动保存 1 份（最多 7 份），适合<b>误删、误改卡片时一键回滚</b>。<br/>
+          · <b>外部 .json 备份文件</b>：适合<b>换设备或清理浏览器缓存前</b>独立留档。
+        </div>
+        <div style="margin-bottom: 10px;">
+          <div class="between" style="gap: 6px; flex-wrap: wrap; margin-bottom: 5px;">
+            <span id="autoSnapshotStatusLabel" class="muted" style="font-size: 11.5px;">最近自动快照：检测中...</span>
+            <button type="button" class="ghost" style="padding: 3px 9px; font-size: 12px;" onclick="toggleAutoSnapshotsList()">🕒 查看 / 回滚 7 天快照</button>
+          </div>
+          <div id="autoSnapshotsList" class="cloud-list hidden"></div>
+        </div>
+        <div style="padding-top: 8px; border-top: 1px dashed #cbd5e1;">
+          <div id="externalBackupStatusLabel" class="muted" style="font-size: 11.5px; margin-bottom: 6px;">最近外部备份：尚未导出</div>
+          <div class="row" style="gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="secondary" onclick="exportFullBackup()">💾 导出备份文件 (.json)</button>
+            <button type="button" class="secondary" onclick="exportZettelKnowledgeBaseMd()">📦 导出 Obsidian (.zip)</button>
+          </div>
         </div>
         <div id="localDirBackupBox" class="hidden" style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;">
-          <div class="between" style="gap: 6px; margin-bottom: 6px;">
-            <span style="font-size: 12px; font-weight: 600; color: #334155;">📁 电脑固定备份目录：<span id="localDirNameLabel" style="color: #4f46e5;">未绑定</span></span>
-            <button type="button" class="ghost" style="padding: 3px 8px; font-size: 11.5px;" onclick="bindLocalBackupDir()">选择/更换目录</button>
+          <div class="between" style="gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+            <span style="font-size: 12px; font-weight: 600; color: #334155;">📁 电脑备份文件夹（自动滚动保留最新 7 份）：<span id="localDirNameLabel" style="color: #4f46e5;">未选择</span></span>
+            <button type="button" class="ghost" style="padding: 3px 8px; font-size: 11.5px;" onclick="bindLocalBackupDir()">选择/更换位置</button>
           </div>
-          <div class="row" style="gap: 6px;">
-            <button type="button" class="secondary" style="padding: 5px 10px; font-size: 12px;" onclick="backupToLocalDir()">💾 存到固定目录</button>
-            <button type="button" class="ghost" style="padding: 5px 10px; font-size: 12px;" onclick="listLocalDirBackups()">📂 从固定目录还原</button>
+          <div class="row" style="gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="secondary" style="padding: 5px 10px; font-size: 12px;" onclick="backupToLocalDir()">💾 立即存一份</button>
+            <button type="button" style="padding: 5px 10px; font-size: 12px;" onclick="restoreLatestLocalDirBackup()">⚡ 一键恢复最新备份</button>
+            <button type="button" class="ghost" style="padding: 5px 10px; font-size: 12px;" onclick="listLocalDirBackups()">📂 查看历史 7 份</button>
           </div>
           <div id="localDirBackupList" class="cloud-list hidden"></div>
         </div>
       </div>
+
+      <!-- 精简后的备份恢复入口 -->
+      <div class="settings-section">
+        <div class="settings-section-title">📂 恢复备份文件</div>
+        <input type="file" id="fileInput" accept=".json" onchange="handleImport(event)" style="width: 100%;" />
+        <div class="muted" style="font-size: 11.5px; margin-top: 6px; line-height: 1.55;">
+          仅用于恢复本应用导出的 <b>.json</b> 备份文件（若本地已有数据会先弹窗二次确认，防止误覆盖）。
+        </div>
+        <details style="margin-top: 8px; font-size: 11.5px; color: #64748b;">
+          <summary style="cursor: pointer;">兼容旧版：导入第三方导出的 .zip / .md 书摘文件</summary>
+          <div style="margin-top: 6px;">
+            <input type="file" id="legacyFileInput" accept=".zip,.md" multiple onchange="handleImport(event)" style="width: 100%; font-size: 12px;" />
+          </div>
+        </details>
+      </div>
+
       <div class="settings-section">
         <div class="settings-section-title">📝 编辑器保存偏好</div>
         <label class="row" style="gap: 8px; cursor: pointer; font-size: 13.5px; color: #1e293b;">
@@ -2398,10 +2668,13 @@
         </label>
         <div class="muted" style="font-size: 11.5px; margin-top: 5px;">关闭此项时，若卡片有未保存的改动直接退出，会先弹窗询问“保存并关闭”或“放弃修改”。</div>
       </div>
+
       <div class="settings-section" style="margin-bottom: 0;">
         <div class="settings-section-title">🛠️ 工具与维护</div>
-        <div class="row" style="gap: 8px;">
+        <div class="row" style="gap: 8px; flex-wrap: wrap;">
           <button type="button" class="ghost" onclick="closeSettingsModal(); openTrashModal()">🗑️ 回收站 <span id="trashBadgeCount"></span></button>
+          <button type="button" class="ghost" onclick="openTagManagerModal()">🏷️ 标签管理</button>
+          <button type="button" class="ghost" onclick="closeSettingsModal(); openChangelogModal()">📋 更新日志 v2.0.0</button>
           <button type="button" class="ghost" onclick="seedStarterZettelkasten(false)">🌱 载入预制框架</button>
           <button type="button" class="ghost" onclick="clearStarterZettelkasten()">🧹 清空示例卡</button>
           <button type="button" class="ghost" onclick="closeSettingsModal(); openHelpGuide('workflow')">📖 完整使用手册</button>
@@ -2422,6 +2695,105 @@
       <div id="importDiffBooksWrap" style="margin-bottom: 12px;"></div>
       <div id="importDiffFilterBar" class="row" style="gap: 6px; margin-bottom: 10px; flex-wrap: wrap;"></div>
       <div id="importDiffNotesWrap" style="display: flex; flex-direction: column; gap: 10px;"></div>
+    </div>
+  </div>
+
+  <!-- v2.0.0 版本更新日志弹窗 -->
+  <div id="changelogModal" class="modal-backdrop hidden" style="z-index: 910;" onclick="if(event.target===this) closeChangelogModal()">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="between" style="margin-bottom: 10px;">
+        <div class="row" style="gap: 8px; align-items: center;">
+          <h2 style="margin: 0; font-size: 17px;">📋 更新日志</h2>
+          <span class="version-pill-btn" style="cursor: default;">v2.0.0</span>
+        </div>
+        <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeChangelogModal()">关闭</button>
+      </div>
+      <div class="muted" style="font-size: 12px; margin-bottom: 12px;">本次为 v2.0.0 大版本升级，围绕「极简卡片写作流、雏形卡连贯衍生、主题自然涌现与零负担双层备份」全面重构体验：</div>
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.6; color: #334155;">
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
+          <b>1. 推荐书摘看全 & 完整引用 + 统一来源格式</b><br/>
+          <span class="muted">目的：写永久卡时不再被截断打断。推荐书摘改为独立浮窗滚动，长内容原地「展开全文 ▾」，并支持「📋 完整引用并关联」，全站来源统一显示为 <code>作者《书名》 章节</code>。</span>
+        </div>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
+          <b>2. 书摘标签作漏斗筛选器 + 设置内自定义管理</b><br/>
+          <span class="muted">目的：书摘标签专职筛出高价值原料（在随机回顾与待转化队列中自动置顶「洞察/观点」），不再污染永久卡标签；设置中可增删改、隐藏/合并标签，满 8 个温和提醒防膨胀。</span>
+        </div>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
+          <b>3. 雏形卡一等公民 + 连续衍生队列 + 可选关联理由</b><br/>
+          <span class="muted">目的：支持“写完一张立刻顺藤摸瓜衍生下一张”。雏形卡以虚线弱化显示，同样参与关联、图谱和主题涌现；可为关联写一句理由；积攒满 5 张或周末温和提醒完善。</span>
+        </div>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
+          <b>4. 同主题词自动涌现主题卡 (MOC) + 永久卡标签自动补全</b><br/>
+          <span class="muted">目的：同主题词攒够 3 张卡（含雏形卡）即提示一键建主题卡，支持剔除单张不相关卡片，同一组合点“暂不提示”后绝不反复打扰。</span>
+        </div>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
+          <b>5. 微信读书导入合一 + 双层 7 份滚动备份体系</b><br/>
+          <span class="muted">目的：合并自动同步与粘贴导入，去掉技术黑话并显示上次同步时间；新增全平台每日 1 份（最多 7 份）静默自动快照 + 电脑 7 份滚动备份目录与「一键恢复最新备份」。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 统一标签管理弹窗（书摘漏斗标签 + 永久卡主题标签） -->
+  <div id="tagManagerModal" class="modal-backdrop hidden" style="z-index: 915;" onclick="if(event.target===this) closeTagManagerModal()">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="between" style="margin-bottom: 10px;">
+        <h2 style="margin: 0; font-size: 16.5px;">🏷️ 标签管理</h2>
+        <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeTagManagerModal()">关闭</button>
+      </div>
+      <div class="import-mode-tabs" role="tablist" style="margin-bottom: 10px;">
+        <button type="button" id="tagMgrTabNoteBtn" class="import-mode-tab active" onclick="switchTagManagerTab('note')">📖 书摘标签（漏斗筛选）</button>
+        <button type="button" id="tagMgrTabZettelBtn" class="import-mode-tab" onclick="switchTagManagerTab('zettel')">🧬 永久卡标签（主题词）</button>
+      </div>
+      <div id="tagManagerDesc" class="muted" style="font-size: 12px; line-height: 1.55; margin-bottom: 10px;"></div>
+      <div id="tagManagerLimitWarn" class="v2-banner seed-warn hidden" style="margin-top: 0;"></div>
+      <div class="row" style="gap: 6px; margin-bottom: 10px;">
+        <input type="text" id="tagMgrNewIcon" placeholder="图标如 📌" style="width: 72px; font-size: 13px; text-align: center;" maxlength="4" />
+        <input type="text" id="tagMgrNewName" placeholder="新标签名（如：案例/故事）" style="flex: 1; font-size: 13px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addTagFromManager();}" />
+        <button type="button" onclick="addTagFromManager()" style="padding: 6px 12px; font-size: 12.5px;">＋ 添加</button>
+      </div>
+      <div id="tagManagerList"></div>
+      <div id="tagManagerActionBox" class="hidden" style="margin-top: 12px; padding: 12px; border-radius: 10px; background: #fffbeb; border: 1px solid #fcd34d;"></div>
+    </div>
+  </div>
+
+  <!-- 衍生雏形卡配置弹窗 -->
+  <div id="spawnSeedModal" class="modal-backdrop hidden" style="z-index: 920;" onclick="if(event.target===this) closeSpawnSeedModal()">
+    <div class="modal-card" style="max-width: 480px;">
+      <div class="between" style="margin-bottom: 10px;">
+        <h2 style="margin: 0; font-size: 16px;" id="spawnSeedModalTitle">🌱 设定要衍生的雏形卡</h2>
+        <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeSpawnSeedModal()">取消</button>
+      </div>
+      <div id="spawnSeedSourcePreview" class="muted" style="font-size: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; line-height: 1.5;"></div>
+      <div class="form-group">
+        <label class="field-label">这张新卡与当前卡的关系</label>
+        <div class="row" style="gap: 8px;">
+          <label style="flex: 1; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; font-size: 13px;">
+            <input type="radio" name="spawnSeedRelType" value="child" checked />
+            <span>🌿 作为当前卡的子卡</span>
+          </label>
+          <label style="flex: 1; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; font-size: 13px;">
+            <input type="radio" name="spawnSeedRelType" value="link" />
+            <span>🔗 独立关联卡</span>
+          </label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="field-label">雏形卡临时标题（可留空，稍后完善时再写）</label>
+        <input type="text" id="spawnSeedTitleInput" placeholder="例如：反面案例 / 进一步推论..." />
+      </div>
+      <div class="form-group">
+        <label class="field-label">一句话关联理由（可选）</label>
+        <input type="text" id="spawnSeedReasonInput" placeholder="例如：补充反例 / 提供心理学解释 / 延伸到行动步骤..." />
+      </div>
+      <label class="row" style="gap: 8px; cursor: pointer; font-size: 13px; color: #1e293b; margin-bottom: 12px;">
+        <input type="checkbox" id="spawnSeedInheritTopic" checked style="width: 16px; height: 16px; accent-color: #4f46e5;" />
+        <span>自动继承当前卡的主题词标签与所属主题索引 (MOC)</span>
+      </label>
+      <div class="row" style="justify-content: flex-end; gap: 8px;">
+        <button type="button" class="ghost" onclick="closeSpawnSeedModal()">取消</button>
+        <button type="button" onclick="confirmAddSpawnSeed()">✅ 加入衍生队列（保存当前卡后连续完善）</button>
+      </div>
     </div>
   </div>
 
@@ -2466,6 +2838,16 @@
       </div>
 
       <section id="sec-workflow" class="manual-sec">
+      <div class="workflow-hero-card">
+        <div style="font-weight: 800; font-size: 14.5px; color: #312e81;">🚀 新手推荐：极简 4 步卡片工作流</div>
+        <div class="muted" style="font-size: 12px; margin-top: 2px;">不用记复杂概念，按下面四步走完一遍，你就已经用上了最正宗的卢曼卡片法：</div>
+        <div class="workflow-steps-grid">
+          <div class="workflow-step-card"><b>① 导入书摘</b><br/>在「⚙️ 设置 → 导入微信读书笔记」用自动同步或复制粘贴，一键把划线与想法收进来。</div>
+          <div class="workflow-step-card"><b>② 标签漏斗筛选</b><br/>在「随机回顾」用 1 秒给书摘打标签，标了「💡 洞察/观点」的高价值句会自动优先推到前面。</div>
+          <div class="workflow-step-card"><b>③ 写永久卡 & 衍生下一张</b><br/>用自己的话写结论，顺手写一句关联理由；灵感不断时点「↳ 衍生下一张」或把推荐书摘「🌱 升为雏形卡」，写完这张自动接着写下一张。</div>
+          <div class="workflow-step-card"><b>④ 攒够 3～4 张自然涌现主题卡</b><br/>同主题词的卡片（含雏形卡）攒到 3 张，卡片盒会自动提醒你一键收拢为「🗺️ 主题索引 (MOC)」。</div>
+        </div>
+      </div>
         <h3>一、底层逻辑与 4 步日常闭环</h3>
         <p>传统读书笔记之所以“记完就忘”，是因为划线按<strong>书名</strong>静态堆放，读完合上书就再难被触发。卢曼卡片法（Zettelkasten）把知识按<strong>概念、问题与关联</strong>重新编织：</p>
         <ol style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
@@ -2490,11 +2872,12 @@
         <h3>三、书摘的 5 个固定用途标签</h3>
         <p>书摘只保留 5 个最纯粹的用途偏向标签（不再提供杂乱的自定义标签，自定义主题标签专属于 <a class="manual-link" onclick="openHelpPopover('zettel')">永久卡片</a>），刷卡时凭直觉 1 秒即可点选：</p>
         <ul style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
-          <li><strong>💡 洞察/观点</strong>：点破人性、心理、社会规律或颠覆认知的话——最适合 <a class="manual-link" onclick="openHelpPopover('zettel')">提炼成新永久卡</a> 的原料。</li>
+          <li><strong>💡 洞察/观点（漏斗高优）</strong>：点破人性、心理、社会规律或颠覆认知的话——系统会在「随机回顾」和「⏳ 待转化为永久卡」中<strong>自动把它们优先推到最前面</strong>，提醒你最值得提炼成永久卡。</li>
           <li><strong>🚀 方法/实践</strong>：可直接照着做的技巧、原则、行为模型（如微习惯、沟通方式）——以后想找行动指南一筛就有。</li>
           <li><strong>📚 知识/事实</strong>：概念定义、历史事件、科学原理、理论框架——最适合 <a class="manual-link" onclick="openHelpPopover('attach')">挂入已有永久卡</a> 当论据。</li>
           <li><strong>✨ 金句/文采</strong>：纯粹写得美、戳心窝或适合引用的文学表达——不用强行提炼道理，纯粹留着欣赏或引用。</li>
-          <li><strong>🔇 阅读随记</strong>：依然完整保留在「<a class="manual-link" onclick="openHelpPopover('lit')">📚 书架</a> → 这本书的详情页」里，但自动移出「随机回顾」「双卡碰撞」和「智能推荐书摘」，也不算作已整理成果。刷卡遇到顺手点一下，随机池会越刷越干净。</li>
+          <li><strong>🔇 阅读随记</strong>：依然完整保留在「<a class="manual-link" onclick="openHelpPopover('lit')">📚 书架</a> → 这本书的详情页」里，但自动移出「随机回顾」「双卡碰撞」和「智能推荐书摘」，也不算作已整理成果。</li>
+          <li><strong>🏷️ 统一标签管理（设置页）</strong>：在 <code>⚙️ 设置 → 🏷️ 标签管理</code> 中，可同时管理「书摘标签」与「永久卡主题词标签」——支持新增、改名、隐藏、合并或删除；改名/删除已有卡片使用的标签时，会先展示受影响卡片列表，可选择「仅从选项隐藏、保留历史记录」「合并到其他标签」或「同时清除」。书摘标签满 8 个时会温和提醒避免膨胀。</li>
         </ul>
       </section>
 
@@ -2515,7 +2898,9 @@
           <li><strong>一卡一观点 &amp; 溯源对照</strong>：标题写一句完整判断，正文用 3~5 句话讲清道理或个人体验。从书摘提炼时，<strong>溯源文献</strong>紧贴正文输入框下方（同号字体），方便边对照原文边改写，保存按钮置顶随时可点。</li>
           <li><strong>父卡搜索与智能推荐</strong>：编辑永久卡时，不再用难找的长下拉菜单，而是直接<strong>搜索或点选智能推荐的父卡</strong>；不选父卡时默认作为独立的 <code>🌳 主干父卡</code>。</li>
           <li><strong>永久卡专属标签的作用</strong>：书摘的 5 个固定标签用于“原料分流”，而永久卡自定义标签用于“跨书横切主题”（如 <code>#习惯</code>、<code>#认知偏差</code>），帮你把不同分支但讨论同一切面的观点聚到一起。标签按<strong>已选前置 → ✨ 智能推荐 → 使用频次</strong>排列，建议每张卡 1~3 个即可，忌贪多。</li>
-          <li><strong>分类筛选与正倒序切换</strong>：卡片盒顶部可一键筛选 <code>🏝️ 孤立卡</code>（无任何父子/双链连接）、<code>📂 未归主题</code>（尚未编入任何主题索引）和 <code>🌳 主干父卡</code>；所有列表的排序选项（编号 / 编辑时间 / 创建时间等）均支持<strong>点击同一选项切换正序 ↑ / 倒序 ↓</strong>，并自动记住且随备份保存。</li>
+          <li><strong>🌱 雏形卡一等公民 &amp; 连续衍生队列</strong>：写永久卡时，可点顶部 <code>↳ 衍生下一张雏形卡</code> 或在推荐书摘上点 <code>🌱 升为雏形卡</code>，设定为「子卡」或「独立关联卡」、选填一句关联理由并默认继承当前主题词/MOC。保存当前卡后系统自动弹出下一张雏形卡供你趁热完善；退出也会以<strong>虚线边框</strong>安全保留在卡片盒中（同样参与双链、推荐、主题涌现与图谱）。攒满 5 张或周末时会温和提醒完善。</li>
+          <li><strong>推荐书摘全文预览 &amp; 完整引用</strong>：推荐书摘改为独立浮窗内滚动，长内容直接点「展开全文 ▾」原地展开，并支持「📋 完整引用并关联」（完整插入 <code>内容——《书名》作者</code>，不再截断）。</li>
+          <li><strong>分类筛选与正倒序切换</strong>：卡片盒顶部可一键筛选 <code>🌱 雏形卡</code>、<code>🏝️ 孤立卡</code>、<code>📂 未归主题</code> 和 <code>🌳 主干父卡</code>；所有列表排序均支持再次点击切换正序 ↑ / 倒序 ↓。</li>
           <li><strong>注意事项</strong>：不要整段照抄原文（直接用 <code>📎 挂入</code> 即可）；尽量避免让重要卡片长期处于孤立状态，每周用 <code>🏝️ 孤立卡</code> 筛选清理一次效果最好。</li>
         </ul>
       </section>
@@ -2527,7 +2912,9 @@
           <li><span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:12px;font-weight:700;">↗ 蓝紫色胶囊</span>：<strong>主动双链（永久卡）</strong>——你在当前卡片里主动关联出去的另一张永久卡。</li>
           <li><span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#fdf2f8;color:#be185d;font-size:12px;font-weight:700;">↩ 紫红色胶囊</span>：<strong>反向引用（Backlink）</strong>——其他永久卡主动链接了当前卡片，系统自动反向展示。</li>
           <li><span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:12px;font-weight:700;">↗ / ↩ 暖琥珀色</span>：<strong>文献书摘 / 溯源原文</strong>——挂靠或提炼自某本书的原书划线，点击可回看原文。</li>
+          <li><span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#fffbeb;color:#92400e;border:1px dashed #f59e0b;font-size:12px;font-weight:700;">🌱 虚线琥珀色</span>：<strong>雏形卡关联</strong>——指向或来自尚未转正的雏形卡，点开可随时完善转正。</li>
           <li><span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:12px;font-weight:700;">🧬 绿色徽章</span>：<strong>书摘已关联标记</strong>——表示这条书摘已经挂入或提炼为永久卡，点击直接浮窗查看对应永久卡。</li>
+          <li><strong>一句话关联理由（可选）</strong>：在永久卡编辑器的每条关联旁可随手写一句理由（如“反例 / 补充论据 / 行动延伸”），阅读时直接显示在胶囊上，不再忘记当年为什么连在一起。</li>
         </ul>
         <p>点击任意胶囊或书摘关联徽章都会打开<strong>原地浮窗预览</strong>（不切走当前页面），支持 <strong>← 上一张</strong>、<strong>面包屑路径</strong> 与 <strong>⌂ 回起点</strong> 逐层穿梭。</p>
       </section>
@@ -2538,7 +2925,7 @@
         <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
           <li><strong>只标号主干，随时展开查看子卡</strong>：索引展示时只给主干父卡标号（1, 2, 3…）；只要某张父卡下面衍生了子卡（无论子卡是否单独加入索引），父卡右侧都会出现 <code>▶ N子卡</code> 按钮，随时点击展开查看并浮窗预览。</li>
           <li><strong>高效编排与防误触</strong>：编辑索引时，系统会根据标题与已有卡片自动提供 <strong>✨ 推荐加入的永久卡</strong>；每行最左侧是 <code>☰</code> 拖柄与 <code>↑↓</code> 微调按钮，右侧 <code>×</code> 移出按钮独立隔离并弹出二次确认。</li>
-          <li><strong>何时整理索引</strong>：平时写永久卡不必每张都操心索引，每周花 5 分钟在索引页集中挑选或用编辑窗底部的轻提示顺手归入即可。</li>
+          <li><strong>✨ 同主题词自然涌现（攒够 3 张自动提醒）</strong>：永久卡输入主题词时支持自动补全；当同一个主题词下攒够 <strong>3 张及以上卡片（含雏形卡）</strong> 时，卡片盒顶部会自动出现「🗺️ 主题自然涌现」提示，支持点每张卡上的 <code>×</code> 剔除不相关卡片、或一键生成主题索引；点「暂不提示」后同一组合绝不反复打扰，直到有新卡加入。筛选或搜索出 2 张以上卡片时也可一键「🗺️ 归纳为主题卡」。</li>
         </ul>
       </section>
 
@@ -2573,7 +2960,8 @@
         <ul style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
           <li><strong>📦 右上角「导出知识库」(.zip)</strong>：在卢曼卡片笔记盒右上角（或 <code>⚙️ 设置</code> 中）点击，一键导出标准的 <strong>Obsidian 知识库压缩包</strong>（含 <code>00_首页与总览.md</code>、<code>01_主题索引(MOC)/</code>、<code>02_永久卡片盒/</code>、<code>03_关联文献书摘/</code>、<code>04_闪念草稿箱/</code>）。解压后用 Obsidian「打开本地仓库」即可直接浏览完整的 <code>[[双链]]</code>、YAML 属性和关系图谱。</li>
           <li><strong>📤 书摘整理「导出书摘」(.md)</strong>：仅把当前筛选出的已整理书摘导出为单个 Markdown 文档，适合发到文章、Notion 或打印复盘。</li>
-          <li><strong>💾 设置页「全量备份」(.json)</strong>：保存本应用的完整状态（所有书籍、书摘、永久卡、主题索引、草稿、回收站、排序与保存偏好），换设备或清浏览器缓存前务必备份一份，支持随时重新导入无损恢复。</li>
+          <li><strong>💾 双层 7 份滚动备份体系（手机/电脑自适应）</strong>：<b>第一层</b>是全平台每日首次打开自动保存的<strong>应用内 7 天静默快照</strong>（最多滚动保留 7 份，误删误改可一键回滚）；<b>第二层</b>是外部带时间戳的 <code>.json</code> 备份文件——电脑端绑定目录后自动在 <code>weread-notes-backups</code> 文件夹内滚动保留最新 7 份并支持「⚡ 一键恢复最新备份」，手机端可定期导出单份 <code>.json</code> 存到手机文件或网盘以防清缓存/换机。</li>
+          <li><strong>📥 微信读书导入合一</strong>：设置页将「自动同步」与「复制粘贴导入」合并为一个入口并显示上次同步时间；同步开始后可关闭设置弹窗继续看笔记（保持浏览器页面打开即可）。</li>
         </ul>
         <p><strong>🌱 7 天轻量化巩固节奏</strong>：不必一次整理完几百条历史划线。每天花 5 分钟打开随机回顾：无共鸣的点 <code>🔇 阅读随记</code>，有感觉的打用途标签或 <code>📎 挂入</code>，一周沉淀 3~5 张用自己话写的永久卡，你的知识网络就会自然滚雪球。</p>
       </section>
@@ -2599,7 +2987,7 @@
 
       <section id="sec-pipeline" class="manual-sec">
         <h3>十四、每周 10 分钟整理流水线</h3>
-        <p>进入「🗂️ 卢曼卡片笔记盒」，顶部常驻一条 4 步状态条：<code>📝 闪念草稿 → ⏳ 待转化书摘 → 🏝️ 孤立卡 → 📂 未归主题</code>。每周只需固定挑 10 分钟从左往右逐项清零：</p>
+        <p>进入「🗂️ 卢曼卡片笔记盒」，顶部常驻一条 5 步状态条：<code>🌱 雏形卡 → 📝 闪念草稿 → ⏳ 待转化书摘 → 🏝️ 孤立卡 → 📂 未归主题</code>。每周只需固定挑 10 分钟从左往右逐项清零：</p>
         <ol style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
           <li><strong>📝 闪念草稿</strong>：把平时随手记的半成品想法整理成正式永久卡，或果断删掉过时的杂念。</li>
           <li><strong>⏳ 待转化书摘</strong>：集中查看已打用途标签但未关联永久卡的书摘，逐条挂入或提炼。</li>
@@ -2789,10 +3177,11 @@
           <h2 style="margin: 0; font-size: 16px;" id="zettelModalTitle">🧬 提炼永久卡片</h2>
           <button type="button" class="help-chip-btn" onclick="openHelpGuide('links')">ⓘ 说明</button>
         </div>
-        <div class="row" style="gap: 6px; flex-shrink: 0;">
-          <button type="button" class="ghost" style="padding: 5px 9px; font-size: 12.5px;" onclick="closeZettelModal()">取消</button>
-          <button type="button" class="secondary" style="padding: 5px 9px; font-size: 12.5px;" onclick="saveCurrentToDraftBox()">💾 草稿</button>
-          <button type="button" style="padding: 5px 12px; font-size: 12.5px;" onclick="saveZettelModal()">保存永久卡</button>
+        <div class="row" style="gap: 5px; flex-shrink: 0; flex-wrap: wrap;">
+          <button type="button" class="ghost" style="padding: 5px 8px; font-size: 12px;" onclick="closeZettelModal()">取消</button>
+          <button type="button" class="secondary" id="zettelDraftSaveBtn" style="padding: 5px 8px; font-size: 12px;" onclick="saveCurrentToDraftBox()">💾 草稿</button>
+          <button type="button" class="secondary hidden" id="zettelSaveAsSeedBtn" style="padding: 5px 8px; font-size: 12px;" onclick="saveZettelModal({ keepAsSeed: true })">🌱 暂存雏形</button>
+          <button type="button" id="zettelPrimarySaveBtn" style="padding: 5px 11px; font-size: 12.5px;" onclick="saveZettelModal()">保存永久卡</button>
         </div>
       </div>
       <div id="zettelDraftBanner" class="zettel-draft-bar hidden">
@@ -2802,9 +3191,13 @@
           <button type="button" class="ghost" style="padding: 2px 8px; font-size: 11px;" onclick="discardZettelDraft()">丢弃</button>
         </div>
       </div>
+
+      <!-- 置顶：统一书摘来源区（所有溯源与关联书摘均在此展示，过长可原地展开） -->
+      <div id="zettelSourcePreview" class="zettel-source-stack hidden"></div>
+
       <div class="form-group">
         <label class="field-label"><span class="zettel-step-tag">1</span>一句话观点标题（核心结论）</label>
-        <input type="text" id="zettelTitleInput" placeholder="例如：真正的自由源于内在秩序而非外部选择无限" oninput="saveZettelDraft();renderZettelParentRecs()" onblur="autoSaveZettelOnBlur()" />
+        <input type="text" id="zettelTitleInput" placeholder="例如：真正的自由源于内在秩序而非外部选择无限" oninput="saveZettelDraft();renderZettelParentRecs();scheduleZettelNoteRecs()" onblur="autoSaveZettelOnBlur()" />
       </div>
       <div class="form-group">
         <div class="between" style="margin-bottom: 5px; gap: 6px; flex-wrap: wrap;">
@@ -2815,19 +3208,41 @@
             <button type="button" class="prompt-chip" onclick="appendZettelPrompt('【应用场景】')">+ 应用场景</button>
           </div>
         </div>
-        <textarea id="zettelBodyInput" placeholder="尝试脱离原书语境，用自己的语言写 2~3 句话：结论是什么？为什么成立？下次遇到什么场景能用上？" oninput="saveZettelDraft();renderZettelParentRecs()" onblur="autoSaveZettelOnBlur()" style="min-height: 110px; font-size: 14px; line-height: 1.65;"></textarea>
+        <textarea id="zettelBodyInput" placeholder="尝试脱离原书语境，用自己的语言写 2~3 句话：结论是什么？为什么成立？下次遇到什么场景能用上？" oninput="saveZettelDraft();renderZettelParentRecs();scheduleZettelNoteRecs()" onblur="autoSaveZettelOnBlur()" style="min-height: 110px; font-size: 14px; line-height: 1.65;"></textarea>
       </div>
-      <div id="zettelSourcePreview" class="zettel-source-box zettel-source-reading hidden" style="cursor: default; margin-bottom: 12px;"></div>
       <div class="form-group">
         <label class="field-label">📖 来源书目（可选，留空也可）</label>
-        <input type="text" id="zettelSourceBookInput" list="bookTitleDatalist" placeholder="输入或选择书名，例如：当下的力量实践手册" oninput="saveZettelDraft();renderZettelParentRecs()" onblur="autoSaveZettelOnBlur()" />
+        <input type="text" id="zettelSourceBookInput" list="bookTitleDatalist" placeholder="输入或选择书名，例如：当下的力量实践手册" oninput="saveZettelDraft();renderZettelParentRecs();scheduleZettelNoteRecs()" onblur="autoSaveZettelOnBlur()" />
         <datalist id="bookTitleDatalist"></datalist>
       </div>
+
+      <!-- 卡片关联 & 书摘来源（置于标签与选父卡上方） -->
+      <div id="zettelSpawnQueueBox" class="v2-banner seed-warn hidden" style="margin-top: 0;"></div>
       <div class="form-group">
+        <div class="between" style="margin-bottom: 5px; gap: 6px; flex-wrap: wrap;">
+          <label class="field-label" style="margin: 0;">🔗 卡片关联 & 📖 书摘来源（可为每条关联写一句理由）</label>
+          <div class="row" style="gap: 5px; flex-wrap: wrap;">
+            <button type="button" class="secondary" id="openZettelRecModalBtn" style="padding: 3px 9px; font-size: 11.5px; color: #3730a3;" onclick="openZettelRecModal('notes')">✨ 智能推荐</button>
+            <button type="button" class="secondary" style="padding: 3px 9px; font-size: 11.5px;" onclick="openSpawnSeedModal('blank', '')">↳ 衍生下一张雏形卡</button>
+          </div>
+        </div>
+        <div class="row" style="gap: 6px; margin-bottom: 6px;" id="zettelSelectedLinks"></div>
+        <input type="text" id="zettelLinkSearch" placeholder="搜索永久卡编号/标题，或书摘书名/正文来关联..." oninput="renderZettelLinkSearch()" />
+        <div id="zettelLinkResults" class="zettel-link-results hidden"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="field-label">🏷️ 永久卡专属标签（已选置顶 · 智能推荐切面词）</label>
+        <div class="row" style="gap: 6px;" id="zettelTagsRow"></div>
+        <datalist id="zettelTagDatalist"></datalist>
+      </div>
+      <div id="zettelMocHintRow" class="hidden" style="margin-bottom: 10px; padding: 7px 10px; border-radius: 8px; background: #f0fdfa; border: 1px dashed #5eead4; font-size: 12px; color: #0f766e;"></div>
+
+      <div class="form-group" style="margin-bottom: 4px;">
         <div class="between" style="margin-bottom: 4px; gap: 6px; flex-wrap: wrap;">
           <label class="field-label" style="margin: 0;"><span class="zettel-step-tag">3</span>选父卡或暂不选（自动分配编号 <span id="zettelAutoCodeBadge" style="font-family: ui-monospace, monospace; color: #4338ca; background: #eef2ff; padding: 1px 6px; border-radius: 6px;">1</span>）</label>
         </div>
-        <div class="muted" style="font-size: 11.5px; margin-bottom: 7px;">💡 不知道挂哪张父卡就先留空，以后随时可以归位</div>
+        <div class="muted" style="font-size: 11.5px; margin-bottom: 7px;">💡 卢曼编号遵循单一衍生脉络（1 张父卡）；若同时关联其他分支观点，直接用上方「🔗 卡片关联」建立多条横向双链即可。</div>
         <input type="hidden" id="zettelParentSelect" value="" />
         <div id="zettelParentCurrent" style="margin-bottom: 7px;"></div>
         <div class="parent-picker-box">
@@ -2843,28 +3258,24 @@
           </div>
         </details>
       </div>
-      <div class="form-group">
-        <label class="field-label">🏷️ 永久卡专属标签（已选置顶 · 智能推荐切面词）</label>
-        <div class="row" style="gap: 6px;" id="zettelTagsRow"></div>
-      </div>
-      <div id="zettelMocHintRow" class="hidden" style="margin-bottom: 10px; padding: 7px 10px; border-radius: 8px; background: #f0fdfa; border: 1px dashed #5eead4; font-size: 12px; color: #0f766e;"></div>
-      <div class="form-group" style="margin-bottom: 4px;">
-        <label class="field-label">🔗 关联其他卡片（双链：可连永久卡或文献划线）</label>
-        <div class="row" style="gap: 6px; margin-bottom: 6px;" id="zettelSelectedLinks"></div>
-        <input type="text" id="zettelLinkSearch" placeholder="搜索永久卡编号/标题，或文献书名/正文来关联..." oninput="renderZettelLinkSearch()" />
-        <div id="zettelLinkResults" class="zettel-link-results hidden"></div>
-        <div id="zettelNoteRecBox" class="hidden" style="margin-top: 8px; padding: 9px 10px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0;">
-          <div class="between" style="margin-bottom: 6px; gap: 6px;">
-            <div class="row" style="gap: 4px;">
-              <button type="button" class="rec-mode-chip active" id="recModeNotesBtn" onclick="switchZettelRecMode('notes')">📖 推荐书摘</button>
-              <button type="button" class="rec-mode-chip" id="recModeZettelsBtn" onclick="switchZettelRecMode('zettels')">🧬 推荐永久卡</button>
-            </div>
-            <button type="button" class="ghost" style="padding: 2px 8px; font-size: 11px;" onclick="rotateZettelNoteRecs()">🎲 换一批</button>
-          </div>
-          <div class="muted" id="zettelNoteRecTitle" style="font-size: 11px; margin-bottom: 6px;"></div>
-          <div id="zettelNoteRecList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+    </div>
+  </div>
+
+  <!-- 推荐书摘 / 推荐永久卡 独立浮窗（浮窗内独立滚动，不拉长编辑弹窗） -->
+  <div id="zettelRecModal" class="modal-backdrop hidden" style="z-index: 905;" onclick="if(event.target===this) closeZettelRecModal()">
+    <div class="modal-card" style="max-width: 580px;">
+      <div class="between" style="margin-bottom: 8px; gap: 6px;">
+        <div class="row" style="gap: 6px; flex-wrap: wrap;">
+          <button type="button" class="rec-mode-chip active" id="recModeNotesBtn" onclick="switchZettelRecMode('notes')">📖 推荐书摘</button>
+          <button type="button" class="rec-mode-chip" id="recModeZettelsBtn" onclick="switchZettelRecMode('zettels')">🧬 推荐永久卡</button>
+        </div>
+        <div class="row" style="gap: 6px;">
+          <button type="button" class="ghost" style="padding: 4px 9px; font-size: 12px;" onclick="rotateZettelNoteRecs()">🎲 换一批</button>
+          <button type="button" class="ghost" style="padding: 4px 9px; font-size: 12px;" onclick="closeZettelRecModal()">关闭</button>
         </div>
       </div>
+      <div class="muted" id="zettelNoteRecTitle" style="font-size: 12px; margin-bottom: 8px;"></div>
+      <div id="zettelNoteRecList" class="zettel-rec-scroll-body"></div>
     </div>
   </div>
 
@@ -3492,14 +3903,17 @@
     function renderWeeklyPipeline() {
       const box = document.getElementById("weeklyPipelineBar");
       if (!box) return;
+      const seedCnt = (zettelCards || []).filter((c) => !!c.isSeed).length;
       const draftCnt = (zettelDrafts || []).length;
       const pendingCnt = countPendingConvertNotes();
       const orphanCnt = (zettelCards || []).filter((c) => getZettelLinkCount(c) === 0).length;
       const unindexedCnt = (zettelCards || []).filter((c) => !isZettelInAnyMoc(c)).length;
-      const allZero = (draftCnt + pendingCnt + orphanCnt + unindexedCnt) === 0 && zettelCards.length > 0;
+      const allZero = (seedCnt + draftCnt + pendingCnt + orphanCnt + unindexedCnt) === 0 && zettelCards.length > 0;
       const cls = (n) => (n > 0 ? "has-todo" : "zero");
       box.innerHTML = `
         <span class="pipeline-title">🧹 每周 10 分钟流水线：</span>
+        <button type="button" class="pipeline-step ${cls(seedCnt)}" onclick="jumpWeeklyPipeline('seeds')">🌱 雏形卡 (${seedCnt})</button>
+        <span class="pipeline-arrow">→</span>
         <button type="button" class="pipeline-step ${cls(draftCnt)}" onclick="jumpWeeklyPipeline('drafts')">📝 闪念草稿 (${draftCnt})</button>
         <span class="pipeline-arrow">→</span>
         <button type="button" class="pipeline-step ${cls(pendingCnt)}" onclick="jumpWeeklyPipeline('pending')">⏳ 待转化书摘 (${pendingCnt})</button>
@@ -3512,7 +3926,10 @@
     }
 
     function jumpWeeklyPipeline(step) {
-      if (step === "drafts") {
+      if (step === "seeds") {
+        switchVaultMode("zettel");
+        setZettelFilter("seed");
+      } else if (step === "drafts") {
         switchVaultMode("zettel");
         const drawer = document.getElementById("zettelDraftsDrawer");
         if (drawer) {
@@ -3737,30 +4154,85 @@
     ];
     const TAG_COLLAPSE_LIMIT = 8;
 
+    const APP_VERSION = "v2.0.0";
+
+    function getAllPurposeTags() {
+      if (appPrefs && Array.isArray(appPrefs.notePurposeTags) && appPrefs.notePurposeTags.length) {
+        const list = appPrefs.notePurposeTags.map((item) => ({
+          name: String(item?.name || "").trim(),
+          icon: String(item?.icon || "🏷️").trim(),
+          desc: String(item?.desc || "").trim(),
+          mute: !!item?.mute,
+          hidden: !!item?.hidden
+        })).filter((x) => x.name);
+        if (!list.some((x) => x.name === NOTE_MUTE_TAG)) {
+          list.push({ name: NOTE_MUTE_TAG, icon: "🔇", mute: true, desc: "完整保留在书架详情页，自动移出随机回顾与推荐", hidden: false });
+        }
+        return list;
+      }
+      return NOTE_PURPOSE_TAGS.map((x) => ({ ...x, hidden: false }));
+    }
+
+    function getVisiblePurposeTags() {
+      return getAllPurposeTags().filter((t) => !t.hidden);
+    }
+
+    function formatBookAuthor(note) {
+      if (!note) return "";
+      const title = String(note.book || "").trim();
+      let author = String(note.author || "").trim();
+      if (!author && title && typeof books !== "undefined" && Array.isArray(books)) {
+        const matched = books.find((b) => b && b.title === title && b.author);
+        if (matched) author = String(matched.author).trim();
+      }
+      if (!title) return author;
+      return author ? `《${title}》${author}` : `《${title}》`;
+    }
+
+    function formatNoteSource(note, opts = {}) {
+      if (!note) return "";
+      const bookAuthor = formatBookAuthor(note);
+      const chapter = String(note.chapter || "").trim();
+      if (opts.contentFirst) {
+        const q = String(note.quote || "").trim();
+        const maxLen = opts.maxQuoteLen || 0;
+        const shown = (maxLen > 0 && q.length > maxLen) ? `${q.slice(0, maxLen)}…` : q;
+        return bookAuthor ? `${shown}——${bookAuthor}` : shown;
+      }
+      if (chapter) {
+        return bookAuthor ? `${bookAuthor} · ${chapter}` : chapter;
+      }
+      return bookAuthor;
+    }
+
     function isNoteMuted(noteId) {
       const tags = noteEdits[noteId]?.tags || [];
       return tags.includes(NOTE_MUTE_TAG);
     }
 
     function getNoteTagIcon(t) {
-      const found = NOTE_PURPOSE_TAGS.find((x) => x.name === t);
-      if (found) return found.icon + " ";
+      const found = getAllPurposeTags().find((x) => x.name === t);
+      if (found && found.icon) return found.icon + " ";
       if (t === "金句") return "✨ ";
       if (t === "启发") return "💡 ";
       if (t === "待实践") return "🚀 ";
       return "🏷️ ";
     }
 
-    function getAllAvailableTags() {
+    function getAllAvailableTags(includeHidden = false) {
       const seen = new Set();
       const result = [];
+      const hiddenSet = new Set((appPrefs && Array.isArray(appPrefs.hiddenZettelTags)) ? appPrefs.hiddenZettelTags : []);
+      const deletedPresetSet = new Set((appPrefs && Array.isArray(appPrefs.deletedPresetTopicTags)) ? appPrefs.deletedPresetTopicTags : []);
       const zettelUsed = [];
       (zettelCards || []).forEach((z) => (z.tags || []).forEach((t) => zettelUsed.push(t)));
-      [...customTags, ...zettelUsed, ...PRESET_TOPIC_TAGS].forEach((t) => {
-        if (t && !seen.has(t)) {
-          seen.add(t);
-          result.push(t);
-        }
+      const presets = PRESET_TOPIC_TAGS.filter((t) => !deletedPresetSet.has(t));
+      [...customTags, ...zettelUsed, ...presets].forEach((t) => {
+        const clean = String(t || "").trim();
+        if (!clean || seen.has(clean)) return;
+        if (!includeHidden && hiddenSet.has(clean)) return;
+        seen.add(clean);
+        result.push(clean);
       });
       return result;
     }
@@ -4007,7 +4479,7 @@
     }
 
     function getTopOpenModalId() {
-      const order = ["helpPopoverModal", "manualOverlay", "helpGuideModal", "confirmModal", "settingsModal", "attachZettelModal", "quickCaptureModal", "collisionModal", "mocModal", "zettelModal", "cardEditorModal", "graphPreviewModal", "noteEditModal", "bookEditModal", "importDiffModal", "trashModal"];
+      const order = ["helpPopoverModal", "spawnSeedModal", "zettelRecModal", "tagManagerModal", "changelogModal", "manualOverlay", "helpGuideModal", "confirmModal", "settingsModal", "attachZettelModal", "quickCaptureModal", "collisionModal", "mocModal", "zettelModal", "cardEditorModal", "graphPreviewModal", "noteEditModal", "bookEditModal", "importDiffModal", "trashModal"];
       return order.find((id) => {
         const el = document.getElementById(id);
         return el && !el.classList.contains("hidden");
@@ -4018,6 +4490,10 @@
       const topModal = getTopOpenModalId();
       if (!topModal) return false;
       if (topModal === "helpPopoverModal" && typeof closeHelpPopover === "function") { closeHelpPopover(); return true; }
+      if (topModal === "spawnSeedModal" && typeof closeSpawnSeedModal === "function") { closeSpawnSeedModal(); return true; }
+      if (topModal === "zettelRecModal" && typeof closeZettelRecModal === "function") { closeZettelRecModal(); return true; }
+      if (topModal === "tagManagerModal" && typeof closeTagManagerModal === "function") { closeTagManagerModal(); return true; }
+      if (topModal === "changelogModal" && typeof closeChangelogModal === "function") { closeChangelogModal(); return true; }
       if (topModal === "manualOverlay" && typeof closeHelpGuide === "function") { closeHelpGuide(); return true; }
       if (topModal === "helpGuideModal" && typeof closeHelpGuide === "function") { closeHelpGuide(); return true; }
       if (topModal === "confirmModal" && typeof closeConfirmModal === "function") { closeConfirmModal(); return true; }
@@ -5570,9 +6046,13 @@
         (z.sourceNoteIds || []).forEach((id) => linkedNoteIds.add(id));
         (z.links || []).forEach((id) => linkedNoteIds.add(id));
       });
+      const topFunnelTag = (getVisiblePurposeTags().find((t) => !t.mute) || {}).name || "洞察/观点";
       const getReviewWeight = (n) => {
         const isLinked = linkedNoteIds.has(n.id);
         const e = noteEdits[n.id];
+        if (!isLinked && e && Array.isArray(e.tags) && e.tags.includes(topFunnelTag)) {
+          return 12; // 漏斗高价值「洞察/观点」未转化书摘优先推到最前面
+        }
         const isEdited = !!(e && ((e.tags && e.tags.length > 0) || (e.extra && e.extra.trim() !== "")));
         const hasThought = !!(n.thought && n.thought.trim() !== "");
         if (filterVal !== "ALL" && filterVal !== "UNTAGGED") {
@@ -5794,7 +6274,7 @@
         }
       }
 
-      const tagButtons = NOTE_PURPOSE_TAGS.map((item) => {
+      const tagButtons = getVisiblePurposeTags().map((item) => {
         const active = (edit.tags || []).includes(item.name) ? "active" : "";
         const muteCls = item.mute ? "mute-tag" : "";
         return `<button type="button" class="tag-btn ${muteCls} ${active}" title="${escapeHtml(item.desc)}" onclick="toggleCardEditorTag('${encodeURIComponent(item.name)}')">${item.icon} ${escapeHtml(item.name)}</button>`;
@@ -5864,7 +6344,7 @@
         slide.dataset.dblAction = "card-editor";
         slide.dataset.dblId = escAttr(note.id);
 
-        const tagButtons = NOTE_PURPOSE_TAGS.map((item) => {
+        const tagButtons = getVisiblePurposeTags().map((item) => {
           const active = (edit.tags || []).includes(item.name) ? "active" : "";
           const muteCls = item.mute ? "mute-tag" : "";
           return `<button class="tag-btn ${muteCls} ${active}" title="${escapeHtml(item.desc)}" onclick="toggleCardTag(${idx}, '${encodeURIComponent(item.name)}')">${item.icon} ${escapeHtml(item.name)}</button>`;
@@ -5882,7 +6362,7 @@
         slide.innerHTML = `
           <div class="between">
             <span class="muted clickable-title" style="font-weight: 600;" onclick=\"openBookFromAnywhere('${escAttr(note.book)}')\">
-              《${escapeHtml(note.book)}》${note.chapter ? " · " + escapeHtml(note.chapter) : ""}
+              ${escapeHtml(formatNoteSource(note))}
             </span>
             <div class="row" style="gap: 4px;">
               ${renderNoteLinkedBadgeHtml(note.id)}
@@ -6088,7 +6568,7 @@
     }
 
     function syncVaultTagOptions() {
-      const tagOptionsHtml = NOTE_PURPOSE_TAGS.filter((t) => !t.mute)
+      const tagOptionsHtml = getVisiblePurposeTags().filter((t) => !t.mute)
         .map((t) => `<option value="${escapeHtml(t.name)}">${t.icon} ${escapeHtml(t.name)}</option>`)
         .join("");
 
@@ -6477,7 +6957,7 @@
     function renderEditNoteTagsRow() {
       const row = document.getElementById("editNoteTagsRow");
       if (!row) return;
-      row.innerHTML = NOTE_PURPOSE_TAGS.map((item) => {
+      row.innerHTML = getVisiblePurposeTags().map((item) => {
         const active = draftNoteEditTags.includes(item.name) ? "active" : "";
         const muteCls = item.mute ? "mute-tag" : "";
         return `<button type="button" class="tag-btn ${muteCls} ${active}" title="${escapeHtml(item.desc)}" onclick="toggleNoteEditDraftTag('${encodeURIComponent(item.name)}')">${item.icon} ${escapeHtml(item.name)}</button>`;
@@ -7716,12 +8196,16 @@
         : (zettelTagsExpanded && ordered.length > limit ? `<button type="button" class="tag-toggle-btn" onclick="zettelTagsExpanded=false;renderZettelTagPicker();">收起标签 ▲</button>` : "");
       const addHtml = `
         <span class="tag-add-wrap">
-          <input type="text" id="zettelNewTagInput" class="tag-add-input" placeholder="新增永久卡标签..."
+          <input type="text" id="zettelNewTagInput" list="zettelTagDatalist" class="tag-add-input" placeholder="输入或选主题词..."
             onkeydown="if(event.key==='Enter'){event.preventDefault();addZettelCustomTag();}" />
           <button type="button" class="ghost" style="padding: 4px 8px; font-size: 12px; border-radius: 999px;" onclick="addZettelCustomTag()">添加</button>
         </span>
       `;
       row.innerHTML = btns + collapseBtn + addHtml;
+      const dl = document.getElementById("zettelTagDatalist");
+      if (dl) {
+        dl.innerHTML = allTags.map((t) => `<option value="${escapeHtml(t)}"></option>`).join("");
+      }
     }
 
     function populateBookTitleDatalist() {
@@ -7829,31 +8313,54 @@
       return null;
     }
 
+    let draftZettelLinkReasons = {};
+
+    function updateDraftLinkReason(encodedId, val) {
+      const id = decodeURIComponent(encodedId);
+      const clean = String(val || "").trim();
+      if (clean) draftZettelLinkReasons[id] = clean;
+      else delete draftZettelLinkReasons[id];
+      saveZettelDraft();
+    }
+
     function renderZettelSelectedLinks() {
       const box = document.getElementById("zettelSelectedLinks");
       if (!box) return;
-      if (!draftZettelLinks.length) {
-        box.innerHTML = `<span class="muted" style="font-size:12px;">暂未关联其他卡片</span>`;
+      const zettelLinkIds = (draftZettelLinks || []).filter((id) => zettelCards.some((x) => x.id === id));
+      if (!zettelLinkIds.length) {
+        box.innerHTML = `<span class="muted" style="font-size:12px;">暂未关联其他永久卡（关联的书摘已统一置顶显示在「📖 书摘来源」）</span>`;
         return;
       }
-      box.innerHTML = draftZettelLinks.map((id) => {
+      box.innerHTML = zettelLinkIds.map((id) => {
         const info = getLinkTargetLabel(id);
         if (!info) return "";
-        return `<span class="zettel-link-pill ${info.isZettel ? "" : "lit"}" onclick="removeZettelDraftLink('${escAttr(id)}')" title="点击移除">${escapeHtml(info.label)} ×</span>`;
+        const tz = zettelCards.find((x) => x.id === id);
+        const seedCls = tz && tz.isSeed ? " seed-pill" : "";
+        const reasonVal = (draftZettelLinkReasons && draftZettelLinkReasons[id]) ? draftZettelLinkReasons[id] : "";
+        return `<div class="link-editor-item">
+          <span class="zettel-link-pill${seedCls}" onclick="removeZettelDraftLink('${escAttr(id)}')" title="点击移除关联">${tz && tz.isSeed ? "🌱 " : ""}${escapeHtml(info.label)} ×</span>
+          <input type="text" class="link-reason-input" value="${escapeHtml(reasonVal)}" placeholder="可选：写一句关联理由（如：反例 / 补充论据）..." oninput="updateDraftLinkReason('${escAttr(id)}', this.value)" />
+        </div>`;
       }).join("");
     }
 
     function removeZettelDraftLink(encodedId) {
       const id = decodeURIComponent(encodedId);
       draftZettelLinks = draftZettelLinks.filter((x) => x !== id);
+      if (draftZettelLinkReasons) delete draftZettelLinkReasons[id];
       renderZettelSelectedLinks();
       saveZettelDraft();
     }
 
     function addZettelDraftLink(encodedId) {
       const id = decodeURIComponent(encodedId);
+      const isNote = notes.some((n) => n.id === id);
+      if (isNote && !draftZettelSourceNoteIds.includes(id)) draftZettelSourceNoteIds.push(id);
       if (!draftZettelLinks.includes(id)) draftZettelLinks.push(id);
+      renderZettelSourcePreview();
       renderZettelSelectedLinks();
+      renderZettelNoteRecommendations();
+      saveZettelDraft();
       const inp = document.getElementById("zettelLinkSearch");
       if (inp) inp.value = "";
       renderZettelLinkSearch();
@@ -8219,62 +8726,194 @@
       renderZettelNoteRecommendations();
     }
 
+    function toggleInlineExpand(btn) {
+      if (!btn) return;
+      const box = btn.previousElementSibling;
+      if (!box) return;
+      const expanded = !box.classList.toggle("is-clamped");
+      btn.textContent = expanded ? "收起 ▴" : "展开全文 ▾";
+    }
+
+    function renderExpandableTextHtml(text, threshold = 92, extraStyle = "") {
+      const clean = String(text || "").trim();
+      if (!clean) return "";
+      if (clean.length <= threshold) {
+        return `<div style="white-space:pre-wrap;${extraStyle}">${escapeHtml(clean)}</div>`;
+      }
+      return `<div class="expandable-text is-clamped" style="white-space:pre-wrap;${extraStyle}">${escapeHtml(clean)}</div><button type="button" class="expand-toggle-btn" onclick="event.stopPropagation();toggleInlineExpand(this)">展开全文 ▾</button>`;
+    }
+
+    function openZettelRecModal(mode) {
+      if (mode) zettelRecMode = mode;
+      renderZettelNoteRecommendations();
+      const m = document.getElementById("zettelRecModal");
+      if (m) {
+        m.classList.remove("hidden");
+        pushNavState({ tab: currentTabName, view: "modal-zettel-rec" });
+      }
+    }
+
+    function closeZettelRecModal() {
+      document.getElementById("zettelRecModal")?.classList.add("hidden");
+    }
+
+    function _extractChineseKeywords(text) {
+      const stop = new Set(["这个", "那个", "一个", "我们", "你们", "他们", "自己", "因为", "所以", "如果", "但是", "而且", "就是", "不是", "可以", "应该", "需要", "没有", "已经", "其实", "非常", "如何", "什么", "为什么", "时候", "觉得", "认为", "通过", "进行", "核心", "结论", "原因", "例子", "应用", "场景"]);
+      const segments = String(text || "").split(/[^\u4e00-\u9fa5A-Za-z0-9]+/).filter(Boolean);
+      const kws = new Set();
+      segments.forEach((seg) => {
+        if (/^[A-Za-z0-9]{3,}$/.test(seg)) {
+          kws.add(seg.toLowerCase());
+          return;
+        }
+        if (seg.length >= 2 && seg.length <= 4 && !stop.has(seg)) {
+          kws.add(seg);
+        } else if (seg.length > 4) {
+          for (let i = 0; i <= Math.min(seg.length - 2, 14); i += 2) {
+            const bi = seg.slice(i, i + 2);
+            if (!stop.has(bi)) kws.add(bi);
+          }
+        }
+      });
+      return Array.from(kws).slice(0, 18);
+    }
+
     function scoreNotesForZettelDraft() {
       if (!notes.length) return [];
       const parentCode = (document.getElementById("zettelParentSelect")?.value || "").trim();
       const parentCard = parentCode ? zettelCards.find((c) => c.code === parentCode) : null;
       const curTitle = (document.getElementById("zettelTitleInput")?.value || "").trim();
       const curBody = (document.getElementById("zettelBodyInput")?.value || "").trim();
+      const curSourceBook = (document.getElementById("zettelSourceBookInput")?.value || "").trim();
+
+      const srcNotes = (draftZettelSourceNoteIds || []).map((id) => notes.find((n) => n.id === id)).filter(Boolean);
+      const srcNoteText = srcNotes.map((n) => `${n.quote || ""} ${n.thought || ""}`).join(" ");
 
       const ctxText = [
         parentCard ? `${parentCard.title || ""} ${parentCard.body || ""} ${parentCard.sourceBook || ""}` : "",
         curTitle,
-        curBody
+        curBody,
+        curSourceBook,
+        srcNoteText
       ].join(" ");
       const ctxTags = new Set([
         ...(parentCard?.tags || []),
         ...draftZettelTags
       ]);
       const ctxConcepts = new Set(THEME_CONCEPTS.filter((w) => ctxText.includes(w)));
+      const ctxKeywords = _extractChineseKeywords(`${curTitle} ${Array.from(ctxTags).join(" ")} ${curBody.slice(0, 80)}`);
 
-      if (!parentCard && !curTitle && !curBody && !ctxTags.size) return [];
-
-      const excluded = new Set(draftZettelLinks);
+      const excluded = new Set([...(draftZettelLinks || []), ...(draftZettelSourceNoteIds || [])]);
       if (draftZettelSourceNoteId) excluded.add(draftZettelSourceNoteId);
 
-      const mentionedBooks = [];
+      // 收集上下文涉及的所有书名与作者（不仅限于《》内，包含来源书目、父卡书目、溯源书摘书名）
+      const mentionedBooks = new Set();
+      const mentionedAuthors = new Set();
+      const addBookCandidate = (raw) => {
+        const clean = String(raw || "").trim().toLowerCase();
+        if (clean.length >= 2) mentionedBooks.add(clean);
+      };
+      addBookCandidate(curSourceBook);
+      if (parentCard && parentCard.sourceBook) addBookCandidate(parentCard.sourceBook);
+      srcNotes.forEach((sn) => {
+        addBookCandidate(sn.book);
+        const au = String(sn.author || (books.find((b) => b.title === sn.book)?.author) || "").trim().toLowerCase();
+        if (au.length >= 2) mentionedAuthors.add(au);
+      });
       const bookMatches = ctxText.match(/《([^》]{2,30})》/g) || [];
-      bookMatches.forEach((m) => mentionedBooks.push(m.slice(1, -1).toLowerCase()));
+      bookMatches.forEach((m) => addBookCandidate(m.slice(1, -1)));
+
+      const bookMetaMap = new Map();
+      (books || []).forEach((b) => {
+        if (b && b.title) bookMetaMap.set(b.title, b);
+      });
+      const topFunnelTag = (getVisiblePurposeTags().find((t) => !t.mute) || {}).name || "洞察/观点";
+      const hasAnySignal = !!(parentCard || curTitle || curBody || curSourceBook || ctxTags.size || srcNotes.length);
 
       const scored = [];
       for (const n of notes) {
         if (excluded.has(n.id) || isNoteMuted(n.id)) continue;
         let score = 0;
         const reasons = [];
+        const bMeta = bookMetaMap.get(n.book) || {};
         const bLow = (n.book || "").toLowerCase();
-        const bookHit = mentionedBooks.some((mb) => bLow.includes(mb) || mb.includes(bLow.split(/[（(:：]/)[0]));
-        if (bookHit) {
-          score += 9;
-          reasons.push("书名匹配");
-        }
-        const nTags = noteEdits[n.id]?.tags || [];
-        const sharedTags = nTags.filter((t) => ctxTags.has(t));
-        if (sharedTags.length) {
-          score += sharedTags.length * 6;
-          reasons.push(`同标签:${sharedTags[0]}`);
-        }
+        const bShort = bLow.split(/[（(:：]/)[0];
+        const nAuthor = String(n.author || bMeta.author || "").trim().toLowerCase();
+        const nCat = String(bMeta.category || "").toLowerCase();
         const nText = `${n.quote || ""} ${n.thought || ""} ${n.chapter || ""}`;
+        const nTextLow = nText.toLowerCase();
+
+        // 1. 同书 / 同作者匹配
+        let bookHit = false;
+        mentionedBooks.forEach((mb) => {
+          if (!bookHit && bLow && (bLow.includes(mb) || (bShort.length >= 2 && mb.includes(bShort)))) bookHit = true;
+        });
+        if (bookHit) {
+          score += 10;
+          reasons.push("同书书摘");
+        } else if (nAuthor && mentionedAuthors.has(nAuthor)) {
+          score += 6;
+          reasons.push("同作者");
+        }
+
+        // 2. 永久卡主题词标签 -> 匹配书摘正文/想法/书籍分类（解决标签解耦后召回下降问题）
+        const topicHits = [];
+        ctxTags.forEach((tag) => {
+          const tLow = String(tag || "").toLowerCase();
+          if (!tLow) return;
+          const parts = tLow.split(/[与和及/、·]/).filter((p) => p.length >= 2);
+          const textHit = nTextLow.includes(tLow) || parts.some((p) => nTextLow.includes(p));
+          const catHit = nCat && (nCat.includes(tLow) || parts.some((p) => nCat.includes(p)));
+          if (textHit) {
+            score += 8;
+            topicHits.push(tag);
+          } else if (catHit) {
+            score += 5;
+            topicHits.push(tag);
+          }
+        });
+        if (topicHits.length) {
+          reasons.push(`契合#${topicHits[0]}`);
+        }
+
+        // 3. 概念词表匹配
         const sharedConcepts = [];
         ctxConcepts.forEach((w) => { if (nText.includes(w)) sharedConcepts.push(w); });
         if (sharedConcepts.length) {
           score += Math.min(16, sharedConcepts.length * 4);
           reasons.push(`主题词:${sharedConcepts.slice(0, 2).join("/")}`);
         }
-        if (score === 0) continue;
+
+        // 4. 轻量中文关键词匹配（不依赖写死词表）
+        const kwHits = [];
+        ctxKeywords.forEach((kw) => {
+          if (nTextLow.includes(kw)) kwHits.push(kw);
+        });
+        if (kwHits.length) {
+          score += Math.min(14, kwHits.length * 3);
+          if (!sharedConcepts.length && !topicHits.length) {
+            reasons.push(`关键词:${kwHits.slice(0, 2).join("/")}`);
+          }
+        }
+
+        // 5. 若没有任何内容输入，也优先推荐高价值未转化书摘
+        const nTags = noteEdits[n.id]?.tags || [];
+        const isTopFunnel = nTags.includes(topFunnelTag);
+        if (score === 0) {
+          if (!hasAnySignal && (isTopFunnel || (n.thought || "").trim())) {
+            score = isTopFunnel ? 4 : 2;
+            reasons.push(isTopFunnel ? `高价值${topFunnelTag}` : "含个人想法");
+          } else {
+            continue;
+          }
+        } else if (isTopFunnel) {
+          score += 3;
+          reasons.push(topFunnelTag);
+        }
 
         if ((n.thought || "").trim()) {
           score += 3;
-          reasons.push("含想法");
+          if (!reasons.includes("含个人想法")) reasons.push("含想法");
         }
         const linkedCount = getLinkedZettelsForNote(n.id).length;
         if (linkedCount === 0) score += 2;
@@ -8283,75 +8922,97 @@
         scored.push({ note: n, score, reasons });
       }
       scored.sort((a, b) => b.score - a.score);
-      return scored.slice(0, 24);
+      return scored.slice(0, 36);
     }
 
     function addRecNoteAsLink(encodedId) {
       const id = decodeURIComponent(encodedId);
+      if (!draftZettelSourceNoteIds.includes(id)) {
+        draftZettelSourceNoteIds.push(id);
+      }
       if (!draftZettelLinks.includes(id)) {
         draftZettelLinks.push(id);
-        renderZettelSelectedLinks();
-        renderZettelNoteRecommendations();
-        showToast("已挂入为关联证据 📎");
       }
+      renderZettelSourcePreview();
+      renderZettelSelectedLinks();
+      renderZettelNoteRecommendations();
+      saveZettelDraft();
+      showToast("已加入顶部「📖 书摘来源」");
     }
 
     function insertRecNoteInspiration(encodedId) {
       const id = decodeURIComponent(encodedId);
       const n = notes.find((x) => x.id === id);
       if (!n) return;
+      if (!draftZettelSourceNoteIds.includes(id)) {
+        draftZettelSourceNoteIds.push(id);
+      }
       if (!draftZettelLinks.includes(id)) {
         draftZettelLinks.push(id);
-        renderZettelSelectedLinks();
       }
+      renderZettelSourcePreview();
+      renderZettelSelectedLinks();
       const bodyEl = document.getElementById("zettelBodyInput");
       if (bodyEl) {
-        const snippet = (n.thought || "").trim()
-          ? `【启发自《${n.book}》】${n.thought.trim()}`
-          : `【参考《${n.book}》】“${(n.quote || "").slice(0, 80)}${(n.quote || "").length > 80 ? "…" : ""}”`;
+        const bookAuthor = formatBookAuthor(n);
+        const qText = (n.quote || "").trim();
+        const thText = (n.thought || "").trim();
+        const mainLine = qText ? `${qText}——${bookAuthor}` : `——${bookAuthor}`;
+        const snippet = thText ? `${mainLine}\n💭 ${thText}` : mainLine;
         bodyEl.value = bodyEl.value.trim() ? `${bodyEl.value.trim()}\n${snippet}` : snippet;
         saveZettelDraft();
       }
       renderZettelNoteRecommendations();
-      showToast("已引用启发并自动关联该书摘 ✨");
+      showToast("已完整引用全文并加入顶部「📖 书摘来源」 ✨");
     }
 
     function renderZettelNoteRecommendations() {
-      const box = document.getElementById("zettelNoteRecBox");
       const listEl = document.getElementById("zettelNoteRecList");
       const titleEl = document.getElementById("zettelNoteRecTitle");
-      if (!box || !listEl) return;
+      const triggerBtn = document.getElementById("openZettelRecModalBtn");
+      const notesTabBtn = document.getElementById("recModeNotesBtn");
+      const zettelsTabBtn = document.getElementById("recModeZettelsBtn");
 
       const noteRecs = scoreNotesForZettelDraft();
       const zettelRecs = scoreZettelsForZettelDraft();
 
-      if (!noteRecs.length && !zettelRecs.length) {
-        box.classList.add("hidden");
-        listEl.innerHTML = "";
-        return;
+      if (triggerBtn) {
+        const total = noteRecs.length + zettelRecs.length;
+        triggerBtn.textContent = total > 0
+          ? `✨ 智能推荐（书摘 ${noteRecs.length} · 卡片 ${zettelRecs.length}）`
+          : "✨ 智能推荐";
       }
-      box.classList.remove("hidden");
+      if (notesTabBtn) {
+        notesTabBtn.textContent = `📖 推荐书摘 (${noteRecs.length})`;
+        notesTabBtn.classList.toggle("active", zettelRecMode === "notes");
+      }
+      if (zettelsTabBtn) {
+        zettelsTabBtn.textContent = `🧬 推荐永久卡 (${zettelRecs.length})`;
+        zettelsTabBtn.classList.toggle("active", zettelRecMode === "zettels");
+      }
+
+      if (!listEl) return;
 
       if (zettelRecMode === "zettels") {
         if (!zettelRecs.length) {
-          if (titleEl) titleEl.textContent = "暂未匹配到相关永久卡，可切回「推荐书摘」或直接搜索。";
-          listEl.innerHTML = "";
+          if (titleEl) titleEl.textContent = "暂未匹配到相关永久卡，可切回「📖 推荐书摘」或直接搜索。";
+          listEl.innerHTML = `<div class="muted" style="font-size:12.5px;padding:12px;text-align:center;">暂无匹配的永久卡</div>`;
           return;
         }
-        if (titleEl) titleEl.textContent = `找到 ${zettelRecs.length} 张可能相关的永久卡，一键建立双链：`;
-        const pageSize = 4;
+        if (titleEl) titleEl.textContent = `找到 ${zettelRecs.length} 张可能相关的永久卡（含雏形卡），一键建立双链：`;
+        const pageSize = 6;
         const totalPages = Math.max(1, Math.ceil(zettelRecs.length / pageSize));
         const page = zettelRecPage % totalPages;
         const slice = zettelRecs.slice(page * pageSize, page * pageSize + pageSize);
         listEl.innerHTML = slice.map(({ z, reasons }) => `
-          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;font-size:12px;">
-            <div class="between" style="gap:6px;margin-bottom:3px;">
-              <span style="font-weight:700;color:#1e293b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🧬 <b>${escapeHtml(z.code)}</b> ${escapeHtml(z.title || "未命名观点")}</span>
-              <span style="font-size:10px;color:#4f46e5;background:#eef2ff;padding:1px 6px;border-radius:999px;flex-shrink:0;">${escapeHtml(reasons.slice(0, 2).join(" · "))}</span>
+          <div style="background:#fff;border:1px ${z.isSeed ? "dashed #f59e0b" : "solid #e2e8f0"};border-radius:10px;padding:9px 11px;font-size:12.5px;">
+            <div class="between" style="gap:6px;margin-bottom:4px;">
+              <span style="font-weight:700;color:#1e293b;">${z.isSeed ? "🌱" : "🧬"} <b>${escapeHtml(z.code)}</b> ${escapeHtml(z.title || "未命名观点")}</span>
+              <span style="font-size:10.5px;color:#4f46e5;background:#eef2ff;padding:1px 6px;border-radius:999px;flex-shrink:0;">${escapeHtml(reasons.slice(0, 2).join(" · "))}</span>
             </div>
-            ${z.body ? `<div style="color:#475569;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(z.body)}</div>` : ""}
-            <div class="row" style="margin-top:6px;gap:6px;">
-              <button type="button" class="secondary" style="padding:3px 8px;font-size:11px;" onclick="addRecZettelAsLink('${escAttr(z.id)}')">＋ 建立双链</button>
+            ${z.body ? renderExpandableTextHtml(z.body, 92, "color:#475569;line-height:1.5;") : ""}
+            <div class="row" style="margin-top:7px;gap:6px;">
+              <button type="button" class="secondary" style="padding:3px 9px;font-size:11.5px;" onclick="addRecZettelAsLink('${escAttr(z.id)}')">＋ 建立双链</button>
             </div>
           </div>
         `).join("");
@@ -8360,35 +9021,35 @@
 
       const recs = noteRecs;
       if (!recs.length) {
-        if (titleEl) titleEl.textContent = "当前还没有匹配的读书笔记，可切到「🧬 推荐永久卡」或先选一个父卡。";
-        listEl.innerHTML = "";
+        if (titleEl) titleEl.textContent = "当前还没有匹配的读书笔记，输入标题、正文、主题词或来源书目后会自动更新。";
+        listEl.innerHTML = `<div class="muted" style="font-size:12.5px;padding:12px;text-align:center;">暂无匹配的书摘</div>`;
         return;
       }
 
       const parentCode = (document.getElementById("zettelParentSelect")?.value || "").trim();
       if (titleEl) {
         titleEl.textContent = parentCode
-          ? `✨ 基于父卡 [${parentCode}] 推荐的相关读书笔记（${recs.length} 条）`
-          : `✨ 根据当前内容推荐的相关读书笔记（${recs.length} 条）`;
+          ? `✨ 基于当前内容与父卡 [${parentCode}] 推荐的相关书摘（共 ${recs.length} 条，长文本可原地展开）`
+          : `✨ 根据当前内容、书目与主题词推荐的相关书摘（共 ${recs.length} 条，长文本可原地展开）`;
       }
 
-      const pageSize = 4;
+      const pageSize = 6;
       const totalPages = Math.max(1, Math.ceil(recs.length / pageSize));
       const page = zettelRecPage % totalPages;
       const slice = recs.slice(page * pageSize, page * pageSize + pageSize);
 
-      box.classList.remove("hidden");
       listEl.innerHTML = slice.map(({ note: n, reasons }) => `
-        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;font-size:12px;">
-          <div class="between" style="gap:6px;margin-bottom:3px;">
-            <span style="font-weight:700;color:#1e293b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📖 《${escapeHtml(n.book)}》</span>
-            <span style="font-size:10px;color:#4f46e5;background:#eef2ff;padding:1px 6px;border-radius:999px;flex-shrink:0;">${escapeHtml(reasons.slice(0, 2).join(" · "))}</span>
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;font-size:12.5px;">
+          <div class="between" style="gap:6px;margin-bottom:4px;">
+            <span style="font-weight:700;color:#1e293b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(formatNoteSource(n))}">📖 ${escapeHtml(formatNoteSource(n))}</span>
+            <span style="font-size:10.5px;color:#4f46e5;background:#eef2ff;padding:1px 6px;border-radius:999px;flex-shrink:0;">${escapeHtml(reasons.slice(0, 2).join(" · "))}</span>
           </div>
-          <div style="color:#475569;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(n.quote)}</div>
-          ${n.thought ? `<div style="color:#0f766e;margin-top:3px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">💭 ${escapeHtml(n.thought)}</div>` : ""}
-          <div class="row" style="margin-top:6px;gap:6px;">
-            <button type="button" class="secondary" style="padding:3px 8px;font-size:11px;" onclick="addRecNoteAsLink('${escAttr(n.id)}')">＋ 关联证据</button>
-            <button type="button" class="ghost" style="padding:3px 8px;font-size:11px;" onclick="insertRecNoteInspiration('${escAttr(n.id)}')">📋 引用并关联</button>
+          ${renderExpandableTextHtml(formatNoteSource(n, { contentFirst: true }), 92, "color:#334155;line-height:1.55;")}
+          ${n.thought ? renderExpandableTextHtml("💭 " + n.thought, 75, "color:#0f766e;margin-top:4px;line-height:1.45;") : ""}
+          <div class="row" style="margin-top:7px;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="secondary" style="padding:3px 8px;font-size:11.5px;" onclick="addRecNoteAsLink('${escAttr(n.id)}')">＋ 加入书摘来源</button>
+            <button type="button" class="ghost" style="padding:3px 8px;font-size:11.5px;" onclick="insertRecNoteInspiration('${escAttr(n.id)}')">📋 完整引用并关联</button>
+            <button type="button" class="ghost" style="padding:3px 8px;font-size:11.5px;color:#92400e;" onclick="openSpawnSeedModal('note', '${escAttr(n.id)}')">🌱 升为雏形卡</button>
           </div>
         </div>
       `).join("");
@@ -8408,11 +9069,20 @@
     let zettelOpenedFromDraft = false;
     let zettelDraftSaveTimer = null;
 
+    function _getAllDraftNoteSourceIds() {
+      const noteIdSet = new Set(notes.map((n) => n.id));
+      const merged = [];
+      [...(draftZettelSourceNoteIds || []), ...(draftZettelLinks || [])].forEach((id) => {
+        if (noteIdSet.has(id) && !merged.includes(id)) merged.push(id);
+      });
+      return merged;
+    }
+
     function renderZettelSourcePreview() {
       const srcBox = document.getElementById("zettelSourcePreview");
       if (!srcBox) return;
-      draftZettelSourceNoteId = draftZettelSourceNoteIds[0] || "";
-      const validIds = draftZettelSourceNoteIds.filter((nid) => notes.some((n) => n.id === nid));
+      const validIds = _getAllDraftNoteSourceIds();
+      draftZettelSourceNoteId = validIds[0] || "";
       if (!validIds.length) {
         srcBox.innerHTML = "";
         srcBox.classList.add("hidden");
@@ -8421,9 +9091,15 @@
       srcBox.innerHTML = validIds.map((nid) => {
         const n = notes.find((x) => x.id === nid);
         if (!n) return "";
-        return `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;${validIds.length > 1 ? "margin-bottom:6px;padding-bottom:6px;border-bottom:1px dashed #e2e8f0;" : ""}">
-          <span style="flex:1;min-width:0;">溯源文献：《${escapeHtml(n.book)}》${n.chapter ? " · " + escapeHtml(n.chapter) : ""} — ${escapeHtml(n.quote)}</span>
-          <button type="button" class="danger-ghost" style="padding:2px 7px;font-size:11px;flex-shrink:0;" onclick="removeDraftSourceNote('${escAttr(nid)}')" title="移除此溯源文献">× 移除</button>
+        const reasonVal = (draftZettelLinkReasons && draftZettelLinkReasons[nid]) ? draftZettelLinkReasons[nid] : "";
+        return `<div class="zettel-source-item">
+          <div class="between" style="gap:8px;align-items:flex-start;margin-bottom:4px;">
+            <span style="font-weight:700;font-size:12px;color:#92400e;">📖 书摘来源</span>
+            <button type="button" class="danger-ghost" style="padding:1px 7px;font-size:11px;flex-shrink:0;" onclick="removeDraftSourceNote('${escAttr(nid)}')" title="移除此书摘来源">× 移除</button>
+          </div>
+          ${renderExpandableTextHtml(formatNoteSource(n, { contentFirst: true }), 92, "color:#78350f;line-height:1.55;")}
+          ${n.thought ? renderExpandableTextHtml("💭 " + n.thought, 75, "color:#0f766e;font-size:12px;margin-top:4px;line-height:1.45;") : ""}
+          <input type="text" class="link-reason-input" style="margin-top:6px;width:100%;" value="${escapeHtml(reasonVal)}" placeholder="可选：写一句关联理由（如：支撑论据 / 反面案例）..." oninput="updateDraftLinkReason('${escAttr(nid)}', this.value)" />
         </div>`;
       }).join("");
       srcBox.classList.remove("hidden");
@@ -8432,8 +9108,13 @@
     function removeDraftSourceNote(encodedId) {
       const nid = decodeURIComponent(encodedId);
       draftZettelSourceNoteIds = draftZettelSourceNoteIds.filter((x) => x !== nid);
+      draftZettelLinks = draftZettelLinks.filter((x) => x !== nid);
+      if (draftZettelLinkReasons) delete draftZettelLinkReasons[nid];
       renderZettelSourcePreview();
-      showToast("已移除溯源文献（保存后生效）");
+      renderZettelSelectedLinks();
+      renderZettelNoteRecommendations();
+      saveZettelDraft();
+      showToast("已移除该书摘来源");
     }
 
     function openZettelModal(zId = "", parentCode = "", focusField = "", caretOffset = -1) {
@@ -8445,7 +9126,20 @@
       draftZettelSourceNoteId = draftZettelSourceNoteIds[0] || "";
       draftZettelPendingMocId = "";
 
-      document.getElementById("zettelModalTitle").textContent = existing ? "✏️ 编辑永久卡片" : (parentCode ? `🌿 衍生子卡（挂在 ${parentCode} 下）` : "🧬 新建永久卡片");
+      draftZettelLinkReasons = existing && existing.linkReasons ? { ...existing.linkReasons } : {};
+      draftPendingSpawns = [];
+      renderZettelSpawnQueueBox();
+      const isEditingSeed = !!(existing && existing.isSeed);
+      const queueLabel = activeSeedReviewQueue.length
+        ? ` (${activeSeedReviewIndex + 1}/${activeSeedReviewQueue.length})`
+        : "";
+      document.getElementById("zettelModalTitle").textContent = isEditingSeed
+        ? `🌱 完善雏形卡${queueLabel}`
+        : (existing ? "✏️ 编辑永久卡片" : (parentCode ? `🌿 衍生子卡（挂在 ${parentCode} 下）` : "🧬 新建永久卡片"));
+      const saveAsSeedBtn = document.getElementById("zettelSaveAsSeedBtn");
+      const primarySaveBtn = document.getElementById("zettelPrimarySaveBtn");
+      if (saveAsSeedBtn) saveAsSeedBtn.classList.toggle("hidden", !isEditingSeed);
+      if (primarySaveBtn) primarySaveBtn.textContent = isEditingSeed ? "✨ 完善并转正" : "保存永久卡";
       populateZettelParentOptions(existing ? existing.parentCode : parentCode, zId);
       populateBookTitleDatalist();
       document.getElementById("zettelCodeInput").value = existing ? existing.code : generateNextZettelCode(parentCode);
@@ -8503,7 +9197,7 @@
       document.getElementById("zettelBodyInput").value = [ne.extra, n.thought].filter(Boolean).join("\n");
       const sbInp = document.getElementById("zettelSourceBookInput");
       if (sbInp) sbInp.value = n.book || "";
-      draftZettelTags = (ne.tags || []).filter((t) => !NOTE_PURPOSE_TAGS.some((p) => p.name === t));
+      draftZettelTags = (ne.tags || []).filter((t) => !getAllPurposeTags().some((p) => p.name === t));
       draftZettelLinks = [];
       zettelTagsExpanded = false;
       renderZettelTagPicker();
@@ -8533,6 +9227,7 @@
         book: document.getElementById("zettelSourceBookInput")?.value || "",
         tags: [...(draftZettelTags || [])],
         links: [...(draftZettelLinks || [])],
+        linkReasons: { ...(draftZettelLinkReasons || {}) },
         sourceNoteIds: [...(draftZettelSourceNoteIds || [])]
       });
     }
@@ -8579,6 +9274,13 @@
       zettelOpenedFromDraft = false;
       draftZettelSourceNoteId = "";
       draftZettelSourceNoteIds = [];
+      draftZettelLinkReasons = {};
+      draftPendingSpawns = [];
+      if (force !== "keepQueue") {
+        activeSeedReviewQueue = [];
+        activeSeedReviewIndex = 0;
+      }
+      renderZettelSpawnQueueBox();
     }
 
     function saveZettelModal(opts = {}) {
@@ -8619,8 +9321,10 @@
           card.body = body;
           card.tags = tags;
           card.links = links;
+          card.linkReasons = { ...(draftZettelLinkReasons || {}) };
           card.sourceNoteIds = [...draftZettelSourceNoteIds];
           card.sourceBook = sourceBookVal;
+          card.isSeed = !!opts.keepAsSeed;
           card.updatedAt = nowTs;
           if (oldCode && oldCode !== code) {
             zettelCards.forEach((child) => {
@@ -8647,8 +9351,10 @@
           body,
           tags,
           links,
+          linkReasons: { ...(draftZettelLinkReasons || {}) },
           sourceNoteIds: [...draftZettelSourceNoteIds],
           sourceBook: sourceBookVal || (srcNote ? srcNote.book : ""),
+          isSeed: !!opts.keepAsSeed,
           createdAt: nowTs,
           updatedAt: nowTs
         });
@@ -8676,11 +9382,79 @@
         if (draftZettelSourceNoteIds.length) recordHabitAction("note", draftZettelSourceNoteIds[0]);
         if (links.length) recordHabitAction("link", savedId, links.length);
       }
-      closeZettelModal(true);
+      // 若存在待衍生雏形卡队列，立即落库为 isSeed:true 一等公民并建立双向关联
+      const spawnedIds = [];
+      if (draftPendingSpawns.length && savedId) {
+        const parentCard = zettelCards.find((x) => x.id === savedId);
+        const parentMocs = mocCards.filter((m) => (m.cardIds || []).includes(savedId));
+        draftPendingSpawns.forEach((sp) => {
+          const spId = `z_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          const spParentCode = sp.relType === "child" && parentCard ? parentCard.code : "";
+          const spCode = generateNextZettelCode(spParentCode);
+          const srcN = sp.noteId ? notes.find((n) => n.id === sp.noteId) : null;
+          const spTags = sp.inheritTopic && parentCard ? [...(parentCard.tags || [])] : [];
+          const spLinkReasons = {};
+          if (sp.reason) spLinkReasons[savedId] = sp.reason;
+          const newSeed = {
+            id: spId,
+            code: spCode,
+            parentCode: spParentCode,
+            title: sp.title || (srcN ? (srcN.quote || "").slice(0, 26) : "待完善的雏形观点"),
+            body: "",
+            tags: spTags,
+            links: [savedId],
+            linkReasons: spLinkReasons,
+            sourceNoteIds: srcN ? [srcN.id] : [],
+            sourceBook: srcN ? srcN.book : (parentCard ? parentCard.sourceBook || "" : ""),
+            isSeed: true,
+            createdAt: nowTs,
+            updatedAt: nowTs
+          };
+          zettelCards.push(newSeed);
+          if (parentCard) {
+            parentCard.links = parentCard.links || [];
+            if (!parentCard.links.includes(spId)) parentCard.links.push(spId);
+            if (sp.reason) {
+              parentCard.linkReasons = parentCard.linkReasons || {};
+              parentCard.linkReasons[spId] = sp.reason;
+            }
+          }
+          if (sp.inheritTopic && parentMocs.length) {
+            parentMocs.forEach((m) => {
+              m.cardIds = m.cardIds || [];
+              if (!m.cardIds.includes(spId)) m.cardIds.push(spId);
+              m.updatedAt = nowTs;
+              touchedMoc = true;
+            });
+          }
+          spawnedIds.push(spId);
+        });
+        saveZettelsOnly();
+        if (touchedMoc) saveMocsOnly();
+      }
+
+      // 判断是否进入连续完善雏形卡队列
+      let nextSeedIdToOpen = "";
+      if (spawnedIds.length) {
+        activeSeedReviewQueue = [...spawnedIds];
+        activeSeedReviewIndex = 0;
+        nextSeedIdToOpen = activeSeedReviewQueue[0];
+      } else if (activeSeedReviewQueue.length && activeSeedReviewIndex + 1 < activeSeedReviewQueue.length) {
+        activeSeedReviewIndex += 1;
+        nextSeedIdToOpen = activeSeedReviewQueue[activeSeedReviewIndex];
+      }
+
+      closeZettelModal(nextSeedIdToOpen ? "keepQueue" : true);
       updateZettelDraftBadge();
       renderZettelDraftsDrawer();
       refreshAllCardViews();
-      if (wasNew && !opts.skipPreview && savedId) {
+
+      if (nextSeedIdToOpen) {
+        setTimeout(() => {
+          openZettelModal(nextSeedIdToOpen);
+          showToast(`🌱 已自动打开第 ${activeSeedReviewIndex + 1}/${activeSeedReviewQueue.length} 张衍生雏形卡，退出也会自动保留`);
+        }, 60);
+      } else if (wasNew && !opts.skipPreview && savedId && !opts.keepAsSeed) {
         openCardPreview("zettel", savedId, true);
       }
     }
@@ -8742,14 +9516,18 @@
     function renderZettelBox() {
       updateZettelBadge();
       updateZettelDraftBadge();
+      const seedCnt = zettelCards.filter((c) => !!c.isSeed).length;
       const orphanCnt = zettelCards.filter((c) => getZettelLinkCount(c) === 0).length;
       const unindexedCnt = zettelCards.filter((c) => !isZettelInAnyMoc(c)).length;
       const trunkCnt = zettelCards.filter((c) => !c.parentCode).length;
       const curFilter = appPrefs.zettelFilter || "all";
+      renderSeedReminderBanner(seedCnt);
+      renderMocEmergenceBanner();
       const filterBar = document.getElementById("zettelFilterBar");
       if (filterBar) {
         const filters = [
           { id: "all", label: `全部 (${zettelCards.length})` },
+          { id: "seed", label: `🌱 雏形卡 (${seedCnt})` },
           { id: "orphan", label: `🏝️ 孤立卡 (${orphanCnt})` },
           { id: "unindexed", label: `📂 未归主题 (${unindexedCnt})` },
           { id: "trunk", label: `🌳 主干父卡 (${trunkCnt})` }
@@ -8769,6 +9547,7 @@
       const tokens = kw ? kw.split(/\s+/).filter(Boolean) : [];
       const sorted = [...zettelCards]
         .filter((c) => {
+          if (curFilter === "seed" && !c.isSeed) return false;
           if (curFilter === "orphan" && getZettelLinkCount(c) > 0) return false;
           if (curFilter === "unindexed" && isZettelInAnyMoc(c)) return false;
           if (curFilter === "trunk" && c.parentCode) return false;
@@ -8782,6 +9561,13 @@
           return sortMul * compareZettelCodes(a.code, b.code);
         });
 
+      lastFilteredZettelIds = sorted.map((c) => c.id);
+      const batchMocBtn = document.getElementById("zettelBatchMocBtn");
+      if (batchMocBtn) {
+        const showBatchMoc = (tokens.length > 0 || curFilter !== "all") && sorted.length >= 2;
+        batchMocBtn.classList.toggle("hidden", !showBatchMoc);
+        if (showBatchMoc) batchMocBtn.textContent = `🗺️ 归纳当前 ${sorted.length} 张为主题卡`;
+      }
       const box = document.getElementById("zettelList");
       if (!box) return;
       renderWeeklyPipeline();
@@ -8882,30 +9668,48 @@
           ? `<button type="button" class="tree-fold-btn" onclick="toggleZettelFold('${escapeHtml(c.code)}')">${isCollapsed ? `▶ 展开 ${descCount} 子卡` : `▼ ${descCount} 子卡`}</button>`
           : "";
         const tagsHtml = (c.tags || []).map((t) => `<span class="tag-btn active" style="font-size: 11px; padding: 2px 7px;">#${escapeHtml(t)}</span>`).join(" ");
-        const srcNoteId = (c.sourceNoteIds || [])[0];
-        const srcNote = srcNoteId ? notes.find((n) => n.id === srcNoteId) : null;
-        const srcHtml = srcNote
-          ? `<div class="zettel-source-box" onclick="openCardPreview('note', '${escAttr(srcNote.id)}', true)">↩ 文献来源：《${escapeHtml(srcNote.book)}》— ${escapeHtml(srcNote.quote.slice(0, 72))}${srcNote.quote.length > 72 ? "…" : ""}</div>`
-          : (c.sourceBook ? `<div class="muted" data-dbl-field="sourceBook" style="font-size: 12px; margin-top: 6px;">↩ 来源书目：《${escapeHtml(c.sourceBook)}》</div>` : "");
-        const srcIdSet = new Set(c.sourceNoteIds || []);
+        const allLinkedNoteIds = [];
+        [...(c.sourceNoteIds || []), ...(c.links || [])].forEach((nid) => {
+          if (notes.some((n) => n.id === nid) && !allLinkedNoteIds.includes(nid)) allLinkedNoteIds.push(nid);
+        });
+        const srcNote = allLinkedNoteIds.length ? notes.find((n) => n.id === allLinkedNoteIds[0]) : null;
+        const lrMap = c.linkReasons || {};
+        const srcHtml = allLinkedNoteIds.length
+          ? `<div class="zettel-source-stack" style="margin-top:8px;margin-bottom:6px;">${allLinkedNoteIds.map((nid) => {
+              const sn = notes.find((n) => n.id === nid);
+              if (!sn) return "";
+              const rTxt = lrMap[nid] ? `<div class="muted" style="font-size:11px;margin-top:3px;">🔗 关联理由：${escapeHtml(lrMap[nid])}</div>` : "";
+              return `<div class="zettel-source-item" style="padding:7px 9px;font-size:12.5px;">
+                <div style="font-weight:700;font-size:11.5px;color:#92400e;margin-bottom:2px;">📖 书摘来源</div>
+                ${renderExpandableTextHtml(formatNoteSource(sn, { contentFirst: true }), 92, "color:#78350f;line-height:1.5;")}
+                ${rTxt}
+              </div>`;
+            }).join("")}</div>`
+          : (c.sourceBook ? `<div class="muted" data-dbl-field="sourceBook" style="font-size: 12px; margin-top: 6px;">📖 来源书目：《${escapeHtml(c.sourceBook)}》</div>` : "");
         const outLinks = (c.links || []).map((tid) => {
-          if (srcIdSet.has(tid)) return "";
           const tz = zettelCards.find((x) => x.id === tid);
-          if (tz) return `<span class="zettel-link-pill" onclick="openCardPreview('zettel', '${escAttr(tz.id)}', true)">↗ ${escapeHtml(tz.code)} ${escapeHtml((tz.title || tz.body || "").slice(0, 12))}</span>`;
-          const tn = notes.find((x) => x.id === tid);
-          if (tn) return `<span class="zettel-link-pill lit" onclick="openCardPreview('note', '${escAttr(tn.id)}', true)">↗ 《${escapeHtml(tn.book)}》${escapeHtml(tn.quote.slice(0, 10))}</span>`;
-          return "";
+          if (!tz) return "";
+          const reasonHtml = lrMap[tid] ? `<span class="link-reason-text">(${escapeHtml(lrMap[tid])})</span>` : "";
+          return `<span class="zettel-link-pill${tz.isSeed ? " seed-pill" : ""}" onclick="openCardPreview('zettel', '${escAttr(tz.id)}', true)">↗ ${tz.isSeed ? "🌱 " : ""}${escapeHtml(tz.code)} ${escapeHtml((tz.title || tz.body || "").slice(0, 12))}${reasonHtml}</span>`;
         }).filter(Boolean);
         const backLinks = zettelCards
           .filter((x) => x.id !== c.id && (x.links || []).includes(c.id))
-          .map((x) => `<span class="zettel-link-pill backlink" onclick="openCardPreview('zettel', '${escAttr(x.id)}', true)">↩ ${escapeHtml(x.code)} ${escapeHtml((x.title || x.body || "").slice(0, 12))}</span>`);
+          .map((x) => {
+            const br = (x.linkReasons && x.linkReasons[c.id]) ? `<span class="link-reason-text">(${escapeHtml(x.linkReasons[c.id])})</span>` : "";
+            return `<span class="zettel-link-pill backlink${x.isSeed ? " seed-pill" : ""}" onclick="openCardPreview('zettel', '${escAttr(x.id)}', true)">↩ ${x.isSeed ? "🌱 " : ""}${escapeHtml(x.code)} ${escapeHtml((x.title || x.body || "").slice(0, 12))}${br}</span>`;
+          });
         const linksHtml = (outLinks.length || backLinks.length)
           ? `<div class="row" style="margin-top: 8px; gap: 5px;">${outLinks.join("")}${backLinks.join("")}</div>`
           : "";
-        const rolePill = c.parentCode
-          ? `<span class="zettel-role-pill">🌿 衍生自 ${escapeHtml(c.parentCode)}</span>`
-          : `<span class="zettel-role-pill parent">🌳 主干父卡</span>`;
-        return `<div class="zettel-card" id="zcard-${escapeHtml(c.id)}" data-dbl-action="zettel" data-dbl-id="${escapeHtml(c.id)}" style="margin-left: ${indentPx}px;">
+        const rolePill = c.isSeed
+          ? `<span class="seed-badge">🌱 雏形待完善</span>`
+          : (c.parentCode
+            ? `<span class="zettel-role-pill">🌿 衍生自 ${escapeHtml(c.parentCode)}</span>`
+            : `<span class="zettel-role-pill parent">🌳 主干父卡</span>`);
+        const seedBodyHtml = (!c.body && c.isSeed && srcNote)
+          ? `<div data-dbl-field="body" style="margin-top: 8px; font-size: 13.5px; line-height: 1.6; color: #64748b; font-style: italic; white-space: pre-wrap;">“${escapeHtml(srcNote.quote)}”</div>`
+          : (c.body ? `<div data-dbl-field="body" style="margin-top: 8px; font-size: 14px; line-height: 1.65; color: #374151; white-space: pre-wrap;">${highlightText(c.body, tokens)}</div>` : "");
+        return `<div class="zettel-card${c.isSeed ? " seed-card" : ""}" id="zcard-${escapeHtml(c.id)}" data-dbl-action="zettel" data-dbl-id="${escapeHtml(c.id)}" style="margin-left: ${indentPx}px;">
           <div class="card-meta-bar">
             <div class="card-meta-left">
               <span class="zettel-code-badge" style="margin-right: 0;">${highlightText(c.code, tokens)}</span>
@@ -8913,15 +9717,16 @@
               ${foldBtn}
             </div>
             <div class="row" style="gap: 4px; flex-shrink: 0;">
+              ${c.isSeed ? `<button type="button" class="secondary" style="padding: 3px 8px; font-size: 12px;" onclick="openZettelModal('${escapeHtml(c.id)}')">✨ 完善</button>` : ""}
               <button type="button" class="ghost" style="padding: 3px 8px; font-size: 12px;" onclick="openZettelModal('', '${escapeHtml(c.code)}')" title="在此卡片下衍生子卡">＋子卡</button>
               <button type="button" class="danger-ghost" style="padding: 3px 7px; font-size: 12px;" onclick="deleteZettelCard('${escapeHtml(c.id)}')" title="删除卡片">🗑️</button>
             </div>
           </div>
+          ${srcHtml}
           <div class="card-full-title" data-dbl-field="title">${highlightText(c.title || "未命名观点", tokens)}</div>
-          ${c.body ? `<div data-dbl-field="body" style="margin-top: 8px; font-size: 14px; line-height: 1.65; color: #374151; white-space: pre-wrap;">${highlightText(c.body, tokens)}</div>` : ""}
+          ${seedBodyHtml}
           ${tagsHtml ? `<div class="row" style="margin-top: 8px; gap: 5px;">${tagsHtml}</div>` : ""}
           ${linksHtml}
-          ${srcHtml}
           <div class="card-time-meta">
             ${c.createdAt ? `<span>创建 ${escapeHtml(c.createdAt)}</span>` : ""}
             ${c.updatedAt ? `<span>编辑 ${escapeHtml(c.updatedAt)}</span>` : ""}
@@ -10524,7 +11329,7 @@
         if (!note) { closeGraphPreviewModal(); return; }
         const ne = noteEdits[note.id] || { tags: [], extra: "" };
         badgeHtml = `<span class="zettel-link-pill lit">📖 书摘原文</span>`;
-        fullTitle = `《${note.book}》${note.chapter ? " · " + note.chapter : ""}`;
+        fullTitle = formatNoteSource(note);
         createdAtVal = note.createdAt || "";
         updatedAtVal = note.updatedAt || "";
         fullBody = `“${note.quote}”${note.thought ? `\n\n💭 当时想法：${note.thought}` : ""}${ne.extra ? `\n\n📝 整理备注：${ne.extra}` : ""}`;
@@ -11923,6 +12728,12 @@
         }
         return true;
       }).sort((a, b) => {
+        if (tagFilter === "PENDING_CONVERT") {
+          const topFunnel = (getVisiblePurposeTags().find((t) => !t.mute) || {}).name || "洞察/观点";
+          const aPri = (noteEdits[a.id]?.tags || []).includes(topFunnel) ? 1 : 0;
+          const bPri = (noteEdits[b.id]?.tags || []).includes(topFunnel) ? 1 : 0;
+          if (aPri !== bPri) return bPri - aPri;
+        }
         if (lSort.field === "book") return lMul * (a.book || "").localeCompare(b.book || "", "zh-CN");
         if (lSort.field === "createdAt") return lMul * ((a.createdAt || "").localeCompare(b.createdAt || ""));
         return lMul * ((a.updatedAt || "").localeCompare(b.updatedAt || ""));
@@ -11946,7 +12757,7 @@
         const linkedBadge = renderNoteLinkedBadgeHtml(n.id);
         div.innerHTML = `
           <div class="between" style="gap:6px;">
-            <span class="muted" style="font-weight:600;">《${escapeHtml(n.book)}》${n.chapter ? "· " + escapeHtml(n.chapter) : ""}</span>
+            <span class="muted" style="font-weight:600;">${escapeHtml(formatNoteSource(n))}</span>
             <div class="row" style="gap:5px; flex-wrap:wrap; justify-content:flex-end;">
               ${linkedBadge}
               ${tagsHtml}
@@ -12470,19 +13281,28 @@
           ? `<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e0e7ff;color:#3730a3;">🌱 弱连接卡（${deg} 连线）</span>`
           : `<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;">🌐 已融入网络（${deg} 连线）</span>`;
       const tagsHtml = (c.tags || []).map((t) => `<span class="tag-btn active" style="font-size:11px;padding:2px 7px;">#${escapeHtml(t)}</span>`).join(" ");
-      const srcNoteId = (c.sourceNoteIds || [])[0];
-      const srcNote = srcNoteId ? notes.find((n) => n.id === srcNoteId) : null;
-      const srcHtml = srcNote
-        ? `<div class="zettel-source-box" onclick="openCardPreview('note', '${escAttr(srcNote.id)}', true)">↩ 文献来源：《${escapeHtml(srcNote.book)}》— ${escapeHtml(srcNote.quote.slice(0, 72))}${srcNote.quote.length > 72 ? "…" : ""}</div>`
-        : (c.sourceBook ? `<div class="muted" style="font-size:12px;margin-top:8px;">↩ 来源书目：《${escapeHtml(c.sourceBook)}》</div>` : "");
-      const srcIdSet = new Set(c.sourceNoteIds || []);
+      const allRevNoteIds = [];
+      [...(c.sourceNoteIds || []), ...(c.links || [])].forEach((nid) => {
+        if (notes.some((n) => n.id === nid) && !allRevNoteIds.includes(nid)) allRevNoteIds.push(nid);
+      });
+      const revLrMap = c.linkReasons || {};
+      const srcHtml = allRevNoteIds.length
+        ? `<div class="zettel-source-stack" style="margin-top:8px;margin-bottom:6px;">${allRevNoteIds.map((nid) => {
+            const sn = notes.find((n) => n.id === nid);
+            if (!sn) return "";
+            const rTxt = revLrMap[nid] ? `<div class="muted" style="font-size:11px;margin-top:3px;">🔗 关联理由：${escapeHtml(revLrMap[nid])}</div>` : "";
+            return `<div class="zettel-source-item" style="padding:7px 9px;font-size:12.5px;">
+              <div style="font-weight:700;font-size:11.5px;color:#92400e;margin-bottom:2px;">📖 书摘来源</div>
+              ${renderExpandableTextHtml(formatNoteSource(sn, { contentFirst: true }), 92, "color:#78350f;line-height:1.5;")}
+              ${rTxt}
+            </div>`;
+          }).join("")}</div>`
+        : (c.sourceBook ? `<div class="muted" style="font-size:12px;margin-top:8px;">📖 来源书目：《${escapeHtml(c.sourceBook)}》</div>` : "");
       const outLinks = (c.links || []).map((tid) => {
-        if (srcIdSet.has(tid)) return "";
         const tz = zettelCards.find((x) => x.id === tid);
-        if (tz) return `<span class="zettel-link-pill" onclick="openCardPreview('zettel', '${escAttr(tz.id)}', true)">↗ ${escapeHtml(tz.code)} ${escapeHtml((tz.title || tz.body || "").slice(0, 12))}</span>`;
-        const tn = notes.find((x) => x.id === tid);
-        if (tn) return `<span class="zettel-link-pill lit" onclick="openCardPreview('note', '${escAttr(tn.id)}', true)">↗ 《${escapeHtml(tn.book)}》${escapeHtml(tn.quote.slice(0, 10))}</span>`;
-        return "";
+        if (!tz) return "";
+        const rHtml = revLrMap[tid] ? `<span class="link-reason-text">(${escapeHtml(revLrMap[tid])})</span>` : "";
+        return `<span class="zettel-link-pill${tz.isSeed ? " seed-pill" : ""}" onclick="openCardPreview('zettel', '${escAttr(tz.id)}', true)">↗ ${tz.isSeed ? "🌱 " : ""}${escapeHtml(tz.code)} ${escapeHtml((tz.title || tz.body || "").slice(0, 12))}${rHtml}</span>`;
       }).filter(Boolean);
       const backLinks = zettelCards
         .filter((x) => x.id !== c.id && (x.links || []).includes(c.id))
@@ -12497,11 +13317,11 @@
             </div>
             <span class="muted" style="font-size:11px;">${c.lastReviewedAt ? `上次巩固 ${escapeHtml(c.lastReviewedAt.slice(5, 16))}` : `更新于 ${escapeHtml((c.updatedAt || "近期").slice(5, 16))}`}</span>
           </div>
+          ${srcHtml}
           <div class="card-full-title" style="font-size:16.5px;">${escapeHtml(c.title || "未命名观点")}</div>
           <div style="margin-top:10px;font-size:14.5px;line-height:1.7;color:#334155;white-space:pre-wrap;">${escapeHtml(c.body || "（暂无正文，点下方「补充编辑」完善你的思考）")}</div>
           ${tagsHtml ? `<div class="row" style="margin-top:10px;gap:5px;">${tagsHtml}</div>` : ""}
-          ${(outLinks.length || backLinks.length) ? `<div class="row" style="margin-top:10px;gap:5px;">${outLinks.join("")}${backLinks.join("")}</div>` : `<div class="muted" style="margin-top:10px;font-size:12px;">💡 这张卡还没有横向双链，点下方「补充编辑」看看系统推荐的相关书摘或永久卡吧！</div>`}
-          ${srcHtml}
+          ${(outLinks.length || backLinks.length) ? `<div class="row" style="margin-top:10px;gap:5px;">${outLinks.join("")}${backLinks.join("")}</div>` : `<div class="muted" style="margin-top:10px;font-size:12px;">💡 这张卡还没有横向双链，点下方「补充编辑」看看智能推荐的相关书摘或永久卡吧！</div>`}
           <div class="row" style="margin-top:14px;padding-top:10px;border-top:1px solid #f1f5f9;gap:7px;">
             <button type="button" style="flex:1;padding:8px 10px;font-size:13px;background:#059669;" onclick="markRevisitCardConsolidated('${escapeHtml(c.id)}')">✓ 已巩固（过阵子再看）</button>
             <button type="button" class="secondary" style="padding:8px 10px;font-size:12.5px;" onclick="openZettelModal('${escapeHtml(c.id)}')">✏️ 补充/双链</button>
@@ -12614,20 +13434,18 @@
           <p style="margin:4px 0 0;">如果重温时发现某张旧卡写得太长、塞了两三个不同观点，趁手把它拆成父卡＋子卡，卡片越原子化，以后越容易被复用。</p>`
       },
       tags: {
-        title: "🏷️ 书摘 5 个固定标签与转化闭环",
-        html: `<p style="margin-top:0;"><b>定位</b>：书摘标签只负责<b>快速分流原料</b>（自定义主题词留给永久卡），让不同用途的划线各归其位。</p>
-          <div style="font-weight:700;color:#0f172a;margin:8px 0 4px;">📋 5 个标签的分工</div>
+        title: "🏷️ 书摘漏斗标签与永久卡主题标签管理",
+        html: `<p style="margin-top:0;"><b>定位</b>：两类标签各司其职——<b>书摘标签</b>负责 1 秒分流原料（不带入永久卡），<b>永久卡标签</b>负责跨书主题检索与自然涌现主题索引。</p>
+          <div style="font-weight:700;color:#0f172a;margin:8px 0 4px;">📋 默认书摘漏斗标签（可在设置自定义）</div>
           <ul style="padding-left:18px;margin:4px 0 8px;">
-            <li><b>💡 洞察/观点</b>：点破人性、心理或规律的洞见——<b>最优先提炼成新永久卡</b>。</li>
-            <li><b>🚀 方法/实践</b>：可直接照着做的技巧、原则、行为模型——<b>适合提炼为行动卡</b>或集中翻阅。</li>
-            <li><b>📚 知识/事实</b>：概念定义、历史事件、科学原理——<b>最适合挂入已有永久卡</b>当论据。</li>
-            <li><b>✨ 金句/文采</b>：写得美或适合引用的文学表达——<b>纯粹留着欣赏引用</b>，不必强行提炼道理。</li>
-            <li><b>🔇 阅读随记</b>：完整保留在「书架 → 本书详情页」，自动移出随机回顾、双卡碰撞与智能推荐，不算作已整理成果。</li>
+            <li><b>💡 洞察/观点（自动置顶）</b>：点破规律的洞见——在随机回顾与「⏳ 待转化」中<b>自动优先推到最前面</b>。</li>
+            <li><b>🚀 方法/实践</b>：可直接照着做的技巧与行动模型。</li>
+            <li><b>📚 知识/事实</b>：概念定义、理论框架——最适合挂入已有永久卡当论据。</li>
+            <li><b>✨ 金句/文采</b>：纯粹留着欣赏或写作引用。</li>
+            <li><b>🔇 阅读随记</b>：保留在书架详情页，移出随机回顾与智能推荐。</li>
           </ul>
-          <div style="font-weight:700;color:#0f172a;margin:8px 0 4px;">🔄 分流后怎么快速变成永久卡？</div>
-          <p style="margin:4px 0 8px;">平时刷卡只需 1 秒打标签；每周花 10 分钟进入「卢曼卡片笔记盒 → <b>📚 书摘整理</b>」，点顶部的 <b>⏳ 待转化为永久卡</b>，所有标了洞察/方法/知识但还没关联永久卡的书摘会集中列出来，逐条点 <code>📎 挂入</code> 或 <code>🧬 提炼</code> 即可完成闭环。</p>
-          <div style="font-weight:700;color:#0f172a;margin:8px 0 4px;">⚠️ 注意事项</div>
-          <p style="margin:4px 0 0;">不要在书摘阶段纠结主题分类——先按用途分流，等真正提炼成永久卡时，再给永久卡打主题标签和归入主题索引。</p>`
+          <div style="font-weight:700;color:#0f172a;margin:8px 0 4px;">⚙️ 统一标签管理（安全改名 / 隐藏 / 合并）</div>
+          <p style="margin:4px 0 0;">进入「⚙️ 设置 → <b>🏷️ 标签管理</b>」可同时管理<b>书摘标签</b>与<b>永久卡标签</b>。书摘标签建议保持 4~6 个（满 8 个会温和提醒）；改名或删除已有卡片使用的标签时，系统会列出受影响卡片，让你自由选择「仅从选项隐藏、保留历史记录」「合并到其他标签」或「同时清除」。</p>`
       },
       attach: {
         title: "📎 挂靠 / 挂入已有永久卡详细说明",
@@ -12659,7 +13477,9 @@
           <ul style="padding-left:18px;margin:4px 0 8px;">
             <li><b>永久卡专属标签</b>：用于跨分支、跨书的“横切主题词”（如 <code>#习惯</code>、<code>#心理防御</code>），按「已选前置 → ✨ 智能推荐 → 使用频次」排序，建议每卡 1~3 个。</li>
             <li><b>父卡搜索与推荐</b>：编辑时可搜索或点选智能推荐的父卡来衍生子卡；不选则默认独立为 <code>🌳 主干父卡</code>。</li>
-            <li><b>筛选与排序</b>：顶部可一键筛 <code>🏝️ 孤立卡</code> / <code>📂 未归主题</code> / <code>🌳 主干父卡</code>；排序标签再点一次即可切换正序 ↑ / 倒序 ↓，并记入备份。</li>
+            <li><b>🌱 雏形卡 &amp; 连续衍生</b>：写卡时可点 <code>↳ 衍生下一张雏形卡</code> 或把推荐书摘点 <code>🌱 升为雏形卡</code>，设定为子卡或独立关联卡并继承主题词/MOC；保存当前卡后自动连续弹出下一张，退出也会以虚线卡片安全保留（满 5 张或周末温和提醒）。</li>
+            <li><b>推荐书摘看全 &amp; 完整引用</b>：改为独立浮窗内滚动，长内容直接原地「展开全文 ▾」，并支持「📋 完整引用并关联」，统一按 <code>内容——《书名》作者</code> 格式展示。</li>
+            <li><b>筛选与排序</b>：顶部可一键筛 <code>🌱 雏形卡</code> / <code>🏝️ 孤立卡</code> / <code>📂 未归主题</code> / <code>🌳 主干父卡</code>；排序标签再点一次即可切换正序 ↑ / 倒序 ↓。</li>
           </ul>
           <div style="font-weight:700;color:#0f172a;margin:8px 0 4px;">⚠️ 注意事项</div>
           <ul style="padding-left:18px;margin:4px 0 0;">
@@ -12674,7 +13494,9 @@
           <ul style="padding-left:18px;margin:4px 0 8px;">
             <li><span style="padding:1px 6px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:11.5px;font-weight:700;">↗ 蓝紫色</span>：本卡主动关联的永久卡。</li>
             <li><span style="padding:1px 6px;border-radius:999px;background:#fdf2f8;color:#be185d;font-size:11.5px;font-weight:700;">↩ 紫红色</span>：其他永久卡反向引用了本卡。</li>
-            <li><span style="padding:1px 6px;border-radius:999px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:11.5px;font-weight:700;">↗/↩ 暖琥珀</span>：关联的原书书摘或溯源文献。</li>
+            <li><span style="padding:1px 6px;border-radius:999px;background:#fffbeb;color:#92400e;border:1px dashed #f59e0b;font-size:11.5px;font-weight:700;">🌱 虚线琥珀</span>：尚未转正的雏形卡关联（同样参与双链与图谱）。</li>
+            <li><span style="padding:1px 6px;border-radius:999px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:11.5px;font-weight:700;">↗/↩ 暖琥珀</span>：关联的原书书摘来源（<code>内容——《书名》作者</code>）。</li>
+            <li><b>一句话关联理由（可选）</b>：编辑卡片时可在每条关联旁顺手写一句理由（如“反例 / 补充论据”），直接显示在关联胶囊上。</li>
           </ul>
           <div style="font-weight:700;color:#0f172a;margin:8px 0 4px;">🧭 浮窗穿梭与注意事项</div>
           <ul style="padding-left:18px;margin:4px 0 0;">
@@ -12692,7 +13514,7 @@
           </ul>
           <div style="font-weight:700;color:#0f172a;margin:8px 0 4px;">⚠️ 注意事项</div>
           <ul style="padding-left:18px;margin:4px 0 0;">
-            <li><b>不必为每张新卡立刻建索引</b>：等某个方向自然攒出 4~5 张永久卡时再建 MOC，效果最自然。</li>
+            <li><b>✨ 同主题词自然涌现</b>：同一主题词攒够 <b>3 张及以上卡片（含雏形卡）</b> 时，卡片盒顶部会自动提示一键生成主题卡；可点单卡上的 <code>×</code> 剔除不相关卡，点「暂不提示」后在有新卡加入前绝不反复打扰。</li>
             <li><b>控制单张体量</b>：每张索引建议放 5~12 张主干卡，超过 12 张时拆成两个更聚焦的子主题索引会更清晰。</li>
           </ul>`
       },
@@ -12733,10 +13555,11 @@
           <ul style="padding-left:18px;margin:8px 0;">
             <li><b>📦 导出知识库 (.zip)</b>（卡片盒右上角 &amp; ⚙️ 设置页）：生成标准多文件夹 <b>Obsidian 仓库</b>（<code>00_首页与总览.md</code>、<code>01_主题索引(MOC)/</code>、<code>02_永久卡片盒/</code>、<code>03_关联书摘/</code>、<code>04_闪念草稿箱/</code>）。解压后用 Obsidian「打开本地仓库」即可直接使用 <code>[[双链]]</code>、YAML 属性和关系图谱。</li>
             <li><b>📤 导出书摘 (.md)</b>（书摘整理子页）：仅把当前筛选出的已整理书摘导出为单个 Markdown 文档，适合发长文、粘贴到 Notion 或打印复盘。</li>
-            <li><b>💾 全量备份 (.json)</b>（⚙️ 设置页）：完整保存本应用的所有书籍、书摘、永久卡、主题索引、草稿、回收站以及排序与自动保存偏好。</li>
+            <li><b>🕒 应用内 7 天自动快照（手机/电脑通用）</b>：每天首次打开自动静默保存 1 份（最多滚动保留 7 份），适合<b>误删、误改卡片时一键回滚</b>。</li>
+            <li><b>💾 外部全量备份 (.json) / 电脑 7 份滚动文件夹</b>：文件名自动带时间戳；电脑端绑定目录后自动在 <code>weread-notes-backups</code> 内滚动保留最新 7 份并支持「⚡ 一键恢复最新备份」；手机端可直接导出单份 <code>.json</code> 存到手机文件或网盘。</li>
           </ul>
           <div style="font-weight:700;color:#0f172a;margin:8px 0 4px;">⚠️ 注意事项</div>
-          <p style="margin:4px 0 0;">换设备、重装浏览器或清理缓存前，请务必先导出一次 <b>💾 全量备份 (.json)</b>；<code>.zip</code> 是给 Obsidian 阅读用的，恢复本应用数据要导入 <code>.json</code>。</p>`
+          <p style="margin:4px 0 0;">自动快照存在浏览器内部，<b>换设备、重装或清理浏览器缓存前</b>请务必保留一份外部 <b>.json</b> 备份；<code>.zip</code> 是给 Obsidian 阅读用的，恢复本应用数据请导入 <code>.json</code>。</p>`
       }
     };
 
@@ -12909,6 +13732,713 @@
       }, { passive: true });
     })();
 
+
+    // ==================== v2.0.0 功能控制器：更新日志、书摘标签管理、衍生雏形卡、主题卡自然涌现 ====================
+
+    let draftPendingSpawns = [];
+    let activeSeedReviewQueue = [];
+    let activeSeedReviewIndex = 0;
+    let spawnModalContext = { sourceType: "blank", noteId: "" };
+    let lastFilteredZettelIds = [];
+
+    function openChangelogModal() {
+      const m = document.getElementById("changelogModal");
+      if (!m) return;
+      m.classList.remove("hidden");
+      pushNavState({ tab: currentTabName, view: "modal-changelog" });
+    }
+    function closeChangelogModal() {
+      document.getElementById("changelogModal")?.classList.add("hidden");
+    }
+
+    // --- 统一标签管理（书摘漏斗标签 + 永久卡主题词标签） ---
+    let activeTagManagerTab = "note"; // "note" | "zettel"
+
+    function _ensureEditablePurposeTags() {
+      if (!appPrefs.notePurposeTags || !Array.isArray(appPrefs.notePurposeTags) || !appPrefs.notePurposeTags.length) {
+        appPrefs.notePurposeTags = NOTE_PURPOSE_TAGS.map((t) => ({ ...t, hidden: false }));
+      }
+      return appPrefs.notePurposeTags;
+    }
+
+    function _getNotesWithTag(tagName) {
+      return notes.filter((n) => (noteEdits[n.id]?.tags || []).includes(tagName));
+    }
+
+    function _getZettelsWithTag(tagName) {
+      return (zettelCards || []).filter((z) => (z.tags || []).includes(tagName));
+    }
+
+    function switchTagManagerTab(tab) {
+      activeTagManagerTab = tab === "zettel" ? "zettel" : "note";
+      const box = document.getElementById("tagManagerActionBox");
+      if (box) { box.classList.add("hidden"); box.innerHTML = ""; }
+      const noteBtn = document.getElementById("tagMgrTabNoteBtn");
+      const zetBtn = document.getElementById("tagMgrTabZettelBtn");
+      if (noteBtn) noteBtn.classList.toggle("active", activeTagManagerTab === "note");
+      if (zetBtn) zetBtn.classList.toggle("active", activeTagManagerTab === "zettel");
+      const iconInp = document.getElementById("tagMgrNewIcon");
+      const nameInp = document.getElementById("tagMgrNewName");
+      if (iconInp) iconInp.classList.toggle("hidden", activeTagManagerTab === "zettel");
+      if (nameInp) {
+        nameInp.placeholder = activeTagManagerTab === "zettel"
+          ? "新主题词标签（如：系统思维）"
+          : "新书摘标签名（如：案例/故事）";
+      }
+      renderTagManagerModal();
+    }
+
+    function openTagManagerModal(initialTab = "note") {
+      const m = document.getElementById("tagManagerModal");
+      if (!m) return;
+      switchTagManagerTab(initialTab);
+      m.classList.remove("hidden");
+      pushNavState({ tab: currentTabName, view: "modal-tag-manager" });
+    }
+
+    function closeTagManagerModal() {
+      document.getElementById("tagManagerModal")?.classList.add("hidden");
+    }
+
+    function addTagFromManager() {
+      if (activeTagManagerTab === "zettel") addCustomZettelTopicTag();
+      else addCustomPurposeTag();
+    }
+
+    function renderTagManagerModal() {
+      const listEl = document.getElementById("tagManagerList");
+      const warnEl = document.getElementById("tagManagerLimitWarn");
+      const descEl = document.getElementById("tagManagerDesc");
+      if (!listEl) return;
+
+      if (activeTagManagerTab === "zettel") {
+        if (descEl) {
+          descEl.innerHTML = "永久卡标签用于<b>跨书检索与主题自动涌现</b>（同一主题词攒够 3 张卡会自动提示归纳为主题索引）。改名、合并或删除时可查看受影响的永久卡列表。";
+        }
+        const hiddenSet = new Set((appPrefs && Array.isArray(appPrefs.hiddenZettelTags)) ? appPrefs.hiddenZettelTags : []);
+        const allTopicTags = getAllAvailableTags(true);
+        const activeTopicCount = allTopicTags.filter((t) => !hiddenSet.has(t)).length;
+        if (warnEl) {
+          if (activeTopicCount >= 18) {
+            warnEl.classList.remove("hidden");
+            warnEl.innerHTML = `💡 当前启用的永久卡主题词已有 <b>${activeTopicCount}</b> 个。把含义相近的词合并（例如“习惯养成”合并到“习惯与行动”），能让同主题卡片更容易攒够 3 张自然涌现主题索引。`;
+          } else {
+            warnEl.classList.add("hidden");
+            warnEl.innerHTML = "";
+          }
+        }
+        if (!allTopicTags.length) {
+          listEl.innerHTML = `<div class="muted" style="font-size:12.5px;padding:8px 0;">暂无永久卡标签，可在上方添加。</div>`;
+          return;
+        }
+        listEl.innerHTML = allTopicTags.map((t) => {
+          const usedCnt = _getZettelsWithTag(t).length;
+          const isHidden = hiddenSet.has(t);
+          const enc = escAttr(t);
+          return `<div class="tag-mgr-row${isHidden ? " is-hidden" : ""}">
+            <div style="min-width:0;flex:1;">
+              <div style="font-weight:700;font-size:13px;color:#0f172a;">#${escapeHtml(t)} ${isHidden ? '<span class="muted" style="font-weight:400;">(已隐藏)</span>' : ""}</div>
+              <div class="muted" style="font-size:11.5px;">已用于 ${usedCnt} 张永久卡（含雏形卡）</div>
+            </div>
+            <div class="row" style="gap:4px;flex-shrink:0;">
+              <button type="button" class="ghost" style="padding:3px 7px;font-size:11.5px;" onclick="promptRenameZettelTopicTag('${enc}')">改名</button>
+              <button type="button" class="ghost" style="padding:3px 7px;font-size:11.5px;" onclick="toggleHideZettelTopicTag('${enc}')">${isHidden ? "恢复显示" : "隐藏"}</button>
+              <button type="button" class="danger-ghost" style="padding:3px 7px;font-size:11.5px;" onclick="promptDeleteZettelTopicTag('${enc}')">删除</button>
+            </div>
+          </div>`;
+        }).join("");
+        return;
+      }
+
+      if (descEl) {
+        descEl.innerHTML = "书摘标签用来在回顾时 1 秒分流原料（不会带入永久卡）。建议保持在 <b>4~6 个</b>，便于快速筛选高价值洞察。";
+      }
+      const allTags = getAllPurposeTags();
+      const activeCount = allTags.filter((t) => !t.hidden && !t.mute).length;
+      if (warnEl) {
+        if (activeCount >= 8) {
+          warnEl.classList.remove("hidden");
+          warnEl.innerHTML = `⚠️ 当前启用的书摘标签已有 <b>${activeCount}</b> 个。书摘标签的作用是“1 秒快速分流”，太多会导致打标纠结、漏斗失焦——建议将不常用的标签隐藏或合并，保持在 4~6 个最佳。`;
+        } else {
+          warnEl.classList.add("hidden");
+          warnEl.innerHTML = "";
+        }
+      }
+      listEl.innerHTML = allTags.map((t) => {
+        const usedCnt = _getNotesWithTag(t.name).length;
+        const enc = escAttr(t.name);
+        if (t.mute) {
+          return `<div class="tag-mgr-row">
+            <div><b>${escapeHtml(t.icon)} ${escapeHtml(t.name)}</b> <span class="muted" style="font-size:11.5px;">（系统静音标签 · ${usedCnt} 条书摘）</span></div>
+            <span class="muted" style="font-size:11.5px;">内置保留</span>
+          </div>`;
+        }
+        return `<div class="tag-mgr-row${t.hidden ? " is-hidden" : ""}">
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:700;font-size:13px;color:#0f172a;">${escapeHtml(t.icon)} ${escapeHtml(t.name)} ${t.hidden ? '<span class="muted" style="font-weight:400;">(已隐藏)</span>' : ""}</div>
+            <div class="muted" style="font-size:11.5px;">已标记 ${usedCnt} 条书摘</div>
+          </div>
+          <div class="row" style="gap:4px;flex-shrink:0;">
+            <button type="button" class="ghost" style="padding:3px 7px;font-size:11.5px;" onclick="promptRenamePurposeTag('${enc}')">改名</button>
+            <button type="button" class="ghost" style="padding:3px 7px;font-size:11.5px;" onclick="toggleHidePurposeTag('${enc}')">${t.hidden ? "恢复显示" : "隐藏"}</button>
+            <button type="button" class="danger-ghost" style="padding:3px 7px;font-size:11.5px;" onclick="promptDeletePurposeTag('${enc}')">删除</button>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function _afterPurposeTagChanged() {
+      savePrefsOnly();
+      syncVaultTagOptions();
+      renderTagManagerModal();
+      renderVault();
+      if (currentBatch.length) renderCarousel();
+    }
+
+    function _afterZettelTopicTagChanged() {
+      savePrefsOnly();
+      saveCustomTagsOnly();
+      saveZettelsOnly();
+      renderTagManagerModal();
+      renderZettelTagPicker();
+      refreshAllCardViews();
+    }
+
+    function addCustomZettelTopicTag() {
+      const nameEl = document.getElementById("tagMgrNewName");
+      const name = (nameEl?.value || "").trim().replace(/^#+/, "");
+      if (!name) { showToast("请输入新主题词标签"); return; }
+      const existing = getAllAvailableTags(true);
+      if (existing.includes(name)) {
+        // 若之前被隐藏则恢复显示
+        if (Array.isArray(appPrefs.hiddenZettelTags) && appPrefs.hiddenZettelTags.includes(name)) {
+          appPrefs.hiddenZettelTags = appPrefs.hiddenZettelTags.filter((x) => x !== name);
+          _afterZettelTopicTagChanged();
+          showToast(`已恢复显示永久卡标签「#${name}」`);
+          return;
+        }
+        showToast(`永久卡标签「#${name}」已存在`);
+        return;
+      }
+      if (!customTags.includes(name)) customTags.push(name);
+      if (Array.isArray(appPrefs.deletedPresetTopicTags)) {
+        appPrefs.deletedPresetTopicTags = appPrefs.deletedPresetTopicTags.filter((x) => x !== name);
+      }
+      if (nameEl) nameEl.value = "";
+      _afterZettelTopicTagChanged();
+      showToast(`已添加永久卡标签「#${name}」`);
+    }
+
+    function toggleHideZettelTopicTag(encodedName) {
+      const name = decodeURIComponent(encodedName);
+      appPrefs.hiddenZettelTags = Array.isArray(appPrefs.hiddenZettelTags) ? appPrefs.hiddenZettelTags : [];
+      const wasHidden = appPrefs.hiddenZettelTags.includes(name);
+      if (wasHidden) {
+        appPrefs.hiddenZettelTags = appPrefs.hiddenZettelTags.filter((x) => x !== name);
+      } else {
+        appPrefs.hiddenZettelTags.push(name);
+      }
+      _afterZettelTopicTagChanged();
+      showToast(wasHidden ? `已恢复显示永久卡标签「#${name}」` : `已从选项隐藏「#${name}」，历史永久卡记录保持不变`);
+    }
+
+    function promptRenameZettelTopicTag(encodedName) {
+      const oldName = decodeURIComponent(encodedName);
+      const affected = _getZettelsWithTag(oldName);
+      const box = document.getElementById("tagManagerActionBox");
+      if (!box) return;
+      const previewList = affected.slice(0, 6).map((z) => `<li>${z.isSeed ? "🌱 " : ""}${escapeHtml(z.code)} ${escapeHtml((z.title || "未命名").slice(0, 28))}</li>`).join("");
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div style="font-weight:700;font-size:13px;color:#92400e;margin-bottom:6px;">✏️ 重命名永久卡标签「#${escapeHtml(oldName)}」</div>
+        <div class="row" style="gap:6px;margin-bottom:8px;">
+          <input type="text" id="tagMgrRenameInput" value="${escapeHtml(oldName)}" style="flex:1;font-size:12.5px;background:#fff;" />
+        </div>
+        ${affected.length ? `
+          <div style="font-size:12px;color:#78350f;margin-bottom:6px;">该标签下已有 <b>${affected.length}</b> 张永久卡：</div>
+          <ul style="margin:0 0 8px;padding-left:18px;font-size:11.5px;color:#475569;max-height:110px;overflow:auto;">${previewList}${affected.length > 6 ? `<li>…等共 ${affected.length} 张</li>` : ""}</ul>
+        ` : `<div class="muted" style="font-size:12px;margin-bottom:8px;">当前没有永久卡使用此标签，可直接改名。</div>`}
+        <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="ghost" style="padding:4px 9px;font-size:12px;" onclick="document.getElementById('tagManagerActionBox').classList.add('hidden')">取消</button>
+          ${affected.length ? `<button type="button" class="secondary" style="padding:4px 9px;font-size:12px;" onclick="executeRenameZettelTopicTag('${escAttr(oldName)}', false)">仅改选项名（保留历史记录）</button>` : ""}
+          <button type="button" style="padding:4px 10px;font-size:12px;" onclick="executeRenameZettelTopicTag('${escAttr(oldName)}', true)">${affected.length ? "确认并同步更新已有永久卡" : "确认改名"}</button>
+        </div>
+      `;
+    }
+
+    function executeRenameZettelTopicTag(encodedOld, syncCards) {
+      const oldName = decodeURIComponent(encodedOld);
+      const newName = (document.getElementById("tagMgrRenameInput")?.value || "").trim().replace(/^#+/, "");
+      if (!newName || newName === oldName) { showToast("请输入不同的新标签名"); return; }
+      if (!customTags.includes(newName)) customTags.push(newName);
+      customTags = customTags.filter((x) => x !== oldName);
+      if (PRESET_TOPIC_TAGS.includes(oldName)) {
+        appPrefs.deletedPresetTopicTags = Array.isArray(appPrefs.deletedPresetTopicTags) ? appPrefs.deletedPresetTopicTags : [];
+        if (!appPrefs.deletedPresetTopicTags.includes(oldName)) appPrefs.deletedPresetTopicTags.push(oldName);
+      }
+      if (syncCards) {
+        (zettelCards || []).forEach((z) => {
+          if (Array.isArray(z.tags) && z.tags.includes(oldName)) {
+            z.tags = [...new Set(z.tags.map((t) => (t === oldName ? newName : t)))];
+          }
+        });
+      }
+      document.getElementById("tagManagerActionBox")?.classList.add("hidden");
+      _afterZettelTopicTagChanged();
+      showToast(`已将永久卡标签「#${oldName}」改名为「#${newName}」`);
+    }
+
+    function promptDeleteZettelTopicTag(encodedName) {
+      const tagName = decodeURIComponent(encodedName);
+      const affected = _getZettelsWithTag(tagName);
+      const box = document.getElementById("tagManagerActionBox");
+      if (!box) return;
+      const otherTags = getAllAvailableTags(false).filter((t) => t !== tagName);
+      const previewList = affected.slice(0, 6).map((z) => `<li>${z.isSeed ? "🌱 " : ""}${escapeHtml(z.code)} ${escapeHtml((z.title || "未命名").slice(0, 28))}</li>`).join("");
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div style="font-weight:700;font-size:13px;color:#b91c1c;margin-bottom:6px;">🗑️ 删除永久卡标签「#${escapeHtml(tagName)}」</div>
+        ${affected.length ? `
+          <div style="font-size:12px;color:#78350f;margin-bottom:6px;">有 <b>${affected.length}</b> 张永久卡正在使用该标签：</div>
+          <ul style="margin:0 0 8px;padding-left:18px;font-size:11.5px;color:#475569;max-height:110px;overflow:auto;">${previewList}${affected.length > 6 ? `<li>…等共 ${affected.length} 张</li>` : ""}</ul>
+          ${otherTags.length ? `
+            <div class="row" style="gap:6px;margin-bottom:8px;">
+              <span style="font-size:12px;">合并目标：</span>
+              <select id="tagMgrMergeTarget" style="flex:1;font-size:12px;">
+                ${otherTags.map((t) => `<option value="${escapeHtml(t)}">#${escapeHtml(t)}</option>`).join("")}
+              </select>
+              <button type="button" class="secondary" style="padding:4px 9px;font-size:12px;" onclick="executeDeleteZettelTopicTag('${escAttr(tagName)}', 'merge')">合并并删除</button>
+            </div>
+          ` : ""}
+        ` : `<div class="muted" style="font-size:12px;margin-bottom:8px;">当前没有永久卡使用此标签，可直接安全删除。</div>`}
+        <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="ghost" style="padding:4px 9px;font-size:12px;" onclick="document.getElementById('tagManagerActionBox').classList.add('hidden')">取消</button>
+          ${affected.length ? `<button type="button" class="secondary" style="padding:4px 9px;font-size:12px;" onclick="executeDeleteZettelTopicTag('${escAttr(tagName)}', 'hide')">仅从选项隐藏、保留历史卡片记录</button>` : ""}
+          <button type="button" class="danger-ghost" style="padding:4px 10px;font-size:12px;border:1px solid #fecaca;" onclick="executeDeleteZettelTopicTag('${escAttr(tagName)}', 'clear')">${affected.length ? "删除并同时清除卡片标签" : "确认删除"}</button>
+        </div>
+      `;
+    }
+
+    function executeDeleteZettelTopicTag(encodedName, mode) {
+      const tagName = decodeURIComponent(encodedName);
+      if (mode === "hide") {
+        appPrefs.hiddenZettelTags = Array.isArray(appPrefs.hiddenZettelTags) ? appPrefs.hiddenZettelTags : [];
+        if (!appPrefs.hiddenZettelTags.includes(tagName)) appPrefs.hiddenZettelTags.push(tagName);
+        document.getElementById("tagManagerActionBox")?.classList.add("hidden");
+        _afterZettelTopicTagChanged();
+        showToast(`已从选项隐藏「#${tagName}」，历史永久卡记录完整保留`);
+        return;
+      }
+      const mergeTarget = mode === "merge" ? (document.getElementById("tagMgrMergeTarget")?.value || "") : "";
+      if (mode === "clear" || (mode === "merge" && mergeTarget)) {
+        (zettelCards || []).forEach((z) => {
+          if (Array.isArray(z.tags) && z.tags.includes(tagName)) {
+            if (mode === "merge" && mergeTarget) {
+              z.tags = [...new Set(z.tags.map((t) => (t === tagName ? mergeTarget : t)))];
+            } else {
+              z.tags = z.tags.filter((t) => t !== tagName);
+            }
+          }
+        });
+      }
+      customTags = customTags.filter((x) => x !== tagName);
+      if (PRESET_TOPIC_TAGS.includes(tagName)) {
+        appPrefs.deletedPresetTopicTags = Array.isArray(appPrefs.deletedPresetTopicTags) ? appPrefs.deletedPresetTopicTags : [];
+        if (!appPrefs.deletedPresetTopicTags.includes(tagName)) appPrefs.deletedPresetTopicTags.push(tagName);
+      }
+      if (Array.isArray(appPrefs.hiddenZettelTags)) {
+        appPrefs.hiddenZettelTags = appPrefs.hiddenZettelTags.filter((x) => x !== tagName);
+      }
+      document.getElementById("tagManagerActionBox")?.classList.add("hidden");
+      _afterZettelTopicTagChanged();
+      showToast(mode === "merge" ? `已将「#${tagName}」合并到「#${mergeTarget}」并删除` : `已删除永久卡标签「#${tagName}」`);
+    }
+
+    function addCustomPurposeTag() {
+      const iconEl = document.getElementById("tagMgrNewIcon");
+      const nameEl = document.getElementById("tagMgrNewName");
+      const name = (nameEl?.value || "").trim();
+      const icon = (iconEl?.value || "").trim() || "🏷️";
+      if (!name) { showToast("请输入新标签名"); return; }
+      const list = _ensureEditablePurposeTags();
+      if (list.some((x) => x.name === name)) {
+        showToast(`标签「${name}」已存在`);
+        return;
+      }
+      const muteIdx = list.findIndex((x) => x.mute);
+      const item = { name, icon, desc: "自定义书摘筛选标签", mute: false, hidden: false };
+      if (muteIdx >= 0) list.splice(muteIdx, 0, item);
+      else list.push(item);
+      if (nameEl) nameEl.value = "";
+      if (iconEl) iconEl.value = "";
+      _afterPurposeTagChanged();
+      const activeCount = list.filter((t) => !t.hidden && !t.mute).length;
+      showToast(activeCount >= 8 ? `已添加「${name}」（当前已有 ${activeCount} 个，建议精简）` : `已添加书摘标签「${name}」`);
+    }
+
+    function toggleHidePurposeTag(encodedName) {
+      const name = decodeURIComponent(encodedName);
+      const list = _ensureEditablePurposeTags();
+      const item = list.find((x) => x.name === name);
+      if (!item || item.mute) return;
+      item.hidden = !item.hidden;
+      _afterPurposeTagChanged();
+      showToast(item.hidden ? `已从选项隐藏「${name}」，历史书摘记录保持不变` : `已恢复显示「${name}」`);
+    }
+
+    function promptRenamePurposeTag(encodedName) {
+      const oldName = decodeURIComponent(encodedName);
+      const affected = _getNotesWithTag(oldName);
+      const box = document.getElementById("tagManagerActionBox");
+      if (!box) return;
+      const previewList = affected.slice(0, 6).map((n) => `<li>${escapeHtml(formatNoteSource(n, { contentFirst: true, maxQuoteLen: 26 }))}</li>`).join("");
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div style="font-weight:700;font-size:13px;color:#92400e;margin-bottom:6px;">✏️ 重命名书摘标签「${escapeHtml(oldName)}」</div>
+        <div class="row" style="gap:6px;margin-bottom:8px;">
+          <input type="text" id="tagMgrRenameInput" value="${escapeHtml(oldName)}" style="flex:1;font-size:12.5px;background:#fff;" />
+        </div>
+        ${affected.length ? `
+          <div style="font-size:12px;color:#78350f;margin-bottom:6px;">该标签下已有 <b>${affected.length}</b> 条书摘：</div>
+          <ul style="margin:0 0 8px;padding-left:18px;font-size:11.5px;color:#475569;max-height:110px;overflow:auto;">${previewList}${affected.length > 6 ? `<li>…等共 ${affected.length} 条</li>` : ""}</ul>
+        ` : `<div class="muted" style="font-size:12px;margin-bottom:8px;">当前没有书摘使用此标签，可直接改名。</div>`}
+        <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="ghost" style="padding:4px 9px;font-size:12px;" onclick="document.getElementById('tagManagerActionBox').classList.add('hidden')">取消</button>
+          ${affected.length ? `<button type="button" class="secondary" style="padding:4px 9px;font-size:12px;" onclick="executeRenamePurposeTag('${escAttr(oldName)}', false)">仅改选项名（保留历史记录）</button>` : ""}
+          <button type="button" style="padding:4px 10px;font-size:12px;" onclick="executeRenamePurposeTag('${escAttr(oldName)}', true)">${affected.length ? "确认并同步更新已有书摘" : "确认改名"}</button>
+        </div>
+      `;
+    }
+
+    function executeRenamePurposeTag(encodedOld, syncNotes) {
+      const oldName = decodeURIComponent(encodedOld);
+      const newName = (document.getElementById("tagMgrRenameInput")?.value || "").trim();
+      if (!newName || newName === oldName) { showToast("请输入不同的新标签名"); return; }
+      const list = _ensureEditablePurposeTags();
+      if (list.some((x) => x.name === newName)) { showToast(`标签「${newName}」已存在`); return; }
+      const item = list.find((x) => x.name === oldName);
+      if (!item) return;
+      item.name = newName;
+      if (syncNotes) {
+        notes.forEach((n) => {
+          const e = noteEdits[n.id];
+          if (e && Array.isArray(e.tags) && e.tags.includes(oldName)) {
+            e.tags = [...new Set(e.tags.map((t) => (t === oldName ? newName : t)))];
+          }
+        });
+        saveNoteEditsOnly();
+      }
+      document.getElementById("tagManagerActionBox")?.classList.add("hidden");
+      _afterPurposeTagChanged();
+      showToast(`已将「${oldName}」改名为「${newName}」`);
+    }
+
+    function promptDeletePurposeTag(encodedName) {
+      const tagName = decodeURIComponent(encodedName);
+      const affected = _getNotesWithTag(tagName);
+      const box = document.getElementById("tagManagerActionBox");
+      if (!box) return;
+      const otherTags = getAllPurposeTags().filter((t) => !t.mute && !t.hidden && t.name !== tagName);
+      const previewList = affected.slice(0, 6).map((n) => `<li>${escapeHtml(formatNoteSource(n, { contentFirst: true, maxQuoteLen: 26 }))}</li>`).join("");
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div style="font-weight:700;font-size:13px;color:#b91c1c;margin-bottom:6px;">🗑️ 删除书摘标签「${escapeHtml(tagName)}」</div>
+        ${affected.length ? `
+          <div style="font-size:12px;color:#78350f;margin-bottom:6px;">有 <b>${affected.length}</b> 条书摘正在使用该标签：</div>
+          <ul style="margin:0 0 8px;padding-left:18px;font-size:11.5px;color:#475569;max-height:110px;overflow:auto;">${previewList}${affected.length > 6 ? `<li>…等共 ${affected.length} 条</li>` : ""}</ul>
+          ${otherTags.length ? `
+            <div class="row" style="gap:6px;margin-bottom:8px;">
+              <span style="font-size:12px;">合并目标：</span>
+              <select id="tagMgrMergeTarget" style="flex:1;font-size:12px;">
+                ${otherTags.map((t) => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.icon)} ${escapeHtml(t.name)}</option>`).join("")}
+              </select>
+              <button type="button" class="secondary" style="padding:4px 9px;font-size:12px;" onclick="executeDeletePurposeTag('${escAttr(tagName)}', 'merge')">合并并删除</button>
+            </div>
+          ` : ""}
+        ` : `<div class="muted" style="font-size:12px;margin-bottom:8px;">当前没有书摘使用此标签，可直接安全删除。</div>`}
+        <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="ghost" style="padding:4px 9px;font-size:12px;" onclick="document.getElementById('tagManagerActionBox').classList.add('hidden')">取消</button>
+          ${affected.length ? `<button type="button" class="secondary" style="padding:4px 9px;font-size:12px;" onclick="executeDeletePurposeTag('${escAttr(tagName)}', 'hide')">仅从选项隐藏、保留历史卡片记录</button>` : ""}
+          <button type="button" class="danger-ghost" style="padding:4px 10px;font-size:12px;border:1px solid #fecaca;" onclick="executeDeletePurposeTag('${escAttr(tagName)}', 'clear')">${affected.length ? "删除并同时清除卡片标签" : "确认删除"}</button>
+        </div>
+      `;
+    }
+
+    function executeDeletePurposeTag(encodedName, mode) {
+      const tagName = decodeURIComponent(encodedName);
+      const list = _ensureEditablePurposeTags();
+      if (mode === "hide") {
+        const item = list.find((x) => x.name === tagName);
+        if (item) item.hidden = true;
+        document.getElementById("tagManagerActionBox")?.classList.add("hidden");
+        _afterPurposeTagChanged();
+        showToast(`已从选项隐藏「${tagName}」，历史书摘记录完整保留`);
+        return;
+      }
+      const mergeTarget = mode === "merge" ? (document.getElementById("tagMgrMergeTarget")?.value || "") : "";
+      if (mode === "clear" || (mode === "merge" && mergeTarget)) {
+        notes.forEach((n) => {
+          const e = noteEdits[n.id];
+          if (e && Array.isArray(e.tags) && e.tags.includes(tagName)) {
+            if (mode === "merge" && mergeTarget) {
+              e.tags = [...new Set(e.tags.map((t) => (t === tagName ? mergeTarget : t)))];
+            } else {
+              e.tags = e.tags.filter((t) => t !== tagName);
+            }
+          }
+        });
+        saveNoteEditsOnly();
+      }
+      appPrefs.notePurposeTags = list.filter((x) => x.name !== tagName);
+      document.getElementById("tagManagerActionBox")?.classList.add("hidden");
+      _afterPurposeTagChanged();
+      showToast(mode === "merge" ? `已将「${tagName}」合并到「${mergeTarget}」并删除` : `已删除书摘标签「${tagName}」`);
+    }
+
+    // --- 衍生下一张雏形卡队列 ---
+    function openSpawnSeedModal(sourceType, encodedNoteId) {
+      const noteId = encodedNoteId ? decodeURIComponent(encodedNoteId) : "";
+      spawnModalContext = { sourceType: sourceType || "blank", noteId };
+      const previewEl = document.getElementById("spawnSeedSourcePreview");
+      const titleInp = document.getElementById("spawnSeedTitleInput");
+      const reasonInp = document.getElementById("spawnSeedReasonInput");
+      const inheritChk = document.getElementById("spawnSeedInheritTopic");
+      if (titleInp) titleInp.value = "";
+      if (reasonInp) reasonInp.value = "";
+      if (inheritChk) inheritChk.checked = true;
+      const childRadio = document.querySelector('input[name="spawnSeedRelType"][value="child"]');
+      if (childRadio) childRadio.checked = true;
+
+      if (previewEl) {
+        if (noteId) {
+          const n = notes.find((x) => x.id === noteId);
+          previewEl.innerHTML = n
+            ? `<b>🌱 由书摘升为雏形卡：</b>${escapeHtml(formatNoteSource(n))}<br/>“${escapeHtml((n.quote || "").slice(0, 120))}${(n.quote || "").length > 120 ? "…" : ""}”`
+            : "🌱 衍生一张新的空白雏形卡";
+          if (n && titleInp) titleInp.value = (n.quote || "").slice(0, 26);
+        } else {
+          previewEl.innerHTML = "🌱 保存当前永久卡后，将立刻自动弹出这张新衍生的雏形卡供你继续写作；若暂时退出，它会作为雏形卡安全保留在卡片盒中。";
+        }
+      }
+      document.getElementById("spawnSeedModal")?.classList.remove("hidden");
+      pushNavState({ tab: currentTabName, view: "modal-spawn-seed" });
+    }
+
+    function closeSpawnSeedModal() {
+      document.getElementById("spawnSeedModal")?.classList.add("hidden");
+    }
+
+    function confirmAddSpawnSeed() {
+      const relEl = document.querySelector('input[name="spawnSeedRelType"]:checked');
+      const relType = relEl ? relEl.value : "child";
+      const title = (document.getElementById("spawnSeedTitleInput")?.value || "").trim();
+      const reason = (document.getElementById("spawnSeedReasonInput")?.value || "").trim();
+      const inheritTopic = !!document.getElementById("spawnSeedInheritTopic")?.checked;
+      draftPendingSpawns.push({
+        relType,
+        title,
+        reason,
+        inheritTopic,
+        noteId: spawnModalContext.noteId || ""
+      });
+      closeSpawnSeedModal();
+      renderZettelSpawnQueueBox();
+      showToast(`已加入衍生队列（保存当前卡后自动弹出完善）`);
+    }
+
+    function removePendingSpawn(idx) {
+      draftPendingSpawns.splice(idx, 1);
+      renderZettelSpawnQueueBox();
+    }
+
+    function renderZettelSpawnQueueBox() {
+      const box = document.getElementById("zettelSpawnQueueBox");
+      if (!box) return;
+      if (!draftPendingSpawns.length) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div style="font-weight:700;margin-bottom:4px;">🌱 待衍生雏形卡队列（保存当前卡后将自动弹出完善）：</div>
+        ${draftPendingSpawns.map((sp, idx) => `
+          <div class="between" style="gap:6px;padding:3px 0;font-size:12px;">
+            <span>${sp.relType === "child" ? "🌿 子卡" : "🔗 独立关联卡"} · ${escapeHtml(sp.title || "未命名雏形")}${sp.reason ? `（理由：${escapeHtml(sp.reason)}）` : ""}</span>
+            <button type="button" class="ghost" style="padding:1px 6px;font-size:11px;" onclick="removePendingSpawn(${idx})">移除</button>
+          </div>
+        `).join("")}
+      `;
+    }
+
+    // --- 雏形卡满 5 张 / 周末温和提醒 ---
+    function _getCurrentWeekendKey() {
+      const d = new Date();
+      const day = d.getDay(); // 0=Sun, 6=Sat
+      if (day !== 0 && day !== 6) return "";
+      const sat = new Date(d);
+      if (day === 0) sat.setDate(d.getDate() - 1);
+      return `${sat.getFullYear()}-${String(sat.getMonth() + 1).padStart(2, "0")}-${String(sat.getDate()).padStart(2, "0")}`;
+    }
+
+    function dismissWeekendSeedReminder() {
+      const wk = _getCurrentWeekendKey();
+      if (wk) {
+        appPrefs.dismissedWeekendSeedKey = wk;
+        savePrefsOnly();
+      }
+      renderZettelBox();
+    }
+
+    function renderSeedReminderBanner(seedCnt) {
+      const box = document.getElementById("seedReminderBanner");
+      if (!box) return;
+      const wk = _getCurrentWeekendKey();
+      const showWeekend = seedCnt > 0 && wk && appPrefs.dismissedWeekendSeedKey !== wk;
+      const showFive = seedCnt >= 5;
+      if (!showFive && !showWeekend) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+      const msg = showFive
+        ? `🌱 你已攒下 <b>${seedCnt}</b> 张待完善的雏形卡，趁着记忆还热，挑 1~2 张完善转正吧（仍可继续新建，不会限制你）。`
+        : `🌤️ 周末轻松回顾：当前有 <b>${seedCnt}</b> 张雏形卡等待完善，花 5 分钟把它们转正成你的永久观点吧。`;
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div class="between" style="gap:8px;flex-wrap:wrap;">
+          <span>${msg}</span>
+          <div class="row" style="gap:6px;">
+            <button type="button" class="secondary" style="padding:3px 9px;font-size:11.5px;" onclick="setZettelFilter('seed')">去完善雏形卡 →</button>
+            ${showWeekend && !showFive ? `<button type="button" class="ghost" style="padding:3px 8px;font-size:11.5px;" onclick="dismissWeekendSeedReminder()">本周末不再提醒</button>` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    // --- 同主题词自动涌现主题卡 (MOC) + 单卡剔除 + 组合签名防打扰 ---
+    function getMocEmergenceCandidates() {
+      const tagMap = new Map();
+      (zettelCards || []).forEach((c) => {
+        (c.tags || []).forEach((t) => {
+          const clean = String(t || "").trim();
+          if (!clean) return;
+          if (!tagMap.has(clean)) tagMap.set(clean, []);
+          tagMap.get(clean).push(c);
+        });
+      });
+      const excludedMap = (appPrefs && appPrefs.mocSuggestExcluded) || {};
+      const dismissedMap = (appPrefs && appPrefs.mocSuggestDismissed) || {};
+      const candidates = [];
+
+      tagMap.forEach((cards, tag) => {
+        const excludedIds = new Set(excludedMap[tag] || []);
+        const eligible = cards.filter((c) => !excludedIds.has(c.id));
+        if (eligible.length < 3) return;
+        // 检查是否已有高度重合的主题索引卡
+        const alreadyCovered = (mocCards || []).some((m) => {
+          const ids = new Set(m.cardIds || []);
+          const overlap = eligible.filter((c) => ids.has(c.id)).length;
+          return overlap >= eligible.length || (m.title && m.title.includes(tag) && overlap >= 2);
+        });
+        if (alreadyCovered) return;
+        const sig = eligible.map((c) => c.id).sort().join(",");
+        if (dismissedMap[tag] === sig) return;
+        candidates.push({ tag, cards: eligible, sig });
+      });
+
+      candidates.sort((a, b) => b.cards.length - a.cards.length);
+      return candidates;
+    }
+
+    function excludeCardFromMocSuggest(encodedTag, encodedCardId) {
+      const tag = decodeURIComponent(encodedTag);
+      const cid = decodeURIComponent(encodedCardId);
+      appPrefs.mocSuggestExcluded = appPrefs.mocSuggestExcluded || {};
+      const arr = Array.isArray(appPrefs.mocSuggestExcluded[tag]) ? appPrefs.mocSuggestExcluded[tag] : [];
+      if (!arr.includes(cid)) arr.push(cid);
+      appPrefs.mocSuggestExcluded[tag] = arr;
+      savePrefsOnly();
+      renderMocEmergenceBanner();
+      showToast("已将该卡从此主题推荐中剔除");
+    }
+
+    function dismissMocSuggest(encodedTag, encodedSig) {
+      const tag = decodeURIComponent(encodedTag);
+      const sig = decodeURIComponent(encodedSig);
+      appPrefs.mocSuggestDismissed = appPrefs.mocSuggestDismissed || {};
+      appPrefs.mocSuggestDismissed[tag] = sig;
+      savePrefsOnly();
+      renderMocEmergenceBanner();
+      showToast("已暂不提示该组合（后续加入新卡时再提醒）");
+    }
+
+    function createMocFromSuggestedTag(encodedTag) {
+      const tag = decodeURIComponent(encodedTag);
+      const cand = getMocEmergenceCandidates().find((x) => x.tag === tag);
+      if (!cand) return;
+      _createMocDirectWithCards(tag, cand.cards.map((c) => c.id));
+    }
+
+    function createMocFromFilteredZettels() {
+      if (!lastFilteredZettelIds || lastFilteredZettelIds.length < 2) {
+        showToast("当前筛选结果不足 2 张卡片");
+        return;
+      }
+      const kw = (document.getElementById("zettelSearch")?.value || "").trim();
+      const defaultTitle = kw ? `${kw} · 主题索引` : "新建主题索引";
+      _createMocDirectWithCards(defaultTitle, [...lastFilteredZettelIds]);
+    }
+
+    function _createMocDirectWithCards(title, cardIds) {
+      const nowTs = nowStamp();
+      const newMoc = {
+        id: `moc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        title: title || "新建主题索引",
+        desc: `由 ${cardIds.length} 张同主题卡片自动归纳生成`,
+        cardIds: [...new Set(cardIds)],
+        createdAt: nowTs,
+        updatedAt: nowTs
+      };
+      mocCards.unshift(newMoc);
+      saveMocsOnly();
+      refreshAllCardViews();
+      showToast(`🗺️ 已生成主题索引「${newMoc.title}」（含 ${newMoc.cardIds.length} 张卡）`);
+      if (typeof openMocModal === "function") {
+        openMocModal(newMoc.id);
+      }
+    }
+
+    function renderMocEmergenceBanner() {
+      const box = document.getElementById("mocEmergenceBanner");
+      if (!box) return;
+      const cands = getMocEmergenceCandidates();
+      if (!cands.length) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+      const top = cands[0];
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div class="between" style="gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <span>🗺️ 主题自然涌现：标签 <b>#${escapeHtml(top.tag)}</b> 已攒够 <b>${top.cards.length}</b> 张卡片（含雏形卡），要归纳为主题索引卡吗？</span>
+          <div class="row" style="gap:6px;">
+            <button type="button" style="padding:3px 10px;font-size:11.5px;background:#0f766e;" onclick="createMocFromSuggestedTag('${escAttr(top.tag)}')">🗺️ 一键生成主题卡</button>
+            <button type="button" class="ghost" style="padding:3px 8px;font-size:11.5px;" onclick="dismissMocSuggest('${escAttr(top.tag)}', '${escAttr(top.sig)}')">暂不提示</button>
+          </div>
+        </div>
+        <div class="row" style="gap:5px;flex-wrap:wrap;">
+          ${top.cards.map((c) => `
+            <span class="emerge-chip${c.isSeed ? " seed-chip" : ""}">
+              ${c.isSeed ? "🌱 " : ""}${escapeHtml(c.code)} ${escapeHtml((c.title || "未命名").slice(0, 14))}
+              <button type="button" class="emerge-chip-x" title="从本次主题推荐中剔除此卡" onclick="excludeCardFromMocSuggest('${escAttr(top.tag)}', '${escAttr(c.id)}')">×</button>
+            </span>
+          `).join("")}
+        </div>
+      `;
+    }
+
     async function initApp() {
       const db = await idbStore.open();
       if (db) {
@@ -12948,6 +14478,9 @@
       renderBooks();
       renderVault();
       if (notes.length > 0) pickFiveNotes();
+      setTimeout(() => {
+        if (typeof runDailyAutoSnapshotIfNeeded === "function") runDailyAutoSnapshotIfNeeded(false);
+      }, 800);
     }
     initApp();
 
