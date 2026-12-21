@@ -204,7 +204,7 @@ export async function onRequest(context) {
         badgeBg: "#fef2f2",
         badgeColor: "#dc2626",
         heading: "仅支持 GET 访问",
-        description: "请通过企业微信中的采纳链接直接打开此页面。"
+        description: "请通过飞书卡片中的采纳按钮直接打开此页面。"
       }),
       405
     );

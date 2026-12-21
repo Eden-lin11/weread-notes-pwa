@@ -2134,7 +2134,7 @@
   <div class="app-top-bar">
     <div class="app-top-title" id="appTopTitle">🎲 随机回顾</div>
     <div class="row" style="gap: 6px; align-items: center;">
-      <button type="button" class="version-pill-btn" onclick="openChangelogModal()" title="查看 v2.0.0 更新日志">v2.1.0</button>
+      <button type="button" class="version-pill-btn" onclick="openChangelogModal()" title="查看 v2.1.0 更新日志">v2.1.0</button>
       <button type="button" class="app-top-btn" onclick="openHelpGuide('workflow')" title="完整使用手册">📖</button>
       <button type="button" class="app-top-btn" onclick="openSettingsModal()" title="设置与数据管理">⚙️</button>
     </div>
@@ -2674,7 +2674,8 @@
         <div class="row" style="gap: 8px; flex-wrap: wrap;">
           <button type="button" class="ghost" onclick="closeSettingsModal(); openTrashModal()">🗑️ 回收站 <span id="trashBadgeCount"></span></button>
           <button type="button" class="ghost" onclick="openTagManagerModal()">🏷️ 标签管理</button>
-          <button type="button" class="ghost" onclick="closeSettingsModal(); openChangelogModal()">📋 更新日志 v2.0.0</button>
+          <button type="button" class="ghost" onclick="closeSettingsModal(); openChangelogModal()">📋 更新日志 v2.1.0</button>
+          <button type="button" class="ghost" onclick="closeSettingsModal(); openFeedbackModal()">💬 提建议 / 反馈</button>
           <button type="button" class="ghost" onclick="seedStarterZettelkasten(false)">🌱 载入预制框架</button>
           <button type="button" class="ghost" onclick="clearStarterZettelkasten()">🧹 清空示例卡</button>
           <button type="button" class="ghost" onclick="closeSettingsModal(); openHelpGuide('workflow')">📖 完整使用手册</button>
@@ -2747,6 +2748,10 @@
           <b>5. 微信读书导入合一 + 双层 7 份滚动备份体系</b><br/>
           <span class="muted">目的：合并自动同步与粘贴导入，去掉技术黑话并显示上次同步时间；新增全平台每日 1 份（最多 7 份）静默自动快照 + 电脑 7 份滚动备份文件夹与「一键恢复最新备份」。</span>
         </div>
+      </div>
+      <div class="between" style="margin-top: 14px; padding-top: 10px; border-top: 1px dashed #e2e8f0; gap: 8px;">
+        <span class="muted" style="font-size: 12px;">有功能建议或遇到问题？欢迎直接告诉我</span>
+        <button type="button" class="secondary" style="padding: 5px 10px; font-size: 12px;" onclick="closeChangelogModal(); openFeedbackModal()">💬 提建议 / 反馈</button>
       </div>
     </div>
   </div>
@@ -3523,6 +3528,39 @@
     </div>
   </div>
 
+  <!-- 极简用户反馈弹窗 -->
+  <div id="feedbackModal" class="modal-backdrop hidden" style="z-index: 945;" onclick="if(event.target===this) closeFeedbackModal()">
+    <div class="modal-card" style="max-width: 480px;">
+      <div class="between" style="margin-bottom: 8px;">
+        <h2 style="margin: 0; font-size: 16.5px;">💬 提建议 / 反馈</h2>
+        <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeFeedbackModal()">关闭</button>
+      </div>
+      <div class="muted" style="font-size: 12px; line-height: 1.55; margin-bottom: 10px;">
+        使用中有任何不便、Bug 或好点子，欢迎直接留言。审核采纳后会纳入后续版本迭代。
+      </div>
+      <div class="form-group">
+        <div class="between" style="margin-bottom: 4px;">
+          <label class="field-label" for="feedbackContentInput" style="margin: 0;">反馈内容（必填）</label>
+          <span id="feedbackCharCount" class="muted" style="font-size: 11px;">0 / 5000</span>
+        </div>
+        <textarea id="feedbackContentInput" rows="5" maxlength="5000" placeholder="描述你遇到的情况、期望的改进或使用场景..." oninput="onFeedbackInputChange()" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();submitUserFeedback();}" style="margin-top: 0; min-height: 110px; line-height: 1.6;"></textarea>
+      </div>
+      <div class="form-group" style="margin-bottom: 10px;">
+        <label class="field-label" for="feedbackContactInput">联系方式（选填，方便后续同步进展）</label>
+        <input type="text" id="feedbackContactInput" maxlength="200" placeholder="微信号 / 邮箱 / 飞书等，可留空" oninput="onFeedbackInputChange()" />
+      </div>
+      <div id="feedbackVersionMeta" class="muted" style="font-size: 11px; margin-bottom: 4px;"></div>
+      <div class="muted" style="font-size: 11px; line-height: 1.5; margin-bottom: 10px;">
+        提交时会自动附带当前页面、版本号与浏览器类型以辅助排查，绝不含任何个人笔记内容或同步密钥。
+      </div>
+      <div id="feedbackStatusText" class="hidden" style="font-size: 12.5px; margin-bottom: 10px; line-height: 1.5;"></div>
+      <div class="row" style="justify-content: flex-end; gap: 8px;">
+        <button type="button" class="ghost" onclick="closeFeedbackModal()">取消</button>
+        <button type="button" id="feedbackSubmitBtn" onclick="submitUserFeedback()">📨 提交反馈</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 通用确认弹窗（替代浏览器原生 confirm，兼容沙盒预览与手机端） -->
   <div id="confirmModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeConfirmModal()">
     <div class="modal-card" style="max-width: 380px;">
@@ -4186,6 +4224,7 @@
     const TAG_COLLAPSE_LIMIT = 8;
 
     const APP_VERSION = "v2.1.0";
+    window.APP_VERSION = APP_VERSION;
 
     function getAllPurposeTags() {
       if (appPrefs && Array.isArray(appPrefs.notePurposeTags) && appPrefs.notePurposeTags.length) {
@@ -4594,7 +4633,7 @@
     }
 
     function getTopOpenModalId() {
-      const order = ["helpPopoverModal", "spawnSeedModal", "zettelRecModal", "tagManagerModal", "changelogModal", "manualOverlay", "helpGuideModal", "confirmModal", "backupRestoreModal", "settingsModal", "attachZettelModal", "quickCaptureModal", "collisionModal", "mocModal", "zettelModal", "cardEditorModal", "graphPreviewModal", "noteEditModal", "bookEditModal", "importDiffModal", "trashModal"];
+      const order = ["helpPopoverModal", "spawnSeedModal", "zettelRecModal", "tagManagerModal", "changelogModal", "manualOverlay", "helpGuideModal", "confirmModal", "feedbackModal", "backupRestoreModal", "settingsModal", "attachZettelModal", "quickCaptureModal", "collisionModal", "mocModal", "zettelModal", "cardEditorModal", "graphPreviewModal", "noteEditModal", "bookEditModal", "importDiffModal", "trashModal"];
       return order.find((id) => {
         const el = document.getElementById(id);
         return el && !el.classList.contains("hidden");
@@ -4612,6 +4651,7 @@
       if (topModal === "manualOverlay" && typeof closeHelpGuide === "function") { closeHelpGuide(); return true; }
       if (topModal === "helpGuideModal" && typeof closeHelpGuide === "function") { closeHelpGuide(); return true; }
       if (topModal === "confirmModal" && typeof closeConfirmModal === "function") { closeConfirmModal(); return true; }
+      if (topModal === "feedbackModal" && typeof closeFeedbackModal === "function") { closeFeedbackModal(); return true; }
       if (topModal === "backupRestoreModal" && typeof closeBackupRestoreModal === "function") { closeBackupRestoreModal(); return true; }
       if (topModal === "settingsModal" && typeof closeSettingsModal === "function") { closeSettingsModal(); return true; }
       if (topModal === "attachZettelModal" && typeof closeAttachZettelModal === "function") { closeAttachZettelModal(); return true; }
@@ -14550,6 +14590,7 @@
     })();
   </script>
   <script src="./sync-and-backup.js"></script>
+  <script src="./feedback.js"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {

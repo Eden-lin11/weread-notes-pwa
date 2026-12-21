@@ -1,11 +1,11 @@
 // Cloudflare Pages Function: POST /api/feedback
-// 接收前端用户反馈 -> 暂存至 FEEDBACK_KV（30天过期）-> 生成 HMAC-SHA256 签名采纳链接 -> 推送企业微信机器人
+// 接收前端用户反馈 -> 暂存至 FEEDBACK_KV（30天过期）-> 生成 HMAC-SHA256 签名采纳链接 -> 推送飞书自定义机器人交互卡片
 
 const KV_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 天
 const MAX_CONTENT_LENGTH = 5000;
 const MAX_CONTACT_LENGTH = 200;
 const MAX_META_LENGTH = 500;
-const WECOM_PREVIEW_MAX_CHARS = 1200;
+const FEISHU_PREVIEW_MAX_CHARS = 1500;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -34,7 +34,7 @@ function sanitizeText(value, maxLen) {
   return String(value ?? "").trim().slice(0, maxLen);
 }
 
-// 使用 Web Crypto API 计算 HMAC-SHA256 十六进制签名
+// 使用 Web Crypto API 计算 HMAC-SHA256 十六进制签名（用于采纳链接校验）
 async function signFeedbackId(id, secret) {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -50,38 +50,114 @@ async function signFeedbackId(id, secret) {
     .join("");
 }
 
-function escapeWeComMarkdownInline(str) {
+// 计算飞书自定义机器人「签名校验」所需的 Base64 签名
+// 飞书官方算法：以 `${timestamp}\n${secret}` 作为密钥，对空消息做 HMAC-SHA256，再 Base64 编码
+async function signFeishuWebhook(timestamp, secret) {
+  const encoder = new TextEncoder();
+  const stringToSign = `${timestamp}\n${secret}`;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(stringToSign),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new Uint8Array(0));
+  const bytes = new Uint8Array(signature);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function escapeLarkMdInline(str) {
   return String(str || "")
     .replace(/\r?\n/g, " ")
     .replace(/[<>]/g, (ch) => (ch === "<" ? "＜" : "＞"));
 }
 
-function buildWeComMarkdown(record, adoptUrl) {
-  // 企业微信 Markdown 单条上限 4096 字节，超长正文在通知中截断，完整内容保留在 KV 中供建 Issue 使用
+function buildFeishuCardPayload(record, adoptUrl) {
+  // 卡片预览适当截断超长正文，完整内容保留在 KV 中供采纳后写入 GitHub Issue
   const previewContent =
-    record.content.length > WECOM_PREVIEW_MAX_CHARS
-      ? `${record.content.slice(0, WECOM_PREVIEW_MAX_CHARS)}...\n\n>（内容较长已截断预览，采纳后完整写入 GitHub Issue）`
+    record.content.length > FEISHU_PREVIEW_MAX_CHARS
+      ? `${record.content.slice(0, FEISHU_PREVIEW_MAX_CHARS)}...\n\n（内容较长已截断预览，点击下方按钮采纳后完整写入 GitHub Issue）`
       : record.content;
 
-  const quotedBody = previewContent
-    .split(/\r?\n/)
-    .map((line) => `> ${line}`)
-    .join("\n");
-
-  const lines = [
-    `### 📬 收到新的用户反馈`,
-    ``,
-    quotedBody,
-    ``,
-    `- **联系方式**：${escapeWeComMarkdownInline(record.contact) || "未填写"}`,
-    `- **来源页面**：${escapeWeComMarkdownInline(record.page) || "未知"}`,
-    `- **App 版本**：\`${escapeWeComMarkdownInline(record.appVersion) || "未知"}\``,
-    `- **提交时间**：${record.createdAtCn} (UTC+8)`,
-    ``,
-    `[✅ 采纳并转为 GitHub Issue](${adoptUrl})`
-  ];
-
-  return lines.join("\n");
+  return {
+    msg_type: "interactive",
+    card: {
+      config: {
+        wide_screen_mode: true
+      },
+      header: {
+        template: "blue",
+        title: {
+          tag: "plain_text",
+          content: "📬 收到新的用户反馈"
+        }
+      },
+      elements: [
+        {
+          tag: "div",
+          text: {
+            tag: "lark_md",
+            content: `**反馈内容**\n${previewContent}`
+          }
+        },
+        {
+          tag: "hr"
+        },
+        {
+          tag: "div",
+          fields: [
+            {
+              is_short: true,
+              text: {
+                tag: "lark_md",
+                content: `**联系方式**\n${escapeLarkMdInline(record.contact) || "未填写"}`
+              }
+            },
+            {
+              is_short: true,
+              text: {
+                tag: "lark_md",
+                content: `**App 版本**\n${escapeLarkMdInline(record.appVersion) || "未知"}`
+              }
+            },
+            {
+              is_short: true,
+              text: {
+                tag: "lark_md",
+                content: `**来源页面**\n${escapeLarkMdInline(record.page) || "未知"}`
+              }
+            },
+            {
+              is_short: true,
+              text: {
+                tag: "lark_md",
+                content: `**提交时间**\n${record.createdAtCn}`
+              }
+            }
+          ]
+        },
+        {
+          tag: "action",
+          actions: [
+            {
+              tag: "button",
+              text: {
+                tag: "plain_text",
+                content: "✅ 采纳并转为 GitHub Issue"
+              },
+              type: "primary",
+              url: adoptUrl
+            }
+          ]
+        }
+      ]
+    }
+  };
 }
 
 export async function onRequest(context) {
@@ -102,7 +178,8 @@ export async function onRequest(context) {
   // 检查必备绑定与环境变量
   const kv = env && env.FEEDBACK_KV;
   const signingSecret = env && env.SIGNING_SECRET ? String(env.SIGNING_SECRET).trim() : "";
-  const wecomWebhookUrl = env && env.WECOM_WEBHOOK_URL ? String(env.WECOM_WEBHOOK_URL).trim() : "";
+  const feishuWebhookUrl = env && env.FEISHU_WEBHOOK_URL ? String(env.FEISHU_WEBHOOK_URL).trim() : "";
+  const feishuWebhookSecret = env && env.FEISHU_WEBHOOK_SECRET ? String(env.FEISHU_WEBHOOK_SECRET).trim() : "";
 
   if (!kv) {
     return jsonRes({ ok: false, error: "服务端未绑定 FEEDBACK_KV" }, 500);
@@ -110,8 +187,8 @@ export async function onRequest(context) {
   if (!signingSecret) {
     return jsonRes({ ok: false, error: "服务端未配置 SIGNING_SECRET" }, 500);
   }
-  if (!wecomWebhookUrl) {
-    return jsonRes({ ok: false, error: "服务端未配置 WECOM_WEBHOOK_URL" }, 500);
+  if (!feishuWebhookUrl) {
+    return jsonRes({ ok: false, error: "服务端未配置 FEISHU_WEBHOOK_URL" }, 500);
   }
 
   let body;
@@ -161,32 +238,39 @@ export async function onRequest(context) {
     const origin = new URL(request.url).origin;
     const adoptUrl = `${origin}/api/feedback/adopt?id=${encodeURIComponent(id)}&sig=${sig}`;
 
-    // 3. 推送企业微信机器人 Markdown 消息
-    const markdownContent = buildWeComMarkdown(record, adoptUrl);
-    const wecomRes = await fetch(wecomWebhookUrl, {
+    // 3. 构造飞书交互卡片并推送（若配置了 FEISHU_WEBHOOK_SECRET 则自动附带安全签名）
+    const payload = buildFeishuCardPayload(record, adoptUrl);
+    if (feishuWebhookSecret) {
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      payload.timestamp = timestamp;
+      payload.sign = await signFeishuWebhook(timestamp, feishuWebhookSecret);
+    }
+
+    const feishuRes = await fetch(feishuWebhookUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json; charset=utf-8"
       },
-      body: JSON.stringify({
-        msgtype: "markdown",
-        markdown: {
-          content: markdownContent
-        }
-      })
+      body: JSON.stringify(payload)
     });
 
-    if (!wecomRes.ok) {
+    if (!feishuRes.ok) {
       return jsonRes(
-        { ok: false, error: `推送通知失败（HTTP ${wecomRes.status}）` },
+        { ok: false, error: `推送飞书通知失败（HTTP ${feishuRes.status}）` },
         502
       );
     }
 
-    const wecomData = await wecomRes.json().catch(() => null);
-    if (wecomData && typeof wecomData.errcode === "number" && wecomData.errcode !== 0) {
+    const feishuData = await feishuRes.json().catch(() => null);
+    const feishuCode = feishuData
+      ? (typeof feishuData.code === "number"
+        ? feishuData.code
+        : (typeof feishuData.StatusCode === "number" ? feishuData.StatusCode : 0))
+      : 0;
+    if (feishuCode !== 0) {
+      const errMsg = (feishuData && (feishuData.msg || feishuData.StatusMessage)) || "未知错误";
       return jsonRes(
-        { ok: false, error: `企业微信机器人返回错误（${wecomData.errcode}）` },
+        { ok: false, error: `飞书机器人返回错误（${feishuCode}）：${errMsg}` },
         502
       );
     }
