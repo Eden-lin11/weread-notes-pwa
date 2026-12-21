@@ -378,7 +378,345 @@
     showToast(`✅ 已恢复备份：${books.length} 本书 · ${notes.length} 条书摘 · ${zettelCards.length} 张永久卡${keepLocalZettels ? "（已保留本地永久卡）" : ""}`);
   }
 
-  function restoreJsonBackupWithConfirm(data, sourceLabel = "") {
+  let _pendingRestorePayload = null;
+  let _pendingRestoreMeta = { sourceLabel: "", isSnapshot: false, keepLocalZettelsDefault: false };
+
+  function _tsGreater(a, b) {
+    const sa = String(a || "").trim();
+    const sb = String(b || "").trim();
+    if (!sa) return false;
+    if (!sb) return true;
+    return sa > sb;
+  }
+
+  function mergeFullBackupObject(data) {
+    if (!data || data.app !== "weread-notes-backup") return false;
+
+    const incomingBooks = Array.isArray(data.books) ? data.books : [];
+    const incomingNotes = Array.isArray(data.notes) ? data.notes : [];
+    const incomingBookEdits = (data.bookEdits && typeof data.bookEdits === "object") ? data.bookEdits : {};
+    const incomingNoteEdits = (data.noteEdits && typeof data.noteEdits === "object") ? data.noteEdits : {};
+
+    // 1. 增量合并书籍与书摘（复用已有去重与元数据无损补全逻辑）
+    const reviewMap = {};
+    Object.keys(incomingBookEdits).forEach((title) => {
+      if (incomingBookEdits[title] && incomingBookEdits[title].review) {
+        reviewMap[title] = incomingBookEdits[title].review;
+      }
+    });
+    const mergedBN = mergeIncrementalBooksAndNotes(incomingBooks, incomingNotes, reviewMap);
+
+    // 2. 合并 bookEdits（补齐空字段；若备份书目更新时间更新则采纳较新评分/进度）
+    const incBookMap = new Map(incomingBooks.map((b) => [b.title, b]));
+    Object.keys(incomingBookEdits).forEach((title) => {
+      const incE = incomingBookEdits[title];
+      if (!incE || typeof incE !== "object") return;
+      const curE = _ensureBookEditBucket(title);
+      const curB = books.find((b) => b.title === title);
+      const incB = incBookMap.get(title);
+      const incNewer = !!(incB && curB && _tsGreater(incB.updatedAt, curB.updatedAt));
+
+      ["words", "douban", "myScore", "progress", "customCover"].forEach((k) => {
+        const incVal = incE[k];
+        if (incVal === undefined || incVal === null || incVal === "") return;
+        const curVal = curE[k];
+        if (curVal === undefined || curVal === null || curVal === "" || incNewer) {
+          curE[k] = incVal;
+        }
+      });
+      if (incE.review) {
+        const mergedRev = _mergeBookReviewText(curE.review, incE.review);
+        if (mergedRev.changed) curE.review = mergedRev.value;
+      }
+    });
+
+    // 3. 合并 noteEdits（标签取并集，备注按更新时间/非空补全）
+    Object.keys(incomingNoteEdits).forEach((nid) => {
+      const incNe = incomingNoteEdits[nid];
+      if (!incNe || typeof incNe !== "object") return;
+      if (!noteEdits[nid]) {
+        noteEdits[nid] = {
+          tags: Array.isArray(incNe.tags) ? [...new Set(incNe.tags)] : [],
+          extra: String(incNe.extra || ""),
+          updatedAt: incNe.updatedAt || ""
+        };
+      } else {
+        const curNe = noteEdits[nid];
+        const incTags = Array.isArray(incNe.tags) ? incNe.tags : [];
+        curNe.tags = [...new Set([...(Array.isArray(curNe.tags) ? curNe.tags : []), ...incTags])];
+        const incExtra = String(incNe.extra || "").trim();
+        const curExtra = String(curNe.extra || "").trim();
+        if (incExtra && (!curExtra || _tsGreater(incNe.updatedAt, curNe.updatedAt))) {
+          curNe.extra = incExtra;
+        }
+        if (_tsGreater(incNe.updatedAt, curNe.updatedAt)) {
+          curNe.updatedAt = incNe.updatedAt;
+        }
+      }
+    });
+
+    // 4. 合并永久卡（含雏形卡）：按 id 匹配，较新 updatedAt 覆盖内容，同时保留双链/标签/来源并集
+    const incomingZettels = Array.isArray(data.zettelCards) ? data.zettelCards : [];
+    const localZById = new Map(zettelCards.map((c) => [c.id, c]));
+    let addedZettels = 0;
+    let updatedZettels = 0;
+    const usedCodes = new Set(zettelCards.map((c) => String(c.code || "").trim()).filter(Boolean));
+
+    incomingZettels.forEach((iz) => {
+      if (!iz || !iz.id) return;
+      const cur = localZById.get(iz.id);
+      if (!cur) {
+        const clone = JSON.parse(JSON.stringify(iz));
+        const codeStr = String(clone.code || "").trim();
+        if (!codeStr || usedCodes.has(codeStr)) {
+          clone.code = typeof generateNextZettelCode === "function"
+            ? generateNextZettelCode(clone.parentCode || "")
+            : String(zettelCards.length + 1);
+        }
+        usedCodes.add(String(clone.code));
+        zettelCards.push(clone);
+        localZById.set(clone.id, clone);
+        addedZettels++;
+      } else {
+        const incNewer = _tsGreater(iz.updatedAt, cur.updatedAt);
+        const mergedTags = [...new Set([...(cur.tags || []), ...(iz.tags || [])])];
+        const mergedLinks = [...new Set([...(cur.links || []), ...(iz.links || [])])];
+        const mergedSources = [...new Set([...(cur.sourceNoteIds || []), ...(iz.sourceNoteIds || [])])];
+        const mergedReasons = { ...(cur.linkReasons || {}), ...(iz.linkReasons || {}) };
+        if (incNewer) {
+          cur.title = iz.title || cur.title;
+          cur.body = iz.body || cur.body;
+          cur.sourceBook = iz.sourceBook || cur.sourceBook;
+          cur.isSeed = Boolean(iz.isSeed);
+          cur.updatedAt = iz.updatedAt;
+          if (iz.lastReviewedAt && _tsGreater(iz.lastReviewedAt, cur.lastReviewedAt)) {
+            cur.lastReviewedAt = iz.lastReviewedAt;
+          }
+          updatedZettels++;
+        } else {
+          if (cur.isSeed && iz.isSeed === false) cur.isSeed = false;
+        }
+        cur.tags = mergedTags;
+        cur.links = mergedLinks;
+        cur.sourceNoteIds = mergedSources;
+        cur.linkReasons = mergedReasons;
+      }
+    });
+
+    // 5. 合并主题索引 (MOC)
+    const incomingMocs = Array.isArray(data.mocCards) ? data.mocCards : [];
+    const localMocById = new Map(mocCards.map((m) => [m.id, m]));
+    let addedMocs = 0;
+    incomingMocs.forEach((im) => {
+      if (!im || !im.id) return;
+      const cur = localMocById.get(im.id);
+      if (!cur) {
+        const clone = JSON.parse(JSON.stringify(im));
+        mocCards.push(clone);
+        localMocById.set(clone.id, clone);
+        addedMocs++;
+      } else {
+        if (_tsGreater(im.updatedAt, cur.updatedAt)) {
+          cur.title = im.title || cur.title;
+          cur.desc = im.desc || cur.desc;
+          cur.updatedAt = im.updatedAt;
+        }
+        cur.cardIds = [...new Set([...(cur.cardIds || []), ...(im.cardIds || [])])];
+      }
+    });
+
+    // 6. 合并草稿箱与自定义标签
+    const incomingDrafts = Array.isArray(data.zettelDrafts) ? data.zettelDrafts : [];
+    const localDraftById = new Map(zettelDrafts.map((d) => [d.id, d]));
+    incomingDrafts.forEach((idraft) => {
+      if (!idraft || !idraft.id) return;
+      const cur = localDraftById.get(idraft.id);
+      if (!cur) {
+        zettelDrafts.push(JSON.parse(JSON.stringify(idraft)));
+      } else if (_tsGreater(idraft.updatedAt, cur.updatedAt)) {
+        Object.assign(cur, idraft);
+      }
+    });
+
+    if (Array.isArray(data.customTags)) {
+      customTags = [...new Set([...customTags, ...data.customTags])];
+    }
+    if (Array.isArray(data.droppedBooks)) {
+      droppedBooks = [...new Set([...droppedBooks, ...data.droppedBooks])];
+    }
+
+    // 7. 合并习惯打卡记录（每天取并集/较大值）
+    if (data.appPrefs && data.appPrefs.habitLog && typeof data.appPrefs.habitLog === "object") {
+      appPrefs.habitLog = appPrefs.habitLog || {};
+      Object.keys(data.appPrefs.habitLog).forEach((day) => {
+        const incH = data.appPrefs.habitLog[day];
+        if (!incH || typeof incH !== "object") return;
+        const curH = appPrefs.habitLog[day];
+        if (!curH) {
+          appPrefs.habitLog[day] = JSON.parse(JSON.stringify(incH));
+        } else {
+          curH.notes = [...new Set([...(Array.isArray(curH.notes) ? curH.notes : []), ...(Array.isArray(incH.notes) ? incH.notes : [])])];
+          curH.zettels = Math.max(Number(curH.zettels || 0), Number(incH.zettels || 0));
+          curH.links = Math.max(Number(curH.links || 0), Number(incH.links || 0));
+          curH.celebrated = Boolean(curH.celebrated || incH.celebrated);
+        }
+      });
+    }
+
+    ensureTimestampsAll();
+    applyPrefilledCatalog();
+    syncVaultTagOptions();
+    saveAll();
+    refreshAllCardViews();
+    renderShelf();
+    renderBooks();
+    pickFiveNotes();
+    if (typeof renderTrash === "function") renderTrash();
+    if (typeof closeSettingsModal === "function") closeSettingsModal();
+
+    const parts = [];
+    if (mergedBN.addedBookCount > 0) parts.push(`+${mergedBN.addedBookCount} 本书`);
+    if (mergedBN.addedNoteCount > 0) parts.push(`+${mergedBN.addedNoteCount} 条书摘`);
+    if (addedZettels > 0) parts.push(`+${addedZettels} 张永久卡`);
+    if (updatedZettels > 0) parts.push(`更新 ${updatedZettels} 张永久卡`);
+    if (addedMocs > 0) parts.push(`+${addedMocs} 个主题索引`);
+    const summaryStr = parts.length ? parts.join(" · ") : "所有条目均已是最新";
+    showToast(`🔀 增量合并完成：${summaryStr}`);
+    return true;
+  }
+
+  function _formatDiffDelta(localVal, incVal) {
+    const diff = incVal - localVal;
+    if (diff > 0) return `<span style="color:#15803d;font-weight:700;">+${diff}</span>`;
+    if (diff < 0) return `<span style="color:#dc2626;font-weight:700;">${diff}</span>`;
+    return `<span style="color:#64748b;">不变</span>`;
+  }
+
+  function openBackupRestoreModal() {
+    const modal = document.getElementById("backupRestoreModal");
+    if (!modal || !_pendingRestorePayload) return;
+    const data = _pendingRestorePayload;
+    const { sourceLabel, isSnapshot, keepLocalZettelsDefault } = _pendingRestoreMeta;
+
+    const titleEl = document.getElementById("backupRestoreTitle");
+    const subEl = document.getElementById("backupRestoreSub");
+    const tableEl = document.getElementById("backupRestoreCompareTable");
+    const warnEl = document.getElementById("backupRestoreWarn");
+    const actionsEl = document.getElementById("backupRestoreActions");
+
+    const curB = Array.isArray(books) ? books.length : 0;
+    const curN = Array.isArray(notes) ? notes.length : 0;
+    const curZ = Array.isArray(zettelCards) ? zettelCards.length : 0;
+    const curM = Array.isArray(mocCards) ? mocCards.length : 0;
+    const curD = Array.isArray(zettelDrafts) ? zettelDrafts.length : 0;
+
+    const incB = Array.isArray(data.books) ? data.books.length : 0;
+    const incN = Array.isArray(data.notes) ? data.notes.length : 0;
+    const incZ = Array.isArray(data.zettelCards) ? data.zettelCards.length : 0;
+    const incM = Array.isArray(data.mocCards) ? data.mocCards.length : 0;
+    const incD = Array.isArray(data.zettelDrafts) ? data.zettelDrafts.length : 0;
+
+    const exportedTime = data.exportedAt ? _formatDateTimeReadable(new Date(data.exportedAt).getTime()) : "未知时间";
+
+    if (titleEl) {
+      titleEl.textContent = isSnapshot ? "🕒 确认回滚自动快照" : "📂 备份导入与数据对比";
+    }
+    if (subEl) {
+      subEl.innerHTML = `来源：<b>${_escHtml(sourceLabel || "本地备份文件")}</b> · 备份时间：<b>${_escHtml(exportedTime)}</b>`;
+    }
+    if (tableEl) {
+      const rows = [
+        ["📚 书籍", curB, incB, "本"],
+        ["📝 书摘笔记", curN, incN, "条"],
+        ["🧬 永久卡（含雏形）", curZ, incZ, "张"],
+        ["🗺️ 主题索引 (MOC)", curM, incM, "个"],
+        ["✏️ 草稿箱", curD, incD, "条"]
+      ];
+      tableEl.innerHTML = `
+        <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+          <thead>
+            <tr style="background:#f1f5f9; color:#475569; text-align:left;">
+              <th style="padding:7px 9px; border-radius:6px 0 0 6px;">数据类型</th>
+              <th style="padding:7px 9px;">当前本地</th>
+              <th style="padding:7px 9px;">将导入备份</th>
+              <th style="padding:7px 9px; border-radius:0 6px 6px 0;">若覆盖变化</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(([label, cv, iv, unit]) => `
+              <tr style="border-bottom:1px solid #f1f5f9;">
+                <td style="padding:7px 9px; font-weight:600; color:#1e293b;">${label}</td>
+                <td style="padding:7px 9px; color:#475569;">${cv} ${unit}</td>
+                <td style="padding:7px 9px; color:#0f172a; font-weight:600;">${iv} ${unit}</td>
+                <td style="padding:7px 9px;">${_formatDiffDelta(cv, iv)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    if (warnEl) {
+      if (keepLocalZettelsDefault) {
+        warnEl.classList.remove("hidden");
+        warnEl.innerHTML = `⚠️ <b>旧版备份提醒</b>：该备份不含永久卡，而当前本地已有 <b>${curZ}</b> 张永久卡。建议选择「🔀 智能增量合并」或「覆盖书摘并保留本地永久卡」。`;
+      } else if (isSnapshot) {
+        warnEl.classList.remove("hidden");
+        warnEl.innerHTML = `💡 <b>回滚说明</b>：「覆盖回滚」会将当前本地数据完整退回到该快照时间点（适合撤销误删/误改）；若只想找回部分漏掉的卡片，可选「增量合并」。`;
+      } else {
+        warnEl.classList.remove("hidden");
+        warnEl.innerHTML = `💡 <b>如何选择</b>：多设备（iOS / 安卓 / 电脑）汇总请选 <b>「🔀 智能增量合并」</b>（按更新时间保留较新内容，不丢任何一端新增）；需要彻底重置或回退时请选 <b>「♻️ 全量覆盖还原」</b>。`;
+      }
+    }
+
+    if (actionsEl) {
+      if (isSnapshot) {
+        actionsEl.innerHTML = `
+          <button type="button" class="ghost" onclick="closeBackupRestoreModal()">取消</button>
+          <button type="button" class="secondary" onclick="confirmBackupRestoreAction('merge')">🔀 仅增量合并</button>
+          <button type="button" style="background:#dc2626;" onclick="confirmBackupRestoreAction('overwrite')">♻️ 覆盖回滚到此快照</button>
+        `;
+      } else if (keepLocalZettelsDefault) {
+        actionsEl.innerHTML = `
+          <button type="button" class="ghost" onclick="closeBackupRestoreModal()">取消</button>
+          <button type="button" class="secondary" onclick="confirmBackupRestoreAction('overwrite_keep_zettels')">♻️ 覆盖书摘(保留永久卡)</button>
+          <button type="button" onclick="confirmBackupRestoreAction('merge')">🔀 智能增量合并</button>
+        `;
+      } else {
+        actionsEl.innerHTML = `
+          <button type="button" class="ghost" onclick="closeBackupRestoreModal()">取消</button>
+          <button type="button" style="background:#dc2626;" onclick="confirmBackupRestoreAction('overwrite')">♻️ 全量覆盖还原</button>
+          <button type="button" onclick="confirmBackupRestoreAction('merge')">🔀 智能增量合并（推荐）</button>
+        `;
+      }
+    }
+
+    modal.classList.remove("hidden");
+    if (typeof pushNavState === "function") {
+      pushNavState({ tab: typeof currentTabName !== "undefined" ? currentTabName : "review", view: "modal-backup-restore" });
+    }
+  }
+
+  function closeBackupRestoreModal() {
+    const modal = document.getElementById("backupRestoreModal");
+    if (modal) modal.classList.add("hidden");
+    _pendingRestorePayload = null;
+  }
+
+  function confirmBackupRestoreAction(mode) {
+    const data = _pendingRestorePayload;
+    closeBackupRestoreModal();
+    if (!data) return;
+    if (mode === "merge") {
+      mergeFullBackupObject(data);
+    } else if (mode === "overwrite_keep_zettels") {
+      applyFullBackupObject(data, true);
+    } else {
+      applyFullBackupObject(data, false);
+    }
+  }
+
+  function restoreJsonBackupWithConfirm(data, sourceLabel = "", opts = {}) {
     if (!data || data.app !== "weread-notes-backup") {
       showToast("该 JSON 文件不是本应用的备份格式，请确认后重试");
       return false;
@@ -386,39 +724,60 @@
 
     const hasLocalData = books.length > 0 || notes.length > 0 || zettelCards.length > 0 || mocCards.length > 0;
     const backupZCount = Array.isArray(data.zettelCards) ? data.zettelCards.length : 0;
-    const backupBCount = Array.isArray(data.books) ? data.books.length : 0;
-    const backupNCount = Array.isArray(data.notes) ? data.notes.length : 0;
-    const srcPrefix = sourceLabel ? `备份「${sourceLabel}」` : "该备份";
 
     if (!hasLocalData) {
       applyFullBackupObject(data, false);
-    } else if (backupZCount === 0 && zettelCards.length > 0) {
-      openConfirmModal(
-        "导入旧版 JSON 备份",
-        `${srcPrefix}含 ${backupBCount} 本书、${backupNCount} 条书摘，但不含永久卡；你本地已有 ${zettelCards.length} 张永久卡。为防止误删永久卡，确认后将保留本地永久卡并仅恢复书架与书摘。`,
-        () => applyFullBackupObject(data, true),
-        "保留本地永久卡并恢复",
-        "取消",
-        () => {},
-        "#4f46e5"
-      );
-    } else {
-      openConfirmModal(
-        "确认覆盖恢复全量备份？",
-        `恢复${srcPrefix}将覆盖当前本地数据（含 ${backupBCount} 本书 · ${backupNCount} 条书摘 · ${backupZCount} 张永久卡）。确认继续吗？`,
-        () => applyFullBackupObject(data, false),
-        "确认覆盖恢复",
-        "取消",
-        () => {},
-        "#dc2626"
-      );
+      return true;
     }
+
+    _pendingRestorePayload = data;
+    _pendingRestoreMeta = {
+      sourceLabel: sourceLabel || "本地备份文件",
+      isSnapshot: !!(opts && opts.isSnapshot),
+      keepLocalZettelsDefault: backupZCount === 0 && zettelCards.length > 0
+    };
+
+    if (document.getElementById("backupRestoreModal")) {
+      openBackupRestoreModal();
+      return true;
+    }
+
+    const curB = books.length, curN = notes.length, curZ = zettelCards.length;
+    const incB = (data.books || []).length, incN = (data.notes || []).length, incZ = backupZCount;
+    openConfirmModal(
+      "确认恢复备份？",
+      `当前本地（${curB} 本书 · ${curN} 条书摘 · ${curZ} 张永久卡）→ 将导入（${incB} 本书 · ${incN} 条书摘 · ${incZ} 张永久卡）。确认覆盖吗？`,
+      () => applyFullBackupObject(data, _pendingRestoreMeta.keepLocalZettelsDefault),
+      "确认覆盖恢复",
+      "取消",
+      () => {},
+      "#dc2626"
+    );
     return true;
   }
 
   // ==================== 3. 电脑固定备份目录（File System Access API） ====================
 
+  function isMobileDevice() {
+    if (typeof navigator === "undefined") return false;
+    if (navigator.userAgentData && typeof navigator.userAgentData.mobile === "boolean") {
+      if (navigator.userAgentData.mobile) return true;
+    }
+    const ua = navigator.userAgent || "";
+    if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|HarmonyOS|MicroMessenger/i.test(ua)) {
+      return true;
+    }
+    if (/Macintosh/i.test(ua) && typeof navigator.maxTouchPoints === "number" && navigator.maxTouchPoints > 1) {
+      return true;
+    }
+    if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 1024) {
+      return true;
+    }
+    return false;
+  }
+
   function isLocalDirApiSupported() {
+    if (isMobileDevice()) return false;
     return typeof window !== "undefined" && typeof window.showDirectoryPicker === "function";
   }
 
@@ -863,7 +1222,7 @@
       showToast("未找到该自动快照，请重试");
       return;
     }
-    restoreJsonBackupWithConfirm(snap.payload, `${snap.dateKey || ""} 自动快照`);
+    restoreJsonBackupWithConfirm(snap.payload, `${snap.dateKey || ""} 自动快照`, { isSnapshot: true });
   }
 
   // ==================== 4. 微信读书 Skills 按书增量同步 + 全量元数据回填 + 变更追踪 ====================
@@ -2255,6 +2614,12 @@
   window.buildTimestampedBackupFilename = buildTimestampedBackupFilename;
   window.buildFullBackupPayload = buildFullBackupPayload;
   window.applyFullBackupObject = applyFullBackupObject;
+  window.isMobileDevice = isMobileDevice;
+  window.isLocalDirApiSupported = isLocalDirApiSupported;
+  window.mergeFullBackupObject = mergeFullBackupObject;
+  window.openBackupRestoreModal = openBackupRestoreModal;
+  window.closeBackupRestoreModal = closeBackupRestoreModal;
+  window.confirmBackupRestoreAction = confirmBackupRestoreAction;
   window.restoreJsonBackupWithConfirm = restoreJsonBackupWithConfirm;
 
   window.getLastWeReadSyncAt = getLastWeReadSyncAt;

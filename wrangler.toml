@@ -1,3 +1,8 @@
 name = "weread-notes-pwa"
 compatibility_date = "2026-01-01"
 pages_build_output_dir = "."
+
+# 用户反馈暂存 KV（下一步创建 KV 命名空间后替换下方占位 id）
+[[kv_namespaces]]
+binding = "FEEDBACK_KV"
+id = "REPLACE_WITH_FEEDBACK_KV_ID"

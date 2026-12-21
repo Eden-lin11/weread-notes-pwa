@@ -2134,7 +2134,7 @@
   <div class="app-top-bar">
     <div class="app-top-title" id="appTopTitle">🎲 随机回顾</div>
     <div class="row" style="gap: 6px; align-items: center;">
-      <button type="button" class="version-pill-btn" onclick="openChangelogModal()" title="查看 v2.0.0 更新日志">v2.0.0</button>
+      <button type="button" class="version-pill-btn" onclick="openChangelogModal()" title="查看 v2.0.0 更新日志">v2.1.0</button>
       <button type="button" class="app-top-btn" onclick="openHelpGuide('workflow')" title="完整使用手册">📖</button>
       <button type="button" class="app-top-btn" onclick="openSettingsModal()" title="设置与数据管理">⚙️</button>
     </div>
@@ -2521,7 +2521,7 @@
       <div class="between" style="margin-bottom: 12px;">
         <div class="row" style="gap: 8px; align-items: center;">
           <h2 style="margin: 0;">⚙️ 设置与数据管理</h2>
-          <button type="button" class="version-pill-btn" onclick="closeSettingsModal(); openChangelogModal()" title="查看更新日志">v2.0.0</button>
+          <button type="button" class="version-pill-btn" onclick="closeSettingsModal(); openChangelogModal()" title="查看更新日志">v2.1.0</button>
         </div>
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeSettingsModal()">关闭</button>
       </div>
@@ -2650,7 +2650,7 @@
         <div class="settings-section-title">📂 恢复备份文件</div>
         <input type="file" id="fileInput" accept=".json" onchange="handleImport(event)" style="width: 100%;" />
         <div class="muted" style="font-size: 11.5px; margin-top: 6px; line-height: 1.55;">
-          仅用于恢复本应用导出的 <b>.json</b> 备份文件（若本地已有数据会先弹窗二次确认，防止误覆盖）。
+          用于导入本应用导出的 <b>.json</b> 备份文件：支持<b>🔀 智能增量合并</b>（多端汇总）与<b>♻️ 全量覆盖还原</b>，导入前会清晰展示「当前本地 vs 将导入备份」的数据对比。
         </div>
         <details style="margin-top: 8px; font-size: 11.5px; color: #64748b;">
           <summary style="cursor: pointer;">兼容旧版：导入第三方导出的 .zip / .md 书摘文件</summary>
@@ -2698,37 +2698,54 @@
     </div>
   </div>
 
-  <!-- v2.0.0 版本更新日志弹窗 -->
+  <!-- v2.1.0 版本更新日志弹窗 -->
   <div id="changelogModal" class="modal-backdrop hidden" style="z-index: 910;" onclick="if(event.target===this) closeChangelogModal()">
-    <div class="modal-card" style="max-width: 560px;">
+    <div class="modal-card" style="max-width: 580px; max-height: 82vh; overflow-y: auto;">
       <div class="between" style="margin-bottom: 10px;">
         <div class="row" style="gap: 8px; align-items: center;">
           <h2 style="margin: 0; font-size: 17px;">📋 更新日志</h2>
-          <span class="version-pill-btn" style="cursor: default;">v2.0.0</span>
+          <span class="version-pill-btn" style="cursor: default;">v2.1.0</span>
         </div>
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeChangelogModal()">关闭</button>
       </div>
-      <div class="muted" style="font-size: 12px; margin-bottom: 12px;">本次为 v2.0.0 大版本升级，围绕「极简卡片写作流、雏形卡连贯衍生、主题自然涌现与零负担双层备份」全面重构体验：</div>
-      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.6; color: #334155;">
+
+      <div style="font-size: 13.5px; font-weight: 700; color: #1e3a8a; margin: 4px 0 8px;">✨ v2.1.0（2026-12-21）多端智能合并 · 手机直达 App</div>
+      <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.6; color: #334155; margin-bottom: 14px;">
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>1. 备份导入支持「🔀 智能增量合并」+「现有 vs 将导入」数据对比</b><br/>
+          <span class="muted">目的：解决 iOS / 安卓 / 电脑三端通过网盘备份汇总的问题。导入 .json 或回滚 7 天快照前，弹窗会逐项对比「当前本地 vs 将导入备份」的书籍、书摘、永久卡、主题索引与草稿数量变化；外部备份默认推荐「智能增量合并」（按更新时间保留较新内容，无损汇总多端新增），同时保留「全量覆盖还原」用于回滚误操作或重置。</span>
+        </div>
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>2. 严格修复手机端隐藏电脑备份文件夹入口</b><br/>
+          <span class="muted">目的：解决部分安卓浏览器错误暴露目录选择接口导致手机上仍看到“电脑备份文件夹”的问题，现在手机端仅显示手机对应的「7 天自动快照 + 导出 .json」。</span>
+        </div>
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>3. 手机端书籍一键直达「微信读书 App」与「豆瓣评分 App」</b><br/>
+          <span class="muted">目的：在手机上复盘笔记或整理书单时，点「📱 微信读书」优先直接唤起微信读书 App 跳到本书页面，点「📱 豆瓣评分」直接唤起豆瓣 App 搜索本书评分（未安装或受限时自动回退到手机网页版）。</span>
+        </div>
+      </div>
+
+      <div style="font-size: 13.5px; font-weight: 700; color: #475569; margin: 6px 0 8px;">📦 v2.0.0（2026-12-19）卢曼卡片写作流全面升级</div>
+      <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.6; color: #334155;">
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
-          <b>1. 推荐书摘看全 & 完整引用 + 统一来源格式</b><br/>
-          <span class="muted">目的：写永久卡时不再被截断打断。推荐书摘改为独立浮窗滚动，长内容原地「展开全文 ▾」，并支持「📋 完整引用并关联」，全站来源统一显示为 <code>作者《书名》 章节</code>。</span>
+          <b>1. 书摘来源置顶统一 + 智能推荐独立浮窗 + 召回率升级</b><br/>
+          <span class="muted">目的：写永久卡时不再被截断打断。所有关联书摘统一置顶显示为「📖 书摘来源」（格式 <code>内容——《书名》作者</code>），长内容支持原地「展开全文 ▾ / 收起 ▴」与完整引用；推荐书摘/推荐永久卡改为独立浮窗内滚动，并升级匹配算法（覆盖来源书目、同作者、主题词反查书摘正文/书籍分类及中文关键词）。</span>
         </div>
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
-          <b>2. 书摘标签作漏斗筛选器 + 设置内自定义管理</b><br/>
-          <span class="muted">目的：书摘标签专职筛出高价值原料（在随机回顾与待转化队列中自动置顶「洞察/观点」），不再污染永久卡标签；设置中可增删改、隐藏/合并标签，满 8 个温和提醒防膨胀。</span>
+          <b>2. 永久卡编辑器布局优化 + 书摘/永久卡双标签统一管理</b><br/>
+          <span class="muted">目的：「🔗 卡片关联」上移至标签与选父卡上方，顺手完成“写观点→连卡片→打标签→归父卡”。书摘标签专职漏斗筛选（回顾与待转化队列自动置顶「💡 洞察/观点」）；设置中整合「书摘标签」与「永久卡标签」管理，支持增删改、隐藏、合并，满 8 个温和提醒防膨胀。</span>
         </div>
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
-          <b>3. 雏形卡一等公民 + 连续衍生队列 + 可选关联理由</b><br/>
-          <span class="muted">目的：支持“写完一张立刻顺藤摸瓜衍生下一张”。雏形卡以虚线弱化显示，同样参与关联、图谱和主题涌现；可为关联写一句理由；积攒满 5 张或周末温和提醒完善。</span>
+          <b>3. 雏形卡一等公民 + 连续衍生队列 + 可选一句话关联理由</b><br/>
+          <span class="muted">目的：支持“写完一张顺藤摸瓜衍生下一张”。雏形卡以虚线弱化显示，同样参与关联、图谱和主题涌现；每条关联可随手写一句理由；积攒满 5 张或周末温和提醒完善。</span>
         </div>
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
           <b>4. 同主题词自动涌现主题卡 (MOC) + 永久卡标签自动补全</b><br/>
-          <span class="muted">目的：同主题词攒够 3 张卡（含雏形卡）即提示一键建主题卡，支持剔除单张不相关卡片，同一组合点“暂不提示”后绝不反复打扰。</span>
+          <span class="muted">目的：同主题词攒够 3 张卡（含雏形卡）即提示一键建主题卡，支持剔除单张不相关卡片，同一组合点“暂不提示”后绝不反复打扰；衍生子卡可一键继承当前主题。</span>
         </div>
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
           <b>5. 微信读书导入合一 + 双层 7 份滚动备份体系</b><br/>
-          <span class="muted">目的：合并自动同步与粘贴导入，去掉技术黑话并显示上次同步时间；新增全平台每日 1 份（最多 7 份）静默自动快照 + 电脑 7 份滚动备份目录与「一键恢复最新备份」。</span>
+          <span class="muted">目的：合并自动同步与粘贴导入，去掉技术黑话并显示上次同步时间；新增全平台每日 1 份（最多 7 份）静默自动快照 + 电脑 7 份滚动备份文件夹与「一键恢复最新备份」。</span>
         </div>
       </div>
     </div>
@@ -3492,6 +3509,20 @@
     </div>
   </div>
 
+  <!-- 备份导入与新旧数据对比弹窗（支持智能增量合并与全量覆盖还原） -->
+  <div id="backupRestoreModal" class="modal-backdrop hidden" style="z-index: 940;" onclick="if(event.target===this) closeBackupRestoreModal()">
+    <div class="modal-card" style="max-width: 500px;">
+      <div class="between" style="margin-bottom: 8px;">
+        <h2 id="backupRestoreTitle" style="margin: 0; font-size: 16.5px;">📂 备份导入与数据对比</h2>
+        <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeBackupRestoreModal()">关闭</button>
+      </div>
+      <div id="backupRestoreSub" class="muted" style="font-size: 12px; margin-bottom: 10px;"></div>
+      <div id="backupRestoreCompareTable" style="border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; margin-bottom: 10px;"></div>
+      <div id="backupRestoreWarn" class="hidden" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9px; padding: 8px 10px; font-size: 12px; line-height: 1.55; color: #334155; margin-bottom: 12px;"></div>
+      <div id="backupRestoreActions" class="row" style="justify-content: flex-end; gap: 8px; flex-wrap: wrap;"></div>
+    </div>
+  </div>
+
   <!-- 通用确认弹窗（替代浏览器原生 confirm，兼容沙盒预览与手机端） -->
   <div id="confirmModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeConfirmModal()">
     <div class="modal-card" style="max-width: 380px;">
@@ -4154,7 +4185,7 @@
     ];
     const TAG_COLLAPSE_LIMIT = 8;
 
-    const APP_VERSION = "v2.0.0";
+    const APP_VERSION = "v2.1.0";
 
     function getAllPurposeTags() {
       if (appPrefs && Array.isArray(appPrefs.notePurposeTags) && appPrefs.notePurposeTags.length) {
@@ -4311,6 +4342,90 @@
     }
 
     let bookDetailReturnContext = null;
+
+
+    function isMobileClient() {
+      if (typeof isMobileDevice === "function") return isMobileDevice();
+      const ua = (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent : "";
+      return /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|MicroMessenger/i.test(ua);
+    }
+
+    function openExternalAppWithFallback(schemeUrl, fallbackUrl) {
+      if (!isMobileClient() || !schemeUrl) {
+        window.open(fallbackUrl, "_blank", "noopener");
+        return;
+      }
+      let fellBack = false;
+      const startTs = Date.now();
+      const cleanup = () => {
+        document.removeEventListener("visibilitychange", onVis);
+        window.removeEventListener("pagehide", onHide);
+        window.removeEventListener("blur", onHide);
+      };
+      const onHide = () => { fellBack = true; clearTimeout(timer); cleanup(); };
+      const onVis = () => { if (document.hidden) onHide(); };
+      document.addEventListener("visibilitychange", onVis);
+      window.addEventListener("pagehide", onHide);
+      window.addEventListener("blur", onHide);
+
+      const timer = setTimeout(() => {
+        cleanup();
+        if (!fellBack && !document.hidden && Date.now() - startTs < 2500) {
+          window.open(fallbackUrl, "_blank", "noopener");
+        }
+      }, 1200);
+
+      try {
+        window.location.href = schemeUrl;
+      } catch (_) {
+        clearTimeout(timer);
+        cleanup();
+        window.open(fallbackUrl, "_blank", "noopener");
+      }
+    }
+
+    function _cleanBookSearchTitle(title) {
+      const t = String(title || "").trim();
+      const stripped = t.replace(/[（(][^）)]*[）)]/g, "").replace(/[【\[][^】\]]*[】\]]/g, "").trim();
+      return stripped || t;
+    }
+
+    function openBookInWeRead(encodedTitle) {
+      const title = decodeURIComponent(encodedTitle || "");
+      const b = books.find((x) => x && x.title === title);
+      const cleanTitle = _cleanBookSearchTitle(title);
+      const webFallback = (b && b.wereadUrl)
+        ? b.wereadUrl
+        : `https://weread.qq.com/web/search/books?keyword=${encodeURIComponent(cleanTitle)}`;
+      if (!isMobileClient()) {
+        window.open(webFallback, "_blank", "noopener");
+        return;
+      }
+      if (b && b.bookId) {
+        const scheme = `weread://book/detail?bookId=${encodeURIComponent(String(b.bookId))}`;
+        openExternalAppWithFallback(scheme, webFallback);
+      } else if (b && b.wereadUrl) {
+        window.open(b.wereadUrl, "_blank", "noopener");
+      } else {
+        const scheme = `weread://search?keyword=${encodeURIComponent(cleanTitle)}`;
+        openExternalAppWithFallback(scheme, webFallback);
+      }
+    }
+
+    function openBookInDouban(encodedTitle) {
+      const title = decodeURIComponent(encodedTitle || "");
+      const b = books.find((x) => x && x.title === title);
+      const cleanTitle = _cleanBookSearchTitle(title);
+      const webSearchKey = (b && b.isbn) ? b.isbn : cleanTitle;
+      if (!isMobileClient()) {
+        const pcUrl = `https://search.douban.com/book/subject_search?search_text=${encodeURIComponent(webSearchKey)}`;
+        window.open(pcUrl, "_blank", "noopener");
+        return;
+      }
+      const scheme = `douban://douban.com/search?q=${encodeURIComponent(cleanTitle)}&type=book`;
+      const mobileWeb = `https://m.douban.com/search/?query=${encodeURIComponent(webSearchKey)}&type=book`;
+      openExternalAppWithFallback(scheme, mobileWeb);
+    }
 
     function openBookFromAnywhere(encodedTitle) {
       const title = decodeURIComponent(encodedTitle);
@@ -4479,7 +4594,7 @@
     }
 
     function getTopOpenModalId() {
-      const order = ["helpPopoverModal", "spawnSeedModal", "zettelRecModal", "tagManagerModal", "changelogModal", "manualOverlay", "helpGuideModal", "confirmModal", "settingsModal", "attachZettelModal", "quickCaptureModal", "collisionModal", "mocModal", "zettelModal", "cardEditorModal", "graphPreviewModal", "noteEditModal", "bookEditModal", "importDiffModal", "trashModal"];
+      const order = ["helpPopoverModal", "spawnSeedModal", "zettelRecModal", "tagManagerModal", "changelogModal", "manualOverlay", "helpGuideModal", "confirmModal", "backupRestoreModal", "settingsModal", "attachZettelModal", "quickCaptureModal", "collisionModal", "mocModal", "zettelModal", "cardEditorModal", "graphPreviewModal", "noteEditModal", "bookEditModal", "importDiffModal", "trashModal"];
       return order.find((id) => {
         const el = document.getElementById(id);
         return el && !el.classList.contains("hidden");
@@ -4497,6 +4612,7 @@
       if (topModal === "manualOverlay" && typeof closeHelpGuide === "function") { closeHelpGuide(); return true; }
       if (topModal === "helpGuideModal" && typeof closeHelpGuide === "function") { closeHelpGuide(); return true; }
       if (topModal === "confirmModal" && typeof closeConfirmModal === "function") { closeConfirmModal(); return true; }
+      if (topModal === "backupRestoreModal" && typeof closeBackupRestoreModal === "function") { closeBackupRestoreModal(); return true; }
       if (topModal === "settingsModal" && typeof closeSettingsModal === "function") { closeSettingsModal(); return true; }
       if (topModal === "attachZettelModal" && typeof closeAttachZettelModal === "function") { closeAttachZettelModal(); return true; }
       if (topModal === "quickCaptureModal" && typeof closeQuickCaptureModal === "function") { closeQuickCaptureModal(); return true; }
@@ -5472,84 +5588,21 @@
 
       if (files.length === 1 && files[0].name.toLowerCase().endsWith(".json")) {
         try {
+          const fileName = files[0].name;
           const data = JSON.parse(await files[0].text());
-          if (data && data.app === "weread-notes-backup") {
-            const applyJsonBackup = (keepLocalZettels = false) => {
-              const prevZettels = keepLocalZettels ? [...zettelCards] : null;
-              const prevMocs = keepLocalZettels ? [...mocCards] : null;
-              const prevDrafts = keepLocalZettels ? [...zettelDrafts] : null;
-              deletedBooks = data.deletedBooks || [];
-              deletedNotes = data.deletedNotes || [];
-              droppedBooks = data.droppedBooks || [];
-              customTags = data.customTags || [];
-              modifiedBooks = data.modifiedBooks || [];
-              modifiedNotes = data.modifiedNotes || [];
-              trashBooks = data.trashBooks || [];
-              trashNotes = data.trashNotes || [];
-              trashZettels = data.trashZettels || [];
-              trashMocs = data.trashMocs || [];
-              zettelCards = keepLocalZettels ? prevZettels : (data.zettelCards || []);
-              mocCards = keepLocalZettels ? prevMocs : (data.mocCards || []);
-              zettelDrafts = keepLocalZettels ? prevDrafts : (data.zettelDrafts || []);
-              if (data.appPrefs) {
-                appPrefs = {
-                  ...DEFAULT_APP_PREFS,
-                  ...data.appPrefs,
-                  habitLog: (data.appPrefs.habitLog && typeof data.appPrefs.habitLog === "object") ? data.appPrefs.habitLog : (appPrefs.habitLog || {}),
-                  sorts: { ...DEFAULT_APP_PREFS.sorts, ...(data.appPrefs.sorts || {}) }
-                };
-                syncAutoSavePrefUI();
-                syncReviewThoughtOnlyUI();
-              }
-              books = (data.books || []).filter((b) => !deletedBooks.includes(b.title));
-              notes = (data.notes || []).filter((n) => !deletedBooks.includes(n.book) && !deletedNotes.includes(n.id));
-              noteEdits = data.noteEdits || {};
-              bookEdits = data.bookEdits || {};
-              ensureTimestampsAll();
-              syncVaultTagOptions();
-              saveAll();
-              refreshAllCardViews();
-              renderShelf();
-              renderBooks();
-              pickFiveNotes();
-              if (typeof closeSettingsModal === "function") closeSettingsModal();
-              showToast(`✅ 已恢复备份：${books.length} 本书 · ${notes.length} 条书摘 · ${zettelCards.length} 张永久卡${keepLocalZettels ? "（已保留本地永久卡）" : ""}`, 4000);
-            };
-
-            const hasLocalData = books.length > 0 || notes.length > 0 || zettelCards.length > 0 || mocCards.length > 0;
-            const backupZCount = Array.isArray(data.zettelCards) ? data.zettelCards.length : 0;
-            const backupBCount = Array.isArray(data.books) ? data.books.length : 0;
-            const backupNCount = Array.isArray(data.notes) ? data.notes.length : 0;
-            event.target.value = "";
-            if (!hasLocalData) {
-              applyJsonBackup(false);
-            } else if (backupZCount === 0 && zettelCards.length > 0) {
-              openConfirmModal(
-                "导入旧版 JSON 备份",
-                `该备份含 ${backupBCount} 本书、${backupNCount} 条书摘，但不含永久卡；你本地已有 ${zettelCards.length} 张永久卡。为防止误删永久卡，确认后将保留本地永久卡并仅恢复书架与书摘。`,
-                () => applyJsonBackup(true),
-                "保留本地永久卡并恢复",
-                "取消",
-                () => {},
-                "#4f46e5"
-              );
-            } else {
-              openConfirmModal(
-                "确认覆盖恢复全量备份？",
-                `导入 .json 备份将覆盖当前本地数据（备份含 ${backupBCount} 本书 · ${backupNCount} 条书摘 · ${backupZCount} 张永久卡）。确认继续吗？`,
-                () => applyJsonBackup(false),
-                "确认覆盖恢复",
-                "取消",
-                () => {}
-              );
-            }
-            return;
+          event.target.value = "";
+          if (typeof restoreJsonBackupWithConfirm === "function") {
+            restoreJsonBackupWithConfirm(data, fileName);
           } else {
-            showToast("该 JSON 文件不是本应用的备份格式，请确认后重试");
-            event.target.value = "";
-            return;
+            showToast("备份模块未就绪，请刷新页面重试");
           }
+          return;
         } catch (err) {
+          showToast("备份文件解析失败，请检查 JSON 文件是否完整");
+          event.target.value = "";
+          return;
+        }
+      } catch (err) {
           showToast("备份文件解析失败，请检查 JSON 文件是否完整");
           event.target.value = "";
           return;
@@ -7323,8 +7376,8 @@
             <div class="between" style="gap:8px; flex-wrap:wrap;">
               <h2 style="margin:0;">${escapeHtml(b.title)}</h2>
               <div class="row" style="gap:6px;">
-                ${b.wereadUrl ? `<a class="link-pill" href="${escapeHtml(b.wereadUrl)}" target="_blank" rel="noopener">微信读书 ↗</a>` : ""}
-                <a class="link-pill" href="${doubanUrl}" target="_blank" rel="noopener">豆瓣 ↗</a>
+                <button type="button" class="link-pill" style="border:none;cursor:pointer;" onclick="openBookInWeRead('${escAttr(b.title)}')">${isMobileClient() ? "📱 微信读书" : "微信读书 ↗"}</button>
+                <button type="button" class="link-pill" style="border:none;cursor:pointer;" onclick="openBookInDouban('${escAttr(b.title)}')">${isMobileClient() ? "📱 豆瓣评分" : "豆瓣 ↗"}</button>
               </div>
             </div>
             <div class="muted" style="margin-top:6px; line-height:1.55;">
@@ -7804,7 +7857,8 @@
               <div class="between">
                 <div class="book-title clickable-title" onclick=\"openBookFromAnywhere('${escAttr(book.title)}')\">${statusBadge}${escapeHtml(book.title)}</div>
                 <div class="row" style="gap: 6px;">
-                  <a class="link-pill" href="${doubanUrl}" target="_blank">豆瓣 ↗</a>
+                  <button type="button" class="link-pill" style="border:none;cursor:pointer;" onclick="openBookInWeRead('${escAttr(book.title)}')">${isMobileClient() ? "📱 微信读书" : "微信读书 ↗"}</button>
+                  <button type="button" class="link-pill" style="border:none;cursor:pointer;" onclick="openBookInDouban('${escAttr(book.title)}')">${isMobileClient() ? "📱 豆瓣评分" : "豆瓣 ↗"}</button>
                   <button class="secondary" style="padding: 4px 8px; font-size: 12px;" onclick=\"openBookEditModal('${escAttr(book.title)}')\">✏️ 编辑</button>
                   <button class="ghost" style="padding: 4px 8px; font-size: 12px;" onclick=\"toggleDropBook('${escAttr(book.title)}')\">弃读</button>
                   <button class="danger-ghost" onclick=\"deleteBook('${escAttr(book.title)}')\">🗑️</button>
