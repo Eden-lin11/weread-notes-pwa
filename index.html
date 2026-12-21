@@ -2676,6 +2676,7 @@
           <button type="button" class="ghost" onclick="openTagManagerModal()">🏷️ 标签管理</button>
           <button type="button" class="ghost" onclick="closeSettingsModal(); openChangelogModal()">📋 更新日志 v2.1.0</button>
           <button type="button" class="ghost" onclick="closeSettingsModal(); openFeedbackModal()">💬 提建议 / 反馈</button>
+          <button type="button" class="ghost" onclick="forceRefreshApp()">🔄 刷新页面</button>
           <button type="button" class="ghost" onclick="seedStarterZettelkasten(false)">🌱 载入预制框架</button>
           <button type="button" class="ghost" onclick="clearStarterZettelkasten()">🧹 清空示例卡</button>
           <button type="button" class="ghost" onclick="closeSettingsModal(); openHelpGuide('workflow')">📖 完整使用手册</button>
@@ -4784,6 +4785,40 @@
     }
     function closeSettingsModal() {
       document.getElementById("settingsModal")?.classList.add("hidden");
+    }
+    async function forceRefreshApp() {
+      if (typeof showToast === "function") {
+        showToast("🔄 正在刷新页面并检查最新版本...");
+      }
+      // 仅在确认能够连上服务端拉取新版页面时才清理静态资源缓存，避免离线或无代理时刷出白屏（绝不动本地笔记数据）
+      let canReachServer = false;
+      if (typeof navigator === "undefined" || navigator.onLine !== false) {
+        try {
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 2500) : null;
+          const res = await fetch(`./index.html?refresh=${Date.now()}`, {
+            cache: "no-store",
+            signal: ctrl ? ctrl.signal : undefined
+          });
+          if (timer) clearTimeout(timer);
+          canReachServer = Boolean(res && res.ok);
+        } catch (_) {
+          canReachServer = false;
+        }
+      }
+      if (canReachServer) {
+        try {
+          if ("serviceWorker" in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.update().catch(() => {})));
+          }
+          if ("caches" in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          }
+        } catch (_) {}
+      }
+      window.location.reload();
     }
     function updateEmptyWelcomeCard() {
       const el = document.getElementById("emptyWelcomeCard");
