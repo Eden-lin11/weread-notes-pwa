@@ -3,7 +3,7 @@ compatibility_date = "2026-01-01"
 pages_build_output_dir = "."
 
 [vars]
-GITHUB_REPO = "Eden-lin11/weread-notes-pwa"
+GITHUB_REPO = "Eden-lin11/weread-notes-feedback"
 
 # 用户反馈暂存 KV（已创建并绑定真实 ID）
 [[kv_namespaces]]
