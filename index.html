@@ -2961,6 +2961,235 @@
       background: #fef2f2;
       color: #dc2626;
     }
+
+    /* === v2.2 书架与书籍详情改版：统一看板胶囊与卡片体系 === */
+    #shelfListView.shelf-shell-card,
+    #shelfDetailView .shelf-shell-card {
+      padding: 14px 14px 16px;
+      border-radius: 16px;
+    }
+    .shelf-overview-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      color: #64748b;
+    }
+    .shelf-kpi-wrap {
+      margin: 0 0 12px;
+    }
+    .shelf-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 10px;
+    }
+    .shelf-sort-drawer {
+      margin: -2px 0 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    #tabShelf .shelf-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 4px;
+    }
+    @media (max-width: 560px) {
+      #tabShelf .shelf-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    #tabShelf .shelf-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 13px;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    }
+    #tabShelf .shelf-card:hover {
+      border-color: #93c5fd;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
+    }
+    #tabShelf .shelf-card:active {
+      transform: scale(0.99);
+    }
+    .shelf-book-title {
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1.38;
+      color: #0f172a;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      overflow-wrap: break-word;
+    }
+    .shelf-book-meta {
+      margin-top: 4px;
+      font-size: 12px;
+      color: #64748b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .shelf-mini-prog {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 8px;
+    }
+    .shelf-mini-track {
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+    .shelf-mini-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b82f6, #2563eb);
+    }
+    .shelf-mini-fill.done {
+      background: linear-gradient(90deg, #10b981, #059669);
+    }
+    .shelf-book-foot {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: #64748b;
+    }
+    .shelf-rating-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #b45309;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* 单本书详情页 */
+    .detail-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .detail-back-btn {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .detail-action-btn {
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .detail-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+    }
+    @media (min-width: 560px) {
+      .detail-stats-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+    .detail-stat-tile {
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .detail-stat-k {
+      font-size: 11px;
+      color: #64748b;
+      font-weight: 600;
+    }
+    .detail-stat-v {
+      margin-top: 3px;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.3;
+    }
+    .detail-stat-sub {
+      margin-top: 2px;
+      font-size: 11px;
+      color: #64748b;
+    }
+    .detail-intro-fold {
+      margin-top: 12px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      font-size: 12.5px;
+      color: #475569;
+    }
+    .detail-intro-fold summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: #4338ca;
+    }
+    .detail-note-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 10px;
+      background: #ffffff;
+    }
+    .detail-note-card .quote-box {
+      background: #f8fafc;
+      border-left: 3.5px solid #2563eb;
+      padding: 11px 13px;
+      border-radius: 10px;
+      line-height: 1.7;
+      font-size: 14.5px;
+      color: #0f172a;
+      margin: 8px 0;
+    }
+    .detail-note-card .thought-box {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-left: 3.5px solid #f59e0b;
+      padding: 9px 11px;
+      border-radius: 10px;
+      font-size: 13px;
+      color: #92400e;
+      margin-bottom: 8px;
+    }
   </style>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.svg" />
@@ -3068,39 +3297,53 @@
 
   <!-- 页面 2：书架与搜索 -->
   <div id="tabShelf" class="hidden">
-    <div id="shelfListView" class="card">
-      <div class="between">
-        <h2 style="margin: 0;">我的书架</h2>
-        <span class="muted" id="shelfCount"></span>
+    <div id="shelfListView" class="card shelf-shell-card">
+      <div class="shelf-overview-row">
+        <span id="shelfCount"></span>
+        <span class="muted" style="font-size: 11.5px;">点任意书籍看详情与全部划线</span>
       </div>
-      <div class="row" style="margin-top: 12px;">
-        <input type="text" id="shelfSearch" placeholder="搜索书名、作者或分类..." oninput="renderShelf()" style="flex: 1; min-width: 140px;" />
-        <select id="shelfStatusFilter" onchange="renderShelf()" style="max-width: 120px;">
-          <option value="ALL">全部(不含弃读)</option>
-          <option value="读完">已读完</option>
-          <option value="在读">在读</option>
-          <option value="弃读">🚫 已弃读</option>
-        </select>
+
+      <!-- 与卡片盒/随机回顾统一的横向滑动状态看板 -->
+      <div id="shelfKpiStrip" class="shelf-kpi-wrap"></div>
+
+      <select id="shelfStatusFilter" class="hidden" onchange="renderShelf()" aria-hidden="true">
+        <option value="ALL">全部(不含弃读)</option>
+        <option value="读完">已读完</option>
+        <option value="在读">在读</option>
+        <option value="弃读">🚫 已弃读</option>
+      </select>
+
+      <div class="shelf-toolbar">
+        <div class="review-search-wrap">
+          <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
+          <input type="text" id="shelfSearch" placeholder="搜索书名、作者或分类..." oninput="onShelfSearchInput()" />
+          <button type="button" class="review-search-clear hidden" id="shelfSearchClear" onclick="clearShelfSearch()" aria-label="清除搜索">✕</button>
+        </div>
+        <button type="button" class="vault-c-tool-btn" id="shelfSortToggleBtn" onclick="toggleShelfSortDrawer()" aria-expanded="false" aria-controls="shelfSortDrawer">默认 ▾</button>
       </div>
-      <div id="shelfSortBar" class="sort-bar"></div>
+
+      <div id="shelfSortDrawer" class="shelf-sort-drawer hidden">
+        <div id="shelfSortBar" class="sort-bar" style="margin: 0;"></div>
+      </div>
+
       <div class="shelf-grid" id="shelfGrid"></div>
     </div>
 
     <!-- 单本书详情页 -->
     <div id="shelfDetailView" class="hidden">
-      <div class="card">
-        <div class="between" style="margin-bottom: 12px;">
-          <button id="bookDetailBackBtn" class="ghost" onclick="closeBookDetail()">◀ 返回书架</button>
-          <div class="row" style="gap: 6px;">
-            <button class="secondary" id="detailEditBookBtn" style="padding: 5px 10px; font-size: 13px;">✏️ 编辑书籍</button>
-            <button class="ghost" id="detailDropBookBtn" style="padding: 5px 10px; font-size: 13px;">🚫 标记弃读</button>
-            <button class="danger-ghost" id="detailDeleteBookBtn">🗑️ 删除本书</button>
+      <div class="card shelf-shell-card">
+        <div class="detail-topbar">
+          <button type="button" id="bookDetailBackBtn" class="detail-back-btn" onclick="closeBookDetail()">◀ 返回书架</button>
+          <div class="row" style="gap: 6px; flex-shrink: 0;">
+            <button type="button" class="secondary detail-action-btn" id="detailEditBookBtn">✏️ 编辑</button>
+            <button type="button" class="ghost detail-action-btn" id="detailDropBookBtn">🚫 弃读</button>
+            <button type="button" class="danger-ghost detail-action-btn" id="detailDeleteBookBtn" title="删除本书" aria-label="删除本书">🗑️</button>
           </div>
         </div>
         <div id="detailBookHeader"></div>
       </div>
-      <div class="card">
-        <h2 style="margin-bottom: 10px;">📝 本书划线与想法</h2>
+      <div class="card shelf-shell-card">
+        <h2 style="margin: 0 0 12px; font-size: 16px;">📝 书评与本书划线</h2>
         <div id="detailBookNotes"></div>
       </div>
     </div>
@@ -8283,9 +8526,70 @@
     }
 
     // --- 书架与搜索排序 ---
+    function toggleShelfSortDrawer() {
+      const box = document.getElementById("shelfSortDrawer");
+      const btn = document.getElementById("shelfSortToggleBtn");
+      if (!box || !btn) return;
+      const opening = box.classList.contains("hidden");
+      box.classList.toggle("hidden", !opening);
+      btn.classList.toggle("open", opening);
+      btn.setAttribute("aria-expanded", opening ? "true" : "false");
+    }
+
+    function onShelfSearchInput() {
+      const inp = document.getElementById("shelfSearch");
+      const clr = document.getElementById("shelfSearchClear");
+      if (clr && inp) clr.classList.toggle("hidden", !inp.value.trim());
+      renderShelf();
+    }
+
+    function clearShelfSearch() {
+      const inp = document.getElementById("shelfSearch");
+      if (inp) inp.value = "";
+      onShelfSearchInput();
+    }
+
+    function selectShelfStatus(val) {
+      const sel = document.getElementById("shelfStatusFilter");
+      if (sel) sel.value = val || "ALL";
+      renderShelf();
+    }
+
+    function renderShelfKpi(curStatus) {
+      const box = document.getElementById("shelfKpiStrip");
+      if (!box) return;
+      const activeBooks = (books || []).filter((b) => !isDropped(b));
+      const doneCnt = activeBooks.filter((b) => b.status === "读完").length;
+      const readingCnt = activeBooks.length - doneCnt;
+      const droppedCnt = (books || []).length - activeBooks.length;
+
+      const items = [
+        { key: "ALL", label: "全部在架", sub: "不含弃读", count: activeBooks.length, dot: "#2563eb", active: curStatus === "ALL" },
+        { key: "读完", label: "已读完", sub: "完本沉淀", count: doneCnt, dot: "#10b981", active: curStatus === "读完" },
+        { key: "在读", label: "在读中", sub: "持续推进", count: readingCnt, dot: "#f59e0b", active: curStatus === "在读" },
+        { key: "弃读", label: "已弃读", sub: "归档存放", count: droppedCnt, dot: "#64748b", active: curStatus === "弃读" }
+      ];
+
+      box.innerHTML = `
+        <div class="vault-kpi-strip" role="region" aria-label="书架状态看板" tabindex="0">
+          ${items.map((it) => `
+            <button type="button" class="vault-kpi-card ${it.active ? "active" : ""}" onclick="selectShelfStatus('${it.key}')" aria-pressed="${it.active ? "true" : "false"}">
+              <div class="vault-kpi-top">
+                <span class="vault-kpi-dot" style="background: ${it.dot};"></span>
+                <span class="vault-kpi-num">${it.count}</span>
+              </div>
+              <div class="vault-kpi-label">${it.label}</div>
+              <div class="vault-kpi-sub">${it.sub}</div>
+            </button>
+          `).join("")}
+        </div>
+      `;
+    }
+
     function renderShelf() {
-      const kw = document.getElementById("shelfSearch").value.trim().toLowerCase();
-      const st = document.getElementById("shelfStatusFilter").value;
+      const kw = (document.getElementById("shelfSearch")?.value || "").trim().toLowerCase();
+      const st = document.getElementById("shelfStatusFilter")?.value || "ALL";
+      renderShelfKpi(st);
       renderSortBar("shelfSortBar", "shelf", [
         { field: "default", label: "默认", defaultDir: "desc" },
         { field: "date", label: "时间", defaultDir: "desc" },
@@ -8299,6 +8603,12 @@
       const shelfSortPref = (appPrefs.sorts && appPrefs.sorts.shelf) || { field: "default", dir: "desc" };
       const sortBy = shelfSortPref.field;
       const sortMul = shelfSortPref.dir === "asc" ? 1 : -1;
+      const sortBtn = document.getElementById("shelfSortToggleBtn");
+      if (sortBtn) {
+        const labelMap = { default: "默认", date: "时间", duration: "时长", notes: "笔记", words: "字数", douban: "豆瓣", myScore: "评分", title: "书名" };
+        const arrow = shelfSortPref.dir === "asc" ? "↑" : "↓";
+        sortBtn.textContent = `${labelMap[sortBy] || "排序"} ${arrow} ▾`;
+      }
 
       const noteCountMap = {};
       const thoughtCountMap = {};
@@ -8341,16 +8651,22 @@
         filtered.reverse();
       }
 
-      document.getElementById("shelfCount").textContent = `共 ${filtered.length} 本`;
+      document.getElementById("shelfCount").textContent = `当前显示 ${filtered.length} 本`;
       const grid = document.getElementById("shelfGrid");
       grid.innerHTML = "";
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="muted" style="grid-column: 1 / -1; text-align: center; padding: 24px 8px;">当前筛选下暂无书籍。</div>`;
+        return;
+      }
 
       filtered.forEach((b) => {
         const noteCount = noteCountMap[b.title] || 0;
         const thoughtCount = thoughtCountMap[b.title] || 0;
         const { progress, readWordsWan } = calcBookProgress(b);
         const edit = bookEdits[b.title] || {};
-        const starPct = getStarPct(edit.douban);
+        const isDone = !isDropped(b) && b.status === "读完";
+        const pctNum = progress !== "" ? Math.max(0, Math.min(100, Number(progress))) : (isDone ? 100 : null);
 
         const card = document.createElement("div");
         card.className = "shelf-card";
@@ -8358,25 +8674,30 @@
 
         const badge = isDropped(b)
           ? `<span class="status-badge dropped">弃读</span>`
-          : b.status === "读完"
+          : isDone
             ? `<span class="status-badge done">读完</span>`
             : `<span class="status-badge reading">在读</span>`;
+
+        const ratingBadge = edit.myScore !== "" && edit.myScore !== undefined
+          ? `<span class="shelf-rating-chip">★ 我的 ${Number(edit.myScore).toFixed(1)}</span>`
+          : (edit.douban ? `<span class="shelf-rating-chip">★ 豆瓣 ${escapeHtml(edit.douban)}</span>` : "");
 
         card.innerHTML = `
           <div class="book-flex">
             ${renderCoverHtml(b, false)}
             <div style="flex: 1; min-width: 0;">
-              <div style="font-weight: 700; font-size: 15px; margin-bottom: 5px; line-height: 1.35;">${badge}${escapeHtml(b.title)}</div>
-              <div class="muted">${escapeHtml(b.author || "未知作者")} · ${b.duration || "-"} · ${getBookDateDisplay(b)}</div>
-              <div class="row" style="margin-top: 6px; justify-content: space-between;">
-                <span class="muted">已读约 ${readWordsWan.toFixed(1)} 万字${progress !== "" ? ` (${progress}%)` : ""}</span>
-                <span class="muted">✏️ 划线 ${noteCount} · 💭 想法 ${thoughtCount}</span>
+              <div class="shelf-book-title">${badge}${escapeHtml(b.title)}</div>
+              <div class="shelf-book-meta">${escapeHtml(b.author || "未知作者")} · ${b.duration || "-"} · ${getBookDateDisplay(b)}</div>
+              ${pctNum !== null ? `
+                <div class="shelf-mini-prog">
+                  <div class="shelf-mini-track"><div class="shelf-mini-fill ${isDone ? "done" : ""}" style="width: ${pctNum}%;"></div></div>
+                  <span style="font-size: 11px; font-weight: 700; color: ${isDone ? "#059669" : "#2563eb"}; white-space: nowrap;">${pctNum}%</span>
+                </div>
+              ` : `<div class="muted" style="margin-top: 6px; font-size: 11.5px;">已读约 ${readWordsWan.toFixed(1)} 万字</div>`}
+              <div class="shelf-book-foot">
+                <span>✏️ ${noteCount} 划线 · 💭 ${thoughtCount} 想法</span>
+                ${ratingBadge}
               </div>
-              ${edit.douban ? `
-                <div class="row" style="margin-top: 5px; gap: 6px;">
-                  <span class="muted">豆瓣 ${escapeHtml(edit.douban)}</span>
-                  <span class="star-rating" style="font-size: 13px;">★★★★★<span class="star-fill" style="width:${starPct}%;">★★★★★</span></span>
-                </div>` : ""}
             </div>
           </div>
         `;
@@ -8405,65 +8726,76 @@
       headerEl.dataset.title = title;
       document.getElementById("detailEditBookBtn").onclick = () => openBookEditModal(encodeURIComponent(b.title));
       const dropBtn = document.getElementById("detailDropBookBtn");
-      dropBtn.textContent = isDropped(b) ? "↩️ 恢复阅读" : "🚫 标记弃读";
+      dropBtn.textContent = isDropped(b) ? "↩️ 恢复" : "🚫 弃读";
       dropBtn.onclick = () => toggleDropBook(encodeURIComponent(b.title));
       document.getElementById("detailDeleteBookBtn").onclick = () => deleteBook(encodeURIComponent(b.title));
 
       const edit = bookEdits[b.title] || {};
       const { progress, readWordsWan } = calcBookProgress(b);
       const { highlights: hCount, thoughts: tCount } = getBookNoteCounts(b.title);
-      const starPct = getStarPct(edit.douban);
-      const myStarPct = (edit.myScore !== "" && edit.myScore !== undefined) ? getStarPct(edit.myScore) : 0;
-      const doubanUrl = `https://search.douban.com/book/subject_search?search_text=${encodeURIComponent(b.isbn || b.title)}`;
+      const isDone = !isDropped(b) && b.status === "读完";
+      const pctNum = progress !== "" ? Math.max(0, Math.min(100, Number(progress))) : (isDone ? 100 : null);
+      const statusBadge = isDropped(b)
+        ? `<span class="status-badge dropped">已弃读</span>`
+        : isDone
+          ? `<span class="status-badge done">已读完</span>`
+          : `<span class="status-badge reading">在读</span>`;
 
       const metaLine1Parts = [
-        `作者：${escapeHtml(b.author || "-")}`,
-        b.translator ? `译者：${escapeHtml(b.translator)}` : "",
-        b.publisher ? `出版社：${escapeHtml(b.publisher)}` : "",
-        b.publishTime ? `出版：${escapeHtml(b.publishTime)}` : "",
-        `分类：${escapeHtml(b.category || "-")}`,
-        b.isbn ? `ISBN：${escapeHtml(b.isbn)}` : ""
+        b.author ? escapeHtml(b.author) : "",
+        b.translator ? `译：${escapeHtml(b.translator)}` : "",
+        b.category ? escapeHtml(b.category) : "",
+        b.publisher ? escapeHtml(b.publisher) : ""
       ].filter(Boolean);
       const dateDetailParts = [];
       if (b.startDate) dateDetailParts.push(`开读 ${escapeHtml(b.startDate)}`);
       if (b.finishDate) dateDetailParts.push(`读完 ${escapeHtml(b.finishDate)}`);
-      if (b.lastReadDate && b.lastReadDate !== b.finishDate) dateDetailParts.push(`最近阅读 ${escapeHtml(b.lastReadDate)}`);
+      if (b.lastReadDate && b.lastReadDate !== b.finishDate) dateDetailParts.push(`最近 ${escapeHtml(b.lastReadDate)}`);
       if (!dateDetailParts.length) dateDetailParts.push(getBookDateDisplay(b));
-      const metaLine2Parts = [
-        `状态：${isDropped(b) ? "已弃读" : b.status}`,
-        `时长：${b.duration || "-"}`,
-        b.readDays ? `共读 ${escapeHtml(String(b.readDays))} 天` : "",
-        ...dateDetailParts
-      ].filter(Boolean);
+
+      const scoreMain = (edit.myScore !== "" && edit.myScore !== undefined)
+        ? `我的 ${Number(edit.myScore).toFixed(1)}`
+        : (edit.douban ? `豆瓣 ${escapeHtml(edit.douban)}` : "未评分");
+      const scoreSub = (edit.myScore !== "" && edit.myScore !== undefined && edit.douban)
+        ? `豆瓣 ${escapeHtml(edit.douban)}`
+        : (b.wereadRating ? `微信推荐 ${escapeHtml(b.wereadRating)}` : "点右上编辑可评分");
 
       headerEl.innerHTML = `
         <div class="book-flex">
           ${renderCoverHtml(b, true)}
           <div style="flex: 1; min-width: 0;">
-            <div class="between" style="gap:8px; flex-wrap:wrap;">
-              <h2 style="margin:0;">${escapeHtml(b.title)}</h2>
-              <div class="row" style="gap:6px;">
-                <button type="button" class="link-pill" style="border:none;cursor:pointer;" onclick="openBookInWeRead('${escAttr(b.title)}')">${isMobileClient() ? "📱 微信读书" : "微信读书 ↗"}</button>
-                <button type="button" class="link-pill" style="border:none;cursor:pointer;" onclick="openBookInDouban('${escAttr(b.title)}')">${isMobileClient() ? "📱 豆瓣评分" : "豆瓣 ↗"}</button>
-              </div>
+            <div style="font-size: 17px; font-weight: 800; color: #0f172a; line-height: 1.38; overflow-wrap: break-word;">${statusBadge}${escapeHtml(b.title)}</div>
+            <div class="muted" style="margin-top: 5px; line-height: 1.5; font-size: 12.5px;">${metaLine1Parts.join(" · ") || "未知作者"}</div>
+            <div class="muted" style="margin-top: 3px; font-size: 12px;">${dateDetailParts.join(" · ")}</div>
+            <div class="row" style="gap: 6px; margin-top: 10px;">
+              <button type="button" class="link-pill" style="border:none; cursor:pointer; min-height: 32px; padding: 5px 11px; font-weight: 600;" onclick="openBookInWeRead('${escAttr(b.title)}')">${isMobileClient() ? "📱 微信读书" : "微信读书 ↗"}</button>
+              <button type="button" class="link-pill" style="border:none; cursor:pointer; min-height: 32px; padding: 5px 11px; font-weight: 600;" onclick="openBookInDouban('${escAttr(b.title)}')">${isMobileClient() ? "📱 豆瓣评分" : "豆瓣 ↗"}</button>
             </div>
-            <div class="muted" style="margin-top:6px; line-height:1.55;">
-              ${metaLine1Parts.join(" · ")}
-            </div>
-            <div class="muted" style="margin-top:4px; line-height:1.55;">
-              ${metaLine2Parts.join(" · ")}
-            </div>
-            <div class="row" style="margin-top:10px; gap:14px; flex-wrap:wrap;">
-              <span class="muted">全书字数：<b>${edit.words || "未填"}</b> 万字</span>
-              <span class="muted">已读：<b>${readWordsWan.toFixed(1)} 万字</b>${progress !== "" ? ` (${progress}%)` : ""}</span>
-              <span class="muted">✏️ 划线：<b>${hCount}</b> · 💭 想法：<b>${tCount}</b></span>
-              ${b.wereadRating ? `<span class="muted">微信读书推荐值：<b>${escapeHtml(b.wereadRating)}</b>${b.wereadRatingCount ? ` (${escapeHtml(String(b.wereadRatingCount))}人)` : ""}</span>` : ""}
-              <span class="muted">我的评分：<b>${(edit.myScore !== "" && edit.myScore !== undefined) ? Number(edit.myScore).toFixed(1) : "未评"}</b>${(edit.myScore !== "" && edit.myScore !== undefined) ? ` <span class="star-rating" style="font-size:14px;">★★★★★<span class="star-fill" style="width:${myStarPct}%;">★★★★★</span></span>` : ""}</span>
-              ${edit.douban ? `<span class="muted">豆瓣：<b>${escapeHtml(edit.douban)}</b> <span class="star-rating" style="font-size:14px;">★★★★★<span class="star-fill" style="width:${starPct}%;">★★★★★</span></span></span>` : ""}
-            </div>
-            ${b.intro ? `<details style="margin-top:8px; font-size:12.5px; color:#475569;"><summary style="cursor:pointer; font-weight:600; color:#4338ca;">📖 书籍简介</summary><div style="margin-top:4px; line-height:1.65; white-space:pre-wrap; color:#334155;">${escapeHtml(b.intro)}</div></details>` : ""}
           </div>
         </div>
+        <div class="detail-stats-grid">
+          <div class="detail-stat-tile">
+            <div class="detail-stat-k">阅读进度</div>
+            <div class="detail-stat-v">${pctNum !== null ? `${pctNum}%` : `${readWordsWan.toFixed(1)} 万字`}</div>
+            <div class="detail-stat-sub">已读 ${readWordsWan.toFixed(1)} 万${edit.words ? ` / ${escapeHtml(String(edit.words))} 万` : "字"}</div>
+          </div>
+          <div class="detail-stat-tile">
+            <div class="detail-stat-k">阅读时长</div>
+            <div class="detail-stat-v">${escapeHtml(b.duration || "-")}</div>
+            <div class="detail-stat-sub">${b.readDays ? `共读 ${escapeHtml(String(b.readDays))} 天` : "累计阅读"}</div>
+          </div>
+          <div class="detail-stat-tile">
+            <div class="detail-stat-k">划线与想法</div>
+            <div class="detail-stat-v">${hCount} 条划线</div>
+            <div class="detail-stat-sub">${tCount} 条个人想法</div>
+          </div>
+          <div class="detail-stat-tile">
+            <div class="detail-stat-k">评价参考</div>
+            <div class="detail-stat-v">${scoreMain}</div>
+            <div class="detail-stat-sub">${scoreSub}</div>
+          </div>
+        </div>
+        ${b.intro ? `<details class="detail-intro-fold"><summary>📖 查看书籍简介</summary><div style="margin-top:6px; line-height:1.65; white-space:pre-wrap; color:#334155;">${escapeHtml(b.intro)}</div></details>` : ""}
       `;
 
       const bookNotes = notes.filter((n) => n.book === b.title);
@@ -8473,21 +8805,19 @@
       // 书籍评价卡片（放在划线/想法笔记上方，可随时编辑）
       const reviewText = (edit.review || "").trim();
       const reviewCard = document.createElement("div");
-      reviewCard.className = "organized-item";
-      reviewCard.style.background = "#f9fafb";
-      reviewCard.style.borderColor = "#e5e7eb";
-      reviewCard.style.marginBottom = "14px";
+      reviewCard.className = "detail-note-card";
+      reviewCard.style.background = "#f8fafc";
       reviewCard.innerHTML = `
-        <div class="between" style="margin-bottom: 6px;">
-          <span style="font-weight: 600; font-size: 14px;">📝 我的书评与评价</span>
-          <button type="button" class="ghost" style="padding: 3px 10px; font-size: 12px;" id="editReviewToggleBtn" onclick="toggleBookReviewEdit()">✏️ 编辑评价</button>
+        <div class="between" style="margin-bottom: 8px;">
+          <span style="font-weight: 700; font-size: 14px; color: #0f172a;">✍️ 我的书评与读后感</span>
+          <button type="button" class="vault-subtle-btn" id="editReviewToggleBtn" onclick="toggleBookReviewEdit()">✏️ 编辑评价</button>
         </div>
-        <div id="bookReviewDisplay" data-dbl-action="book-review" data-dbl-id="book-review" data-dbl-field="review" style="white-space: pre-wrap; line-height: 1.65; font-size: 14px; cursor: text; color: ${reviewText ? "#1f2937" : "#9ca3af"};">${reviewText ? escapeHtml(reviewText) : "还没有写下对这本书的评价，点击右上角「编辑评价」记录你的感受吧。"}</div>
-        <div id="bookReviewEditor" class="hidden" style="margin-top: 6px;">
+        <div id="bookReviewDisplay" data-dbl-action="book-review" data-dbl-id="book-review" data-dbl-field="review" style="white-space: pre-wrap; line-height: 1.68; font-size: 14px; cursor: text; color: ${reviewText ? "#1f2937" : "#94a3b8"};">${reviewText ? escapeHtml(reviewText) : "还没有写下对这本书的评价，点击右上角「编辑评价」记录你的感受吧。"}</div>
+        <div id="bookReviewEditor" class="hidden" style="margin-top: 8px;">
           <textarea id="bookReviewTextarea" placeholder="写下你对这本书的整体评价、收获或推荐理由（输入完点击别处自动保存）..." style="min-height: 90px;" onblur="autoSaveBookReviewOnBlur('${escAttr(title)}')">${escapeHtml(edit.review || "")}</textarea>
           <div class="row" style="margin-top: 8px; gap: 8px; justify-content: flex-end;">
-            <button type="button" class="ghost" style="padding: 4px 12px; font-size: 13px;" onclick="toggleBookReviewEdit(false)">取消</button>
-            <button type="button" style="padding: 5px 14px; font-size: 13px;" onclick="saveBookReview('${escAttr(b.title)}')">保存评价</button>
+            <button type="button" class="ghost" style="padding: 6px 12px; font-size: 13px;" onclick="toggleBookReviewEdit(false)">取消</button>
+            <button type="button" style="padding: 6px 14px; font-size: 13px;" onclick="saveBookReview('${escAttr(b.title)}')">保存评价</button>
           </div>
         </div>
       `;
@@ -8496,6 +8826,8 @@
       if (!bookNotes.length) {
         const emptyDiv = document.createElement("div");
         emptyDiv.className = "muted";
+        emptyDiv.style.textAlign = "center";
+        emptyDiv.style.padding = "16px 8px";
         emptyDiv.textContent = "这本书暂无导出划线或想法。";
         notesEl.appendChild(emptyDiv);
         return;
@@ -8503,26 +8835,28 @@
 
       bookNotes.forEach((n) => {
         const ne = noteEdits[n.id] || { tags: [], extra: "" };
-        const tagsHtml = (ne.tags || []).map((t) => `<span class="tag-btn active" style="font-size:12px;">${t}</span>`).join(" ");
+        const tagsHtml = (ne.tags || []).map((t) => `<span class="tag-btn active" style="font-size:11.5px; padding:2px 8px;">${escapeHtml(t)}</span>`).join(" ");
         const item = document.createElement("div");
-        item.className = "organized-item";
+        item.className = "detail-note-card";
         item.dataset.dblAction = "note-edit";
         item.dataset.dblId = escAttr(n.id);
         item.innerHTML = `
-          <div class="between">
-            <span class="muted" style="font-weight:600;">${escapeHtml(n.chapter || "正文")}</span>
-            <div class="row" style="gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+          <div class="between" style="gap: 6px;">
+            <span class="muted" style="font-weight: 600; font-size: 12.5px;">${escapeHtml(n.chapter || "正文")}</span>
+            <div class="row" style="gap: 5px; justify-content: flex-end;">
               ${renderNoteLinkedBadgeHtml(n.id)}
               ${tagsHtml}
-              <button type="button" class="ghost" style="padding:3px 7px; font-size:12px;" onclick=\"openAttachZettelModal('${escAttr(n.id)}')\">📎 挂入</button>
-              <button type="button" class="ghost" style="padding:3px 7px; font-size:12px;" onclick=\"openZettelFromNote('${escAttr(n.id)}')\">🧬 提炼</button>
-              <button class="danger-ghost" onclick=\"deleteNoteById('${escAttr(n.id)}')\">🗑️</button>
             </div>
           </div>
-          <div class="quote-box" style="margin:8px 0;">${escapeHtml(n.quote)}</div>
+          <div class="quote-box">${escapeHtml(n.quote)}</div>
           ${n.thought ? `<div class="thought-box">💭 当时想法${n.thoughtCreatedAt ? `<span class="thought-time-badge">🕒 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}：${escapeHtml(n.thought)}</div>` : ""}
-          ${ne.extra ? `<div class="muted" style="color:#1d4ed8;">✍️ 整理备注：${escapeHtml(ne.extra)}</div>` : ""}
+          ${ne.extra ? `<div class="muted" style="color: #1d4ed8; font-size: 13px; margin-bottom: 6px;">✍️ 整理备注：${escapeHtml(ne.extra)}</div>` : ""}
           ${(n.createdAt || n.thoughtCreatedAt) ? `<div class="card-time-meta">${n.createdAt ? `<span>🕒 划线 ${escapeHtml(n.createdAt)}</span>` : ""}${n.thoughtCreatedAt && n.thoughtCreatedAt !== n.createdAt ? `<span>💭 想法 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}</div>` : ""}
+          <div class="review-slide-footer">
+            <button type="button" class="review-act-primary" onclick="openZettelFromNote('${escAttr(n.id)}')">🧬 提炼永久卡</button>
+            <button type="button" class="review-act-secondary" onclick="openAttachZettelModal('${escAttr(n.id)}')">📎 挂入</button>
+            <button type="button" class="review-act-danger" onclick="deleteNoteById('${escAttr(n.id)}')" title="删除该划线" aria-label="删除划线">🗑️</button>
+          </div>
         `;
         notesEl.appendChild(item);
       });
