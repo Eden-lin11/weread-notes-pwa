@@ -2122,9 +2122,514 @@
       gap: 8px;
       padding-right: 2px;
     }
+
+    /* === v2.2 卢曼卡片笔记盒改版：方案 C 紧凑知识大纲 + 方案 B 横向看板胶囊 === */
+    #tabVault.vault-shell-card {
+      padding: 14px 14px 16px;
+      border-radius: 16px;
+    }
+    .vault-overview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .vault-overview-count {
+      font-size: 12.5px;
+      color: #64748b;
+      font-weight: 500;
+      min-width: 0;
+      overflow-wrap: break-word;
+    }
+    .vault-overview-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .vault-subtle-btn {
+      padding: 5px 10px;
+      min-height: 32px;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .vault-subtle-btn:hover {
+      background: #eef2ff;
+      border-color: #c7d2fe;
+      color: #3730a3;
+    }
+
+    /* 方案 C 横向胶囊子标签 */
+    #tabVault .vault-mode-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 0 12px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    #tabVault .vault-mode-tabs::-webkit-scrollbar { display: none; }
+    #tabVault .vault-mode-btn {
+      flex: 0 0 auto;
+      padding: 7px 13px;
+      min-height: 36px;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    #tabVault .vault-mode-btn.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+
+    /* 方案 B 横向滑动整理看板胶囊 */
+    #weeklyPipelineBar.pipeline-bar {
+      display: block;
+      padding: 0;
+      margin: 0 0 12px;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+    }
+    .vault-kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+    .vault-kpi-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #64748b;
+    }
+    .vault-kpi-draft-btn {
+      padding: 3px 9px;
+      min-height: 28px;
+      border-radius: 999px;
+      border: 1px solid #fde68a;
+      background: #fffbeb;
+      color: #92400e;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .vault-kpi-draft-btn.empty {
+      border-color: #e2e8f0;
+      background: #f8fafc;
+      color: #64748b;
+    }
+    .vault-kpi-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding: 2px 1px 4px;
+    }
+    .vault-kpi-strip::-webkit-scrollbar { display: none; }
+    .vault-kpi-card {
+      flex: 0 0 auto;
+      min-width: 94px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #0f172a;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .vault-kpi-card:hover {
+      border-color: #93c5fd;
+    }
+    .vault-kpi-card:active {
+      transform: scale(0.98);
+    }
+    .vault-kpi-card.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
+    }
+    .vault-kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .vault-kpi-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .vault-kpi-card.active .vault-kpi-dot {
+      background: #ffffff !important;
+    }
+    .vault-kpi-num {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .vault-kpi-label {
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+    .vault-kpi-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+    .vault-kpi-card.active .vault-kpi-sub {
+      color: #dbeafe;
+    }
+    .vault-kpi-done-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* 方案 C 精简搜索 + 排序抽屉 + 新建行 */
+    .vault-c-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 10px;
+    }
+    .vault-c-search-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 0 11px;
+      min-height: 40px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .vault-c-search-wrap:focus-within {
+      background: #ffffff;
+      border-color: #6366f1;
+    }
+    .vault-c-search-wrap input {
+      width: 100%;
+      min-width: 0;
+      border: none !important;
+      background: transparent !important;
+      padding: 8px 0 !important;
+      font-size: 13.5px !important;
+      color: #0f172a;
+      outline: none;
+    }
+    .vault-c-tool-btn {
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #334155;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .vault-c-tool-btn.open {
+      background: #eef2ff;
+      border-color: #a5b4fc;
+      color: #3730a3;
+    }
+    .vault-c-add-btn {
+      min-height: 40px;
+      padding: 0 13px;
+      border-radius: 12px;
+      border: none;
+      background: #4f46e5;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .vault-c-drawer {
+      margin: -2px 0 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .vault-active-filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 0 0 10px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      font-size: 12.5px;
+      color: #312e81;
+      font-weight: 600;
+    }
+    .vault-outline-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 2px 2px 8px;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .vault-outline-link-btn {
+      background: transparent;
+      border: none;
+      padding: 4px 8px;
+      min-height: 30px;
+      border-radius: 8px;
+      color: #4f46e5;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .vault-outline-link-btn:hover {
+      background: #eef2ff;
+    }
+
+    /* 方案 C 紧凑树状大纲列表 */
+    .zettel-outline-list {
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+    .zettel-card.outline-row {
+      margin: 0;
+      border: none;
+      border-left: none;
+      border-radius: 0;
+      border-bottom: 1px solid #f1f5f9;
+      padding: 12px 14px;
+      background: #ffffff;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+    .zettel-card.outline-row:last-child {
+      border-bottom: none;
+    }
+    .zettel-card.outline-row:hover {
+      background: #f8fafc;
+    }
+    .zettel-card.outline-row.is-expanded {
+      background: #f8faff;
+      border-bottom-color: #e2e8f0;
+    }
+    .zettel-card.outline-row.seed-card {
+      border: none;
+      border-bottom: 1px dashed #fcd34d;
+      background: #fffdf5;
+    }
+    .zettel-card.outline-row.seed-card.is-expanded {
+      background: #fffbeb;
+    }
+    .outline-tree-rail {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1.5px;
+      background: #e2e8f0;
+      pointer-events: none;
+    }
+    .outline-tree-branch {
+      position: absolute;
+      top: 22px;
+      width: 10px;
+      height: 1.5px;
+      background: #cbd5e1;
+      pointer-events: none;
+    }
+    .outline-row-inner {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .outline-code-col {
+      flex-shrink: 0;
+      padding-top: 2px;
+    }
+    .outline-code-col .zettel-code-badge {
+      margin-right: 0;
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .outline-row.seed-card .outline-code-col .zettel-code-badge {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px dashed #f59e0b;
+    }
+    .outline-main-col {
+      flex: 1;
+      min-width: 0;
+    }
+    .outline-title-line {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .outline-title-line .card-full-title {
+      font-size: 15px;
+      line-height: 1.42;
+      overflow-wrap: break-word;
+    }
+    .outline-right-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .outline-chevron {
+      font-size: 12px;
+      color: #94a3b8;
+      padding: 2px 4px;
+      line-height: 1;
+      user-select: none;
+    }
+    .outline-preview {
+      margin-top: 4px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #64748b;
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      overflow-wrap: break-word;
+    }
+    .outline-meta-line {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .outline-meta-sep {
+      color: #cbd5e1;
+      user-select: none;
+    }
+    .outline-meta-seed {
+      color: #b45309;
+      font-weight: 700;
+    }
+    .outline-meta-orphan {
+      color: #be123c;
+      font-weight: 600;
+    }
+    .outline-expanded-body {
+      margin-top: 8px;
+    }
+    .outline-actions-bar {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .outline-act-primary {
+      min-height: 36px;
+      padding: 6px 13px;
+      border-radius: 9px;
+      border: none;
+      background: #4f46e5;
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .outline-act-primary.seed {
+      background: #d97706;
+    }
+    .outline-act-secondary {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .outline-act-secondary:hover {
+      background: #eef2ff;
+      border-color: #a5b4fc;
+      color: #3730a3;
+    }
+    .outline-act-danger {
+      margin-left: auto;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .outline-act-danger:hover {
+      color: #dc2626;
+      background: #fef2f2;
+    }
   </style>
   <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#2563eb" />
   <link rel="apple-touch-icon" href="./icon-192.svg" />
 </head>
 <body>
@@ -2353,24 +2858,21 @@
   </div>
 
   <!-- 页面 4：卡片笔记库与整理本 -->
-  <div id="tabVault" class="card hidden">
-    <div class="between" style="gap: 8px;">
-      <div>
-        <h2 style="margin: 0;">🗂️ 卢曼卡片笔记盒</h2>
-        <div class="muted" id="vaultCount" style="margin-top: 2px;"></div>
-      </div>
-      <div class="row" style="gap: 6px;">
-        <button type="button" class="help-chip-btn" onclick="openHelpGuide('workflow')">📖 使用手册</button>
-        <button type="button" class="secondary" onclick="exportZettelKnowledgeBaseMd()" style="padding: 6px 10px; font-size: 12px;" title="导出含文件夹、YAML属性与真实双链的 Obsidian 知识库 (.zip)">📦 导出知识库</button>
+  <div id="tabVault" class="card vault-shell-card hidden">
+    <div class="vault-overview-bar">
+      <div class="vault-overview-count" id="vaultCount"></div>
+      <div class="vault-overview-actions">
+        <button type="button" class="vault-subtle-btn" onclick="exportZettelKnowledgeBaseMd()" title="导出含文件夹、YAML属性与真实双链的 Obsidian 知识库 (.zip)">📦 导出知识库</button>
       </div>
     </div>
 
-    <div class="vault-mode-tabs">
-      <button type="button" class="vault-mode-btn active" id="vaultModeZetBtn" onclick="switchVaultMode('zettel')">🧬 永久卡片盒 <span id="zettelCountBadge"></span></button>
-      <button type="button" class="vault-mode-btn" id="vaultModeMocBtn" onclick="switchVaultMode('moc')">🗺️ 主题索引 <span id="mocCountBadge"></span></button>
-      <button type="button" class="vault-mode-btn" id="vaultModeGraphBtn" onclick="switchVaultMode('graph')">🕸️ 关系图谱</button>
-      <button type="button" class="vault-mode-btn" id="vaultModeLitBtn" onclick="switchVaultMode('lit')">📚 书摘整理</button>
+    <div class="vault-mode-tabs" role="tablist" aria-label="卡片笔记盒视图切换">
+      <button type="button" class="vault-mode-btn active" id="vaultModeZetBtn" onclick="switchVaultMode('zettel')">永久卡 <span id="zettelCountBadge"></span></button>
+      <button type="button" class="vault-mode-btn" id="vaultModeMocBtn" onclick="switchVaultMode('moc')">主题索引 <span id="mocCountBadge"></span></button>
+      <button type="button" class="vault-mode-btn" id="vaultModeGraphBtn" onclick="switchVaultMode('graph')">关系图谱</button>
+      <button type="button" class="vault-mode-btn" id="vaultModeLitBtn" onclick="switchVaultMode('lit')">书摘整理</button>
     </div>
+
     <div id="weeklyPipelineBar" class="pipeline-bar"></div>
 
     <div id="vaultLitSection" class="hidden">
@@ -2395,22 +2897,39 @@
     </div>
 
     <div id="vaultZettelSection">
-      <div class="row" style="margin: 10px 0 10px; gap: 8px;">
-        <input type="text" id="zettelSearch" placeholder="搜索编号、观点标题、书目或正文..." oninput="renderZettelBox()" style="flex: 1;" />
-        <button type="button" class="ghost" id="zettelDraftBoxBtn" onclick="toggleZettelDraftBox()" style="padding: 8px 10px; font-size: 13px;">📝 草稿箱 <span id="zettelDraftCountBadge"></span></button>
-        <button type="button" onclick="openZettelModal()" style="padding: 8px 12px; font-size: 13px;">＋ 新建永久卡</button>
+      <div class="vault-c-toolbar">
+        <div class="vault-c-search-wrap">
+          <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
+          <input type="text" id="zettelSearch" placeholder="搜索编号、观点或书名..." oninput="renderZettelBox()" />
+        </div>
+        <button type="button" class="vault-c-tool-btn" id="zettelToolsToggleBtn" onclick="toggleZettelToolsDrawer()" aria-expanded="false" aria-controls="zettelToolsDrawer">排序 ▾</button>
+        <button type="button" class="vault-c-add-btn" onclick="openZettelModal()" aria-label="新建永久卡">＋ 新建</button>
       </div>
-      <div id="zettelDraftsDrawer" class="hidden" style="margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: #fefce8; border: 1px solid #fde047;"></div>
+
+      <div id="zettelToolsDrawer" class="vault-c-drawer hidden">
+        <div id="zettelSortBar" class="sort-bar" style="margin: 0 0 8px;"></div>
+        <div class="between" style="gap: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;">
+          <div id="zettelFilterBar" class="filter-pills-bar" style="margin: 0;"></div>
+          <button type="button" class="help-chip-btn" onclick="openHelpGuide('zettel')">ⓘ 卡片法说明</button>
+        </div>
+      </div>
+
+      <div id="zettelDraftsDrawer" class="hidden" style="margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: #fefce8; border: 1px solid #fde047;"></div>
       <div id="seedReminderBanner" class="v2-banner seed-warn hidden"></div>
       <div id="mocEmergenceBanner" class="v2-banner moc-emerge hidden"></div>
-      <div id="zettelFilterBar" class="filter-pills-bar"></div>
-      <div id="zettelSortBar" class="sort-bar"></div>
-      <div class="between" style="margin-bottom: 8px; gap: 6px;">
-        <span class="muted" style="font-size: 12px;">双击标题或正文直达编辑 · 点父卡可折叠子卡</span>
-        <div class="row" style="gap: 5px; flex-shrink: 0;">
-          <button type="button" class="secondary hidden" id="zettelBatchMocBtn" style="padding: 3px 8px; font-size: 11px;" onclick="createMocFromFilteredZettels()">🗺️ 归纳为主题卡</button>
-          <button type="button" class="ghost" id="zettelFoldAllBtn" style="padding: 3px 8px; font-size: 11px;" onclick="toggleFoldAllZettels()">折叠子卡</button>
-          <button type="button" class="help-chip-btn" onclick="openHelpGuide('zettel')">ⓘ 说明</button>
+
+      <div id="zettelActiveFilterBanner" class="vault-active-filter-bar hidden">
+        <span id="zettelActiveFilterText"></span>
+        <div class="row" style="gap: 6px;">
+          <button type="button" class="secondary hidden" id="zettelBatchMocBtn" style="padding: 4px 9px; font-size: 12px;" onclick="createMocFromFilteredZettels()">🗺️ 归纳为主题卡</button>
+          <button type="button" class="vault-outline-link-btn" style="padding: 3px 8px;" onclick="clearZettelActiveFilter()">清除筛选 ✕</button>
+        </div>
+      </div>
+
+      <div class="vault-outline-head">
+        <span>点击卡片展开详情与操作 · 双击直达编辑</span>
+        <div class="row" style="gap: 4px; flex-shrink: 0;">
+          <button type="button" class="vault-outline-link-btn" id="zettelFoldAllBtn" onclick="toggleFoldAllZettels()">折叠子卡</button>
         </div>
       </div>
       <div id="zettelList"></div>
@@ -3973,50 +4492,76 @@
     function renderWeeklyPipeline() {
       const box = document.getElementById("weeklyPipelineBar");
       if (!box) return;
+      const totalCnt = (zettelCards || []).length;
       const seedCnt = (zettelCards || []).filter((c) => !!c.isSeed).length;
       const draftCnt = (zettelDrafts || []).length;
       const pendingCnt = countPendingConvertNotes();
       const orphanCnt = (zettelCards || []).filter((c) => getZettelLinkCount(c) === 0).length;
       const unindexedCnt = (zettelCards || []).filter((c) => !isZettelInAnyMoc(c)).length;
-      const allZero = (seedCnt + draftCnt + pendingCnt + orphanCnt + unindexedCnt) === 0 && zettelCards.length > 0;
-      const cls = (n) => (n > 0 ? "has-todo" : "zero");
+      const trunkCnt = (zettelCards || []).filter((c) => !c.parentCode).length;
+      const allZero = (seedCnt + draftCnt + pendingCnt + orphanCnt + unindexedCnt) === 0 && totalCnt > 0;
+
+      const curFilter = (appPrefs && appPrefs.zettelFilter) || "all";
+      const isZettel = typeof currentVaultMode === "undefined" || currentVaultMode === "zettel";
+      const isLitPending = typeof currentVaultMode !== "undefined" && currentVaultMode === "lit" && document.getElementById("vaultTagFilter")?.value === "PENDING_CONVERT";
+
+      const items = [
+        { key: "all", label: "全部卡片", sub: `${trunkCnt} 主干`, count: totalCnt, dot: "#2563eb", active: isZettel && curFilter === "all" },
+        { key: "seeds", label: "雏形待完善", sub: seedCnt > 0 ? "需补充" : "已清零", count: seedCnt, dot: "#f59e0b", active: isZettel && curFilter === "seed" },
+        { key: "pending", label: "待转化书摘", sub: pendingCnt > 0 ? "待提炼" : "已清零", count: pendingCnt, dot: "#6366f1", active: isLitPending },
+        { key: "orphan", label: "孤立未连", sub: orphanCnt > 0 ? "补双链" : "已清零", count: orphanCnt, dot: "#e11d48", active: isZettel && curFilter === "orphan" },
+        { key: "unindexed", label: "未归主题", sub: unindexedCnt > 0 ? "待归类" : "已清零", count: unindexedCnt, dot: "#0d9488", active: isZettel && curFilter === "unindexed" },
+        { key: "trunk", label: "主干父卡", sub: "知识脉络", count: trunkCnt, dot: "#7c3aed", active: isZettel && curFilter === "trunk" }
+      ];
+
       box.innerHTML = `
-        <span class="pipeline-title">🧹 每周 10 分钟流水线：</span>
-        <button type="button" class="pipeline-step ${cls(seedCnt)}" onclick="jumpWeeklyPipeline('seeds')">🌱 雏形卡 (${seedCnt})</button>
-        <span class="pipeline-arrow">→</span>
-        <button type="button" class="pipeline-step ${cls(draftCnt)}" onclick="jumpWeeklyPipeline('drafts')">📝 闪念草稿 (${draftCnt})</button>
-        <span class="pipeline-arrow">→</span>
-        <button type="button" class="pipeline-step ${cls(pendingCnt)}" onclick="jumpWeeklyPipeline('pending')">⏳ 待转化书摘 (${pendingCnt})</button>
-        <span class="pipeline-arrow">→</span>
-        <button type="button" class="pipeline-step ${cls(orphanCnt)}" onclick="jumpWeeklyPipeline('orphan')">🏝️ 孤立卡 (${orphanCnt})</button>
-        <span class="pipeline-arrow">→</span>
-        <button type="button" class="pipeline-step ${cls(unindexedCnt)}" onclick="jumpWeeklyPipeline('unindexed')">📂 未归主题 (${unindexedCnt})</button>
-        ${allZero ? `<span style="margin-left:auto;font-size:11.5px;color:#15803d;font-weight:700;">✨ 本周待办已清零</span>` : ""}
+        <div class="vault-kpi-head">
+          <span class="vault-kpi-title">本周整理看板（点卡片快速筛选）</span>
+          <div class="row" style="gap: 6px; flex-shrink: 0;">
+            ${allZero ? `<span class="vault-kpi-done-pill">✨ 待办已清零</span>` : ""}
+            <button type="button" id="zettelDraftBoxBtn" class="vault-kpi-draft-btn ${draftCnt === 0 ? "empty" : ""}" onclick="jumpWeeklyPipeline('drafts')">📝 草稿箱 <span id="zettelDraftCountBadge">${draftCnt ? `(${draftCnt})` : ""}</span></button>
+          </div>
+        </div>
+        <div class="vault-kpi-strip" role="region" aria-label="本周整理看板指标卡" tabindex="0">
+          ${items.map((it) => `
+            <button type="button" class="vault-kpi-card ${it.active ? "active" : ""}" onclick="jumpWeeklyPipeline('${it.key}')" aria-pressed="${it.active ? "true" : "false"}">
+              <div class="vault-kpi-top">
+                <span class="vault-kpi-dot" style="background: ${it.dot};"></span>
+                <span class="vault-kpi-num">${it.count}</span>
+              </div>
+              <div class="vault-kpi-label">${it.label}</div>
+              <div class="vault-kpi-sub">${it.sub}</div>
+            </button>
+          `).join("")}
+        </div>
       `;
     }
 
     function jumpWeeklyPipeline(step) {
-      if (step === "seeds") {
+      if (step === "all") {
+        switchVaultMode("zettel");
+        setZettelFilter("all");
+      } else if (step === "seeds") {
         switchVaultMode("zettel");
         setZettelFilter("seed");
       } else if (step === "drafts") {
         switchVaultMode("zettel");
-        const drawer = document.getElementById("zettelDraftsDrawer");
-        if (drawer) {
-          drawer.classList.remove("hidden");
-          renderZettelDraftsDrawer();
-        }
+        toggleZettelDraftBox();
       } else if (step === "pending") {
         switchVaultMode("lit");
         const sel = document.getElementById("vaultTagFilter");
         if (sel) sel.value = "PENDING_CONVERT";
         renderVault();
+        renderWeeklyPipeline();
       } else if (step === "orphan") {
         switchVaultMode("zettel");
         setZettelFilter("orphan");
       } else if (step === "unindexed") {
         switchVaultMode("zettel");
         setZettelFilter("unindexed");
+      } else if (step === "trunk") {
+        switchVaultMode("zettel");
+        setZettelFilter("trunk");
       }
     }
 
@@ -8527,9 +9072,13 @@
     function jumpToZettelCard(id) {
       closeCardEditorModal();
       switchTab("vault");
-      switchVaultMode("zettel");
+      if (typeof expandedZettelIds !== "undefined") expandedZettelIds.add(id);
+      if (appPrefs && appPrefs.zettelFilter && appPrefs.zettelFilter !== "all") {
+        appPrefs.zettelFilter = "all";
+      }
       const searchEl = document.getElementById("zettelSearch");
-      if (searchEl && searchEl.value) { searchEl.value = ""; renderZettelBox(); }
+      if (searchEl && searchEl.value) searchEl.value = "";
+      switchVaultMode("zettel");
       requestAnimationFrame(() => {
         const el = document.getElementById(`zcard-${id}`);
         if (el) {
@@ -8608,6 +9157,7 @@
       document.getElementById("vaultMocSection").classList.toggle("hidden", mode !== "moc");
       document.getElementById("vaultGraphSection").classList.toggle("hidden", mode !== "graph");
       if (mode === "zettel") renderZettelBox();
+      else if (typeof renderWeeklyPipeline === "function") renderWeeklyPipeline();
       if (mode === "moc") renderMocBox();
       if (mode === "graph") requestAnimationFrame(() => renderZettelGraph(true));
     }
@@ -9637,6 +10187,31 @@
       if (typeof updateVaultOverviewCount === "function") updateVaultOverviewCount();
     }
 
+    function toggleZettelToolsDrawer() {
+      const drawer = document.getElementById("zettelToolsDrawer");
+      const btn = document.getElementById("zettelToolsToggleBtn");
+      if (!drawer || !btn) return;
+      const isOpening = drawer.classList.contains("hidden");
+      drawer.classList.toggle("hidden", !isOpening);
+      btn.classList.toggle("open", isOpening);
+      btn.setAttribute("aria-expanded", isOpening ? "true" : "false");
+    }
+
+    function clearZettelActiveFilter() {
+      const searchEl = document.getElementById("zettelSearch");
+      if (searchEl) searchEl.value = "";
+      setZettelFilter("all");
+    }
+
+    function onZettelRowClick(event, id) {
+      if (event && event.target && event.target.closest("button, a, input, select, textarea, .zettel-link-pill, .expand-toggle-btn")) {
+        return;
+      }
+      if (expandedZettelIds.has(id)) expandedZettelIds.delete(id);
+      else expandedZettelIds.add(id);
+      renderZettelBox();
+    }
+
     function renderZettelBox() {
       updateZettelBadge();
       updateZettelDraftBadge();
@@ -9647,6 +10222,14 @@
       const curFilter = appPrefs.zettelFilter || "all";
       renderSeedReminderBanner(seedCnt);
       renderMocEmergenceBanner();
+
+      const filterMetaMap = {
+        all: `全部 (${zettelCards.length})`,
+        seed: `🌱 雏形待完善 (${seedCnt})`,
+        orphan: `🏝️ 孤立未连 (${orphanCnt})`,
+        unindexed: `📂 未归主题 (${unindexedCnt})`,
+        trunk: `🌳 主干父卡 (${trunkCnt})`
+      };
       const filterBar = document.getElementById("zettelFilterBar");
       if (filterBar) {
         const filters = [
@@ -9664,6 +10247,12 @@
         { field: "createdAt", label: "创建时间", defaultDir: "desc" }
       ]);
       const zSort = (appPrefs.sorts && appPrefs.sorts.zettel) || { field: "code", dir: "asc" };
+      const toolsBtn = document.getElementById("zettelToolsToggleBtn");
+      if (toolsBtn) {
+        const sortLabelMap = { code: "编号", updatedAt: "编辑", createdAt: "创建" };
+        const arrow = zSort.dir === "asc" ? "↑" : "↓";
+        toolsBtn.textContent = `${sortLabelMap[zSort.field] || "排序"} ${arrow} ▾`;
+      }
       const sortMul = zSort.dir === "asc" ? 1 : -1;
       const isTreeMode = zSort.field === "code" && zSort.dir === "asc" && curFilter === "all";
 
@@ -9686,12 +10275,25 @@
         });
 
       lastFilteredZettelIds = sorted.map((c) => c.id);
+      const activeFilterBanner = document.getElementById("zettelActiveFilterBanner");
+      const activeFilterText = document.getElementById("zettelActiveFilterText");
+      const hasActiveFilter = curFilter !== "all" || tokens.length > 0;
+      if (activeFilterBanner && activeFilterText) {
+        activeFilterBanner.classList.toggle("hidden", !hasActiveFilter);
+        if (hasActiveFilter) {
+          const parts = [];
+          if (curFilter !== "all") parts.push(filterMetaMap[curFilter] || curFilter);
+          if (tokens.length > 0) parts.push(`搜索“${kw}”`);
+          activeFilterText.textContent = `当前筛选：${parts.join(" · ")}（共 ${sorted.length} 张）`;
+        }
+      }
       const batchMocBtn = document.getElementById("zettelBatchMocBtn");
       if (batchMocBtn) {
-        const showBatchMoc = (tokens.length > 0 || curFilter !== "all") && sorted.length >= 2;
+        const showBatchMoc = hasActiveFilter && sorted.length >= 2;
         batchMocBtn.classList.toggle("hidden", !showBatchMoc);
         if (showBatchMoc) batchMocBtn.textContent = `🗺️ 归纳当前 ${sorted.length} 张为主题卡`;
       }
+
       const box = document.getElementById("zettelList");
       if (!box) return;
       renderWeeklyPipeline();
@@ -9719,14 +10321,17 @@
           `;
           return;
         }
-        const emptyMsg = curFilter === "orphan"
-          ? "太棒了！当前没有孤立卡，所有永久卡都已融入知识网络。"
-          : curFilter === "unindexed"
-            ? "所有永久卡都已归入主题索引 (MOC)！"
-            : "还没有匹配的永久卡片。你可以点「＋ 新建永久卡」，或者在随机回顾中提炼你的第一个独立观点。";
-        box.innerHTML = `<div class="muted" style="padding: 8px 0;">${emptyMsg}</div>`;
+        const emptyMsg = curFilter === "seed"
+          ? "太棒了！所有雏形卡都已完善。"
+          : curFilter === "orphan"
+            ? "太棒了！当前没有孤立卡，所有永久卡都已融入知识网络。"
+            : curFilter === "unindexed"
+              ? "所有永久卡都已归入主题索引 (MOC)！"
+              : "还没有匹配的永久卡片。你可以点「＋ 新建」，或者在随机回顾中提炼你的第一个独立观点。";
+        box.innerHTML = `<div class="muted" style="padding: 16px 8px; text-align: center;">${emptyMsg}</div>`;
         return;
       }
+
       // 计算每张卡的子孙数量，支持父卡树状折叠
       const codeParentMap = new Map(zettelCards.map((x) => [x.code, x.parentCode || ""]));
       const hasCollapsedAncestor = (code) => {
@@ -9784,79 +10389,127 @@
         orderedEntries = (isTreeMode ? sorted.filter((c) => !hasCollapsedAncestor(c.code)) : sorted).map((c) => ({ c, depth: 0 }));
       }
 
-      box.innerHTML = orderedEntries.map(({ c, depth }) => {
-        const indentPx = Math.min(48, depth * 16);
+      const rowsHtml = orderedEntries.map(({ c, depth }) => {
+        const indentPx = Math.min(54, depth * 18);
+        const padLeftPx = 14 + indentPx;
         const descCount = countDescendants(c.code);
         const isCollapsed = collapsedZettelCodes.has(c.code);
-        const foldBtn = descCount > 0
-          ? `<button type="button" class="tree-fold-btn" onclick="toggleZettelFold('${escapeHtml(c.code)}')">${isCollapsed ? `▶ 展开 ${descCount} 子卡` : `▼ ${descCount} 子卡`}</button>`
+        const isExpanded = expandedZettelIds.has(c.id);
+        const foldBtn = descCount > 0 && isTreeMode && !tokens.length
+          ? `<button type="button" class="tree-fold-btn" onclick="event.stopPropagation(); toggleZettelFold('${escapeHtml(c.code)}')" title="展开或折叠子卡">${isCollapsed ? `▸ ${descCount}` : `▾ ${descCount}`}</button>`
           : "";
-        const tagsHtml = (c.tags || []).map((t) => `<span class="tag-btn active" style="font-size: 11px; padding: 2px 7px;">#${escapeHtml(t)}</span>`).join(" ");
+
         const allLinkedNoteIds = [];
         [...(c.sourceNoteIds || []), ...(c.links || [])].forEach((nid) => {
           if (notes.some((n) => n.id === nid) && !allLinkedNoteIds.includes(nid)) allLinkedNoteIds.push(nid);
         });
         const srcNote = allLinkedNoteIds.length ? notes.find((n) => n.id === allLinkedNoteIds[0]) : null;
         const lrMap = c.linkReasons || {};
-        const srcHtml = allLinkedNoteIds.length
-          ? `<div class="zettel-source-stack" style="margin-top:8px;margin-bottom:6px;">${allLinkedNoteIds.map((nid) => {
-              const sn = notes.find((n) => n.id === nid);
-              if (!sn) return "";
-              const rTxt = lrMap[nid] ? `<div class="muted" style="font-size:11px;margin-top:3px;">🔗 关联理由：${escapeHtml(lrMap[nid])}</div>` : "";
-              return `<div class="zettel-source-item" style="padding:7px 9px;font-size:12.5px;">
-                <div style="font-weight:700;font-size:11.5px;color:#92400e;margin-bottom:2px;">📖 书摘来源</div>
-                ${renderExpandableTextHtml(formatNoteSource(sn, { contentFirst: true }), 92, "color:#78350f;line-height:1.5;")}
-                ${rTxt}
-              </div>`;
-            }).join("")}</div>`
-          : (c.sourceBook ? `<div class="muted" data-dbl-field="sourceBook" style="font-size: 12px; margin-top: 6px;">📖 来源书目：《${escapeHtml(c.sourceBook)}》</div>` : "");
-        const outLinks = (c.links || []).map((tid) => {
-          const tz = zettelCards.find((x) => x.id === tid);
-          if (!tz) return "";
-          const reasonHtml = lrMap[tid] ? `<span class="link-reason-text">(${escapeHtml(lrMap[tid])})</span>` : "";
-          return `<span class="zettel-link-pill${tz.isSeed ? " seed-pill" : ""}" onclick="openCardPreview('zettel', '${escAttr(tz.id)}', true)">↗ ${tz.isSeed ? "🌱 " : ""}${escapeHtml(tz.code)} ${escapeHtml((tz.title || tz.body || "").slice(0, 12))}${reasonHtml}</span>`;
-        }).filter(Boolean);
-        const backLinks = zettelCards
-          .filter((x) => x.id !== c.id && (x.links || []).includes(c.id))
-          .map((x) => {
-            const br = (x.linkReasons && x.linkReasons[c.id]) ? `<span class="link-reason-text">(${escapeHtml(x.linkReasons[c.id])})</span>` : "";
-            return `<span class="zettel-link-pill backlink${x.isSeed ? " seed-pill" : ""}" onclick="openCardPreview('zettel', '${escAttr(x.id)}', true)">↩ ${x.isSeed ? "🌱 " : ""}${escapeHtml(x.code)} ${escapeHtml((x.title || x.body || "").slice(0, 12))}${br}</span>`;
-          });
-        const linksHtml = (outLinks.length || backLinks.length)
-          ? `<div class="row" style="margin-top: 8px; gap: 5px;">${outLinks.join("")}${backLinks.join("")}</div>`
+        const totalLinkCount = getZettelLinkCount(c);
+        const bookLabel = srcNote?.book || c.sourceBook || "";
+        const shortDate = (c.updatedAt || c.createdAt || "").slice(5, 10);
+
+        const guideLinesHtml = depth > 0
+          ? `<span class="outline-tree-rail" style="left: ${14 + Math.max(0, indentPx - 12)}px;"></span><span class="outline-tree-branch" style="left: ${14 + Math.max(0, indentPx - 12)}px;"></span>`
           : "";
-        const rolePill = c.isSeed
-          ? `<span class="seed-badge">🌱 雏形待完善</span>`
-          : (c.parentCode
-            ? `<span class="zettel-role-pill">🌿 衍生自 ${escapeHtml(c.parentCode)}</span>`
-            : `<span class="zettel-role-pill parent">🌳 主干父卡</span>`);
-        const seedBodyHtml = (!c.body && c.isSeed && srcNote)
-          ? `<div data-dbl-field="body" style="margin-top: 8px; font-size: 13.5px; line-height: 1.6; color: #64748b; font-style: italic; white-space: pre-wrap;">“${escapeHtml(srcNote.quote)}”</div>`
-          : (c.body ? `<div data-dbl-field="body" style="margin-top: 8px; font-size: 14px; line-height: 1.65; color: #374151; white-space: pre-wrap;">${highlightText(c.body, tokens)}</div>` : "");
-        return `<div class="zettel-card${c.isSeed ? " seed-card" : ""}" id="zcard-${escapeHtml(c.id)}" data-dbl-action="zettel" data-dbl-id="${escapeHtml(c.id)}" style="margin-left: ${indentPx}px;">
-          <div class="card-meta-bar">
-            <div class="card-meta-left">
-              <span class="zettel-code-badge" style="margin-right: 0;">${highlightText(c.code, tokens)}</span>
-              ${rolePill}
-              ${foldBtn}
-            </div>
-            <div class="row" style="gap: 4px; flex-shrink: 0;">
-              ${c.isSeed ? `<button type="button" class="secondary" style="padding: 3px 8px; font-size: 12px;" onclick="openZettelModal('${escapeHtml(c.id)}')">✨ 完善</button>` : ""}
-              <button type="button" class="ghost" style="padding: 3px 8px; font-size: 12px;" onclick="openZettelModal('', '${escapeHtml(c.code)}')" title="在此卡片下衍生子卡">＋子卡</button>
-              <button type="button" class="danger-ghost" style="padding: 3px 7px; font-size: 12px;" onclick="deleteZettelCard('${escapeHtml(c.id)}')" title="删除卡片">🗑️</button>
-            </div>
+
+        const previewText = c.body
+          ? highlightText(c.body, tokens)
+          : (srcNote ? `“${highlightText(srcNote.quote || "", tokens)}”` : (c.isSeed ? "尚未填写观点正文，点击下方「去完善」继续补充" : ""));
+
+        const collapsedHtml = `
+          ${previewText ? `<div class="outline-preview" data-dbl-field="body">${previewText}</div>` : ""}
+          <div class="outline-meta-line">
+            ${bookLabel ? `<span style="max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📖 《${escapeHtml(bookLabel)}》</span><span class="outline-meta-sep">·</span>` : ""}
+            <span>🔗 ${totalLinkCount}</span>
+            ${(c.tags || []).slice(0, 2).map((t) => `<span class="outline-meta-sep">·</span><span>#${escapeHtml(t)}</span>`).join("")}
+            ${c.isSeed ? `<span class="outline-meta-sep">·</span><span class="outline-meta-seed">🌱 待完善</span>` : ""}
+            ${totalLinkCount === 0 ? `<span class="outline-meta-sep">·</span><span class="outline-meta-orphan">孤立</span>` : ""}
+            ${shortDate ? `<span style="margin-left: auto; color: #94a3b8; font-size: 11px;">${escapeHtml(shortDate)}</span>` : ""}
           </div>
-          ${srcHtml}
-          <div class="card-full-title" data-dbl-field="title">${highlightText(c.title || "未命名观点", tokens)}</div>
-          ${seedBodyHtml}
-          ${tagsHtml ? `<div class="row" style="margin-top: 8px; gap: 5px;">${tagsHtml}</div>` : ""}
-          ${linksHtml}
-          <div class="card-time-meta">
-            ${c.createdAt ? `<span>创建 ${escapeHtml(c.createdAt)}</span>` : ""}
-            ${c.updatedAt ? `<span>编辑 ${escapeHtml(c.updatedAt)}</span>` : ""}
+        `;
+
+        let expandedHtml = "";
+        if (isExpanded) {
+          const tagsHtml = (c.tags || []).map((t) => `<span class="tag-btn active" style="font-size: 11.5px; padding: 3px 8px;">#${escapeHtml(t)}</span>`).join(" ");
+          const srcHtml = allLinkedNoteIds.length
+            ? `<div class="zettel-source-stack" style="margin-top:8px;margin-bottom:6px;">${allLinkedNoteIds.map((nid) => {
+                const sn = notes.find((n) => n.id === nid);
+                if (!sn) return "";
+                const rTxt = lrMap[nid] ? `<div class="muted" style="font-size:11px;margin-top:3px;">🔗 关联理由：${escapeHtml(lrMap[nid])}</div>` : "";
+                return `<div class="zettel-source-item" style="padding:8px 10px;font-size:12.5px;">
+                  <div style="font-weight:700;font-size:11.5px;color:#92400e;margin-bottom:2px;">📖 书摘来源</div>
+                  ${renderExpandableTextHtml(formatNoteSource(sn, { contentFirst: true }), 110, "color:#78350f;line-height:1.55;")}
+                  ${rTxt}
+                </div>`;
+              }).join("")}</div>`
+            : (c.sourceBook ? `<div class="muted" data-dbl-field="sourceBook" style="font-size: 12px; margin-top: 6px;">📖 来源书目：《${escapeHtml(c.sourceBook)}》</div>` : "");
+          const outLinks = (c.links || []).map((tid) => {
+            const tz = zettelCards.find((x) => x.id === tid);
+            if (!tz) return "";
+            const reasonHtml = lrMap[tid] ? `<span class="link-reason-text">(${escapeHtml(lrMap[tid])})</span>` : "";
+            return `<span class="zettel-link-pill${tz.isSeed ? " seed-pill" : ""}" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(tz.id)}', true)">↗ ${tz.isSeed ? "🌱 " : ""}${escapeHtml(tz.code)} ${escapeHtml((tz.title || tz.body || "").slice(0, 12))}${reasonHtml}</span>`;
+          }).filter(Boolean);
+          const backLinks = zettelCards
+            .filter((x) => x.id !== c.id && (x.links || []).includes(c.id))
+            .map((x) => {
+              const br = (x.linkReasons && x.linkReasons[c.id]) ? `<span class="link-reason-text">(${escapeHtml(x.linkReasons[c.id])})</span>` : "";
+              return `<span class="zettel-link-pill backlink${x.isSeed ? " seed-pill" : ""}" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(x.id)}', true)">↩ ${x.isSeed ? "🌱 " : ""}${escapeHtml(x.code)} ${escapeHtml((x.title || x.body || "").slice(0, 12))}${br}</span>`;
+            });
+          const linksHtml = (outLinks.length || backLinks.length)
+            ? `<div class="row" style="margin-top: 8px; gap: 5px;">${outLinks.join("")}${backLinks.join("")}</div>`
+            : "";
+          const rolePill = c.isSeed
+            ? `<span class="seed-badge">🌱 雏形待完善</span>`
+            : (c.parentCode
+              ? `<span class="zettel-role-pill">🌿 衍生自 ${escapeHtml(c.parentCode)}</span>`
+              : `<span class="zettel-role-pill parent">🌳 主干父卡</span>`);
+          const fullBodyHtml = (!c.body && c.isSeed && srcNote)
+            ? `<div data-dbl-field="body" style="margin-top: 6px; font-size: 13.5px; line-height: 1.6; color: #64748b; font-style: italic; white-space: pre-wrap;">“${escapeHtml(srcNote.quote)}”</div>`
+            : (c.body ? `<div data-dbl-field="body" style="margin-top: 6px; font-size: 14px; line-height: 1.65; color: #334155; white-space: pre-wrap;">${highlightText(c.body, tokens)}</div>` : "");
+
+          expandedHtml = `
+            <div class="outline-expanded-body">
+              <div class="row" style="gap: 6px; margin-bottom: 4px;">${rolePill}</div>
+              ${fullBodyHtml}
+              ${srcHtml}
+              ${tagsHtml ? `<div class="row" style="margin-top: 8px; gap: 5px;">${tagsHtml}</div>` : ""}
+              ${linksHtml}
+              <div class="card-time-meta">
+                ${c.createdAt ? `<span>创建 ${escapeHtml(c.createdAt)}</span>` : ""}
+                ${c.updatedAt ? `<span>编辑 ${escapeHtml(c.updatedAt)}</span>` : ""}
+              </div>
+              <div class="outline-actions-bar">
+                <button type="button" class="outline-act-primary${c.isSeed ? " seed" : ""}" onclick="event.stopPropagation(); openZettelModal('${escAttr(c.id)}')">${c.isSeed ? "✨ 去完善" : "✏️ 编辑"}</button>
+                <button type="button" class="outline-act-secondary" onclick="event.stopPropagation(); openZettelModal('', '${escAttr(c.code)}')" title="在此卡片下衍生子卡">＋ 衍生子卡</button>
+                <button type="button" class="outline-act-danger" onclick="event.stopPropagation(); deleteZettelCard('${escAttr(c.id)}')" title="删除卡片">🗑️ 删除</button>
+              </div>
+            </div>
+          `;
+        }
+
+        return `<div class="zettel-card outline-row${c.isSeed ? " seed-card" : ""}${isExpanded ? " is-expanded" : ""}" id="zcard-${escapeHtml(c.id)}" data-dbl-action="zettel" data-dbl-id="${escapeHtml(c.id)}" style="padding-left: ${padLeftPx}px;" onclick="onZettelRowClick(event, '${escAttr(c.id)}')">
+          ${guideLinesHtml}
+          <div class="outline-row-inner">
+            <div class="outline-code-col">
+              <span class="zettel-code-badge">${highlightText(c.code, tokens)}</span>
+            </div>
+            <div class="outline-main-col">
+              <div class="outline-title-line">
+                <div class="card-full-title" data-dbl-field="title">${highlightText(c.title || "未命名观点", tokens)}</div>
+                <div class="outline-right-ctrl">
+                  ${foldBtn}
+                  <span class="outline-chevron" aria-hidden="true">${isExpanded ? "▴" : "▾"}</span>
+                </div>
+              </div>
+              ${isExpanded ? expandedHtml : collapsedHtml}
+            </div>
           </div>
         </div>`;
       }).join("");
+
+      box.innerHTML = `<div class="zettel-outline-list">${rowsHtml}</div>`;
+
       const foldAllBtn = document.getElementById("zettelFoldAllBtn");
       if (foldAllBtn) {
         const hasAnyParent = zettelCards.some((c) => !c.parentCode && countDescendants(c.code) > 0);
@@ -9866,6 +10519,7 @@
     }
 
     const collapsedZettelCodes = new Set();
+    const expandedZettelIds = new Set();
     const expandedMocIds = new Set();
 
     function toggleZettelFold(code) {
