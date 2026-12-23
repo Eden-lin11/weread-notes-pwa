@@ -484,6 +484,7 @@
       const incNewer = !!(incB && curB && _tsGreater(incB.updatedAt, curB.updatedAt));
 
       ["words", "douban", "myScore", "progress", "customCover"].forEach((k) => {
+        if (k === "progress" && ((curB && curB.status === "读完") || curE.manualFinished)) return;
         const incVal = incE[k];
         if (incVal === undefined || incVal === null || incVal === "") return;
         const curVal = curE[k];
@@ -491,6 +492,10 @@
           curE[k] = incVal;
         }
       });
+      if (incE.manualFinished || (curB && curB.status === "读完")) {
+        if (incE.manualFinished) curE.manualFinished = true;
+        if (curB && curB.status === "读完") curE.progress = "100";
+      }
       if (incE.review) {
         const mergedRev = _mergeBookReviewText(curE.review, incE.review);
         if (mergedRev.changed) curE.review = mergedRev.value;
@@ -1538,7 +1543,9 @@
           }
         }
 
-        if (exist.status === "读完") {
+        const existEditSnap = bookEdits[exist.title];
+        if (exist.status === "读完" || (existEditSnap && existEditSnap.manualFinished)) {
+          exist.status = "读完";
           const edit = _ensureBookEditBucket(exist.title);
           if (edit.progress !== "100") {
             edit.progress = "100";

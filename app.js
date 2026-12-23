@@ -1237,6 +1237,7 @@ function getBookNoteCounts(title) {
   const EXCLUDED_SELECTOR = [
     "#noteCarousel",
     ".graph-canvas-wrap",
+    "#shelfKpiStrip",
     ".vault-kpi-strip",
     ".annual-year-strip",
     ".lit-chip-strip",
@@ -2548,8 +2549,10 @@ async function handleImport(event) {
         }
       }
 
-      // 补齐或推进官方阅读进度百分比；读完默认 100%
-      if (exist.status === "读完") {
+      // 补齐或推进官方阅读进度百分比；已读完（含手动标记读完）始终锁定 100%，再次导入不改变
+      const existingEdit = bookEdits[exist.title];
+      if (exist.status === "读完" || (existingEdit && existingEdit.manualFinished)) {
+        exist.status = "读完";
         bookEdits[exist.title] = bookEdits[exist.title] || { words: "", douban: "", myScore: "" };
         if (bookEdits[exist.title].progress !== "100") {
           bookEdits[exist.title].progress = "100";
@@ -3792,7 +3795,7 @@ function updateEditDateLabel() {
   document.getElementById("editBookDateLabel").textContent = st === "读完" ? "读完时间" : "开始读的时间";
   const myScoreWrap = document.getElementById("editBookMyScoreWrap");
   if (myScoreWrap) {
-    myScoreWrap.classList.toggle("hidden", st !== "读完");
+    myScoreWrap.classList.toggle("hidden", st !== "读完" && st !== "弃读");
   }
   const progInput = document.getElementById("editBookProgress");
   if (progInput) {
@@ -3890,7 +3893,7 @@ function saveBookEditModal() {
     const wNum = Math.max(0, Number(rawWords));
     bookEdits[newTitle].words = isNaN(wNum) ? "" : String(wNum);
   }
-  if (newStatus === "读完") {
+  if (newStatus === "读完" || newStatus === "弃读") {
     const rawMyScore = (document.getElementById("editBookMyScore")?.value || "").trim();
     if (rawMyScore === "") {
       bookEdits[newTitle].myScore = "";
@@ -3909,11 +3912,15 @@ function saveBookEditModal() {
   const rawProg = document.getElementById("editBookProgress").value.trim();
   if (newStatus === "读完") {
     bookEdits[newTitle].progress = "100";
-  } else if (rawProg === "") {
-    bookEdits[newTitle].progress = "";
+    bookEdits[newTitle].manualFinished = true;
   } else {
-    const pNum = Math.min(100, Math.max(0, Math.round(Number(rawProg))));
-    bookEdits[newTitle].progress = isNaN(pNum) ? "" : String(pNum);
+    delete bookEdits[newTitle].manualFinished;
+    if (rawProg === "") {
+      bookEdits[newTitle].progress = "";
+    } else {
+      const pNum = Math.min(100, Math.max(0, Math.round(Number(rawProg))));
+      bookEdits[newTitle].progress = isNaN(pNum) ? "" : String(pNum);
+    }
   }
   if (editingBookCustomCover) {
     bookEdits[newTitle].customCover = editingBookCustomCover;
@@ -4194,9 +4201,87 @@ function clearShelfSearch() {
   onShelfSearchInput();
 }
 
+function canRateMyScore(b) {
+  return Boolean(b) && (isDropped(b) || b.status === "读完");
+}
+
 function selectShelfStatus(val) {
-  const map = { ALL: "ALL", "读完": "DONE", "在读": "READING", "弃读": "DROPPED" };
-  selectAnnualYear(map[val] || val || "ALL");
+  const sel = document.getElementById("shelfStatusFilter");
+  if (sel) sel.value = val || "ALL";
+  renderShelf();
+}
+
+function renderShelfKpi(periodAllBooks, curStatus) {
+  const box = document.getElementById("shelfKpiStrip");
+  if (!box) return;
+  const scopeBooks = Array.isArray(periodAllBooks) ? periodAllBooks : (books || []);
+  const activeBooks = scopeBooks.filter((b) => !isDropped(b));
+  const doneCnt = activeBooks.filter((b) => b.status === "读完").length;
+  const readingCnt = activeBooks.length - doneCnt;
+  const droppedCnt = scopeBooks.length - activeBooks.length;
+
+  const items = [
+    { key: "ALL", label: "全部在架", sub: "不含弃读", count: activeBooks.length, dot: "#2563eb", active: curStatus === "ALL" },
+    { key: "读完", label: "已读完", sub: "完本沉淀", count: doneCnt, dot: "#10b981", active: curStatus === "读完" },
+    { key: "在读", label: "在读中", sub: "持续推进", count: readingCnt, dot: "#f59e0b", active: curStatus === "在读" },
+    { key: "弃读", label: "已弃读", sub: "归档存放", count: droppedCnt, dot: "#64748b", active: curStatus === "弃读" }
+  ];
+
+  box.innerHTML = `
+    <div class="vault-kpi-strip" role="region" aria-label="书架状态看板" tabindex="0">
+      ${items.map((it) => `
+        <button type="button" class="vault-kpi-card ${it.active ? "active" : ""}" onclick="selectShelfStatus('${it.key}')" aria-pressed="${it.active ? "true" : "false"}">
+          <div class="vault-kpi-top">
+            <span class="vault-kpi-dot" style="background: ${it.dot};"></span>
+            <span class="vault-kpi-num">${it.count}</span>
+          </div>
+          <div class="vault-kpi-label">${it.label}</div>
+          <div class="vault-kpi-sub">${it.sub}</div>
+        </button>
+      `).join("")}
+    </div>
+  `;
+}
+
+function markBookAsFinished(encodedTitle) {
+  let title = encodedTitle || "";
+  try { title = decodeURIComponent(title); } catch {}
+  const b = books.find((x) => x.title === title);
+  if (!b) return;
+  if (!isDropped(b) && b.status === "读完" && bookEdits[b.title]?.progress === "100" && bookEdits[b.title]?.manualFinished) {
+    showToast("这本书已经是已读完（进度 100%）");
+    return;
+  }
+
+  b.status = "读完";
+  const dropPos = droppedBooks.indexOf(b.title);
+  if (dropPos !== -1) droppedBooks.splice(dropPos, 1);
+
+  if (!(b.finishDate || "").trim()) {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const dd = String(now.getDate()).padStart(2, "0");
+    b.finishDate = `${yyyy}-${mm}-${dd}`;
+  }
+
+  bookEdits[b.title] = bookEdits[b.title] || { words: "", douban: "", myScore: "" };
+  bookEdits[b.title].progress = "100";
+  bookEdits[b.title].manualFinished = true;
+
+  [b.origTitle, b.title].forEach((k) => {
+    if (k && !modifiedBooks.includes(k)) modifiedBooks.push(k);
+  });
+  b.updatedAt = nowStamp();
+
+  saveAll();
+  updateSummary();
+  renderShelf();
+  const detailView = document.getElementById("shelfDetailView");
+  if (detailView && !detailView.classList.contains("hidden")) {
+    openBookDetail(b.title, bookDetailReturnContext);
+  }
+  showToast("已标记为已读完，进度已锁定为 100% ✅");
 }
 
 // --- 快捷评分输入弹窗（我的评分 / 豆瓣评分共用，无需打开完整书籍编辑窗） ---
@@ -4227,8 +4312,8 @@ function openQuickScoreDialog(encodedTitle, field = "myScore") {
   const b = books.find((x) => x.title === title);
   if (!b) return;
   const isDouban = field === "douban";
-  if (!isDouban && (isDropped(b) || b.status !== "读完")) {
-    showToast("读完后再打「我的评分」哦");
+  if (!isDouban && !canRateMyScore(b)) {
+    showToast("在读书目暂不打分，读完或弃读后可评「我的评分」");
     return;
   }
 
@@ -4350,20 +4435,22 @@ function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
   const thoughtCount = thoughtCountMap[b.title] || 0;
   const { progress, readWordsWan } = calcBookProgress(b);
   const edit = bookEdits[b.title] || {};
-  const isDone = !isDropped(b) && b.status === "读完";
+  const dropped = isDropped(b);
+  const isDone = !dropped && b.status === "读完";
+  const rateable = canRateMyScore(b);
   const pctNum = progress !== "" ? Math.max(0, Math.min(100, Number(progress))) : (isDone ? 100 : null);
 
-  const badge = isDropped(b)
+  const badge = dropped
     ? `<span class="status-badge dropped">弃读</span>`
     : isDone
       ? `<span class="status-badge done">读完</span>`
       : `<span class="status-badge reading">在读</span>`;
 
-  const hasMyScore = isDone && edit.myScore !== "" && edit.myScore !== undefined;
-  const myScoreBtn = isDone
+  const hasMyScore = rateable && edit.myScore !== "" && edit.myScore !== undefined;
+  const myScoreBtn = rateable
     ? (hasMyScore
       ? `<button type="button" class="book-my-score-btn" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" title="点击快速修改我的评分">我的 <b>${Number(edit.myScore).toFixed(1)}</b> ${renderStarsHtml(edit.myScore, 13)}</button>`
-      : `<button type="button" class="book-my-score-btn empty" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" title="已读完，点击打分">＋ 评我的分</button>`)
+      : `<button type="button" class="book-my-score-btn empty" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" title="点击打分">＋ 评我的分</button>`)
     : "";
 
   const doubanBtn = edit.douban
@@ -4402,6 +4489,10 @@ function renderShelf() {
   syncYearFilterOptions();
   updateBookStats();
 
+  const st = document.getElementById("shelfStatusFilter")?.value || "ALL";
+  const periodAll = getPeriodBooks(true);
+  renderShelfKpi(periodAll, st);
+
   const kw = (document.getElementById("shelfSearch")?.value || "").trim().toLowerCase();
   renderSortBar("shelfSortBar", "shelf", [
     { field: "default", label: "默认", defaultDir: "desc" },
@@ -4430,10 +4521,21 @@ function renderShelf() {
     if ((n.thought || "").trim() !== "") thoughtCountMap[n.book] = (thoughtCountMap[n.book] || 0) + 1;
   });
 
-  const baseList = getFilteredBooksForTab();
-  const filtered = kw
-    ? baseList.filter((b) => `${b.title} ${b.author} ${b.category}`.toLowerCase().includes(kw))
-    : [...baseList];
+  const filtered = periodAll.filter((b) => {
+    const dropped = isDropped(b);
+    if (st === "弃读") {
+      if (!dropped) return false;
+    } else {
+      if (dropped) return false;
+      if (st === "读完" && b.status !== "读完") return false;
+      if (st === "在读" && b.status === "读完") return false;
+    }
+    if (kw) {
+      const hay = `${b.title} ${b.author} ${b.category}`.toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+    return true;
+  });
 
   if (sortBy === "date" || sortBy === "dateDesc" || sortBy === "dateAsc") {
     filtered.sort((a, b) => sortMul * ((getBookDate(a) || "").localeCompare(getBookDate(b) || "")));
@@ -4446,7 +4548,7 @@ function renderShelf() {
   } else if (sortBy === "douban") {
     filtered.sort((a, b) => sortMul * ((parseFloat(bookEdits[a.title]?.douban) || 0) - (parseFloat(bookEdits[b.title]?.douban) || 0)));
   } else if (sortBy === "myScore") {
-    const sVal = (bk) => (!isDropped(bk) && bk.status === "读完" && bookEdits[bk.title]?.myScore !== "" && bookEdits[bk.title]?.myScore !== undefined) ? Number(bookEdits[bk.title].myScore) : -1;
+    const sVal = (bk) => (canRateMyScore(bk) && bookEdits[bk.title]?.myScore !== "" && bookEdits[bk.title]?.myScore !== undefined) ? Number(bookEdits[bk.title].myScore) : -1;
     filtered.sort((a, b) => sortMul * (sVal(a) - sVal(b)));
   } else if (sortBy === "title") {
     filtered.sort((a, b) => sortMul * a.title.localeCompare(b.title, "zh-CN"));
@@ -4454,17 +4556,20 @@ function renderShelf() {
     filtered.reverse();
   }
 
+  const y = document.getElementById("bookYearFilter")?.value || "ALL";
+  const m = document.getElementById("bookMonthFilter")?.value || "ALL";
   const countEl = document.getElementById("shelfCount");
   if (countEl) {
-    const y = document.getElementById("bookYearFilter")?.value || "ALL";
-    const m = document.getElementById("bookMonthFilter")?.value || "ALL";
-    let scopeTxt = "全部";
-    if (y === "DONE") scopeTxt = "已读完";
-    else if (y === "READING") scopeTxt = "在读";
-    else if (y === "DROPPED") scopeTxt = "已弃读";
-    else if (/^\d{4}$/.test(y) && m !== "ALL") scopeTxt = `${y}年${Number(m)}月`;
-    else if (/^\d{4}$/.test(y)) scopeTxt = `${y}年`;
-    countEl.textContent = `${scopeTxt} · ${filtered.length} 本`;
+    let timeTxt = "全部年份";
+    if (/^\d{4}$/.test(y) && m !== "ALL") timeTxt = `${y}年${Number(m)}月`;
+    else if (/^\d{4}$/.test(y)) timeTxt = `${y}年`;
+    const stMap = { ALL: "", "读完": "已读完", "在读": "在读中", "弃读": "已弃读" };
+    const parts = [timeTxt, stMap[st], `${filtered.length} 本`].filter(Boolean);
+    countEl.textContent = parts.join(" · ");
+  }
+  const resetBtn = document.getElementById("annualResetDateBtn");
+  if (resetBtn) {
+    resetBtn.classList.toggle("hidden", y === "ALL" && m === "ALL" && st === "ALL");
   }
 
   const grid = document.getElementById("shelfGrid");
@@ -4472,7 +4577,7 @@ function renderShelf() {
   grid.innerHTML = "";
 
   if (!filtered.length) {
-    grid.innerHTML = `<div class="muted" style="grid-column: 1 / -1; text-align: center; padding: 24px 8px;">当前筛选下暂无书籍，可左右滑或点击上方胶囊切换。</div>`;
+    grid.innerHTML = `<div class="muted" style="grid-column: 1 / -1; text-align: center; padding: 24px 8px;">当前筛选下暂无书籍，可切换上方年份或状态看板查看。</div>`;
     return;
   }
 
@@ -4517,9 +4622,11 @@ function openBookDetail(title, returnCtx = null) {
   const edit = bookEdits[b.title] || {};
   const { progress, readWordsWan } = calcBookProgress(b);
   const { highlights: hCount, thoughts: tCount } = getBookNoteCounts(b.title);
-  const isDone = !isDropped(b) && b.status === "读完";
+  const dropped = isDropped(b);
+  const isDone = !dropped && b.status === "读完";
+  const rateable = canRateMyScore(b);
   const pctNum = progress !== "" ? Math.max(0, Math.min(100, Number(progress))) : (isDone ? 100 : null);
-  const statusBadge = isDropped(b)
+  const statusBadge = dropped
     ? `<span class="status-badge dropped">已弃读</span>`
     : isDone
       ? `<span class="status-badge done">已读完</span>`
@@ -4537,11 +4644,11 @@ function openBookDetail(title, returnCtx = null) {
   if (b.lastReadDate && b.lastReadDate !== b.finishDate) dateDetailParts.push(`最近 ${escapeHtml(b.lastReadDate)}`);
   if (!dateDetailParts.length) dateDetailParts.push(getBookDateDisplay(b));
 
-  const hasMyScore = isDone && edit.myScore !== "" && edit.myScore !== undefined;
+  const hasMyScore = rateable && edit.myScore !== "" && edit.myScore !== undefined;
   let scoreMain = "";
   let scoreSub = "";
   let scoreTileClick = "";
-  if (isDone) {
+  if (rateable) {
     scoreMain = hasMyScore
       ? `我的 ${Number(edit.myScore).toFixed(1)} ${renderStarsHtml(edit.myScore, 13)}`
       : "＋ 评我的分";
@@ -4554,7 +4661,7 @@ function openBookDetail(title, returnCtx = null) {
       ? `豆瓣 ${escapeHtml(edit.douban)} ${renderStarsHtml(edit.douban, 13)}`
       : "未填豆瓣分";
     scoreSub = edit.douban
-      ? (b.wereadRating ? `微信推荐 ${escapeHtml(b.wereadRating)} · 点此改分` : "点此改豆瓣分 · 读完可评我的分")
+      ? (b.wereadRating ? `微信推荐 ${escapeHtml(b.wereadRating)} · 点此改分` : "点此改豆瓣分 · 读完或弃读可评我的分")
       : "点此快捷输入豆瓣分";
     scoreTileClick = `onclick="openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="cursor:pointer;"`;
   }
@@ -4563,6 +4670,10 @@ function openBookDetail(title, returnCtx = null) {
     ? `<button type="button" class="link-pill" style="border:none; cursor:pointer; min-height: 32px; padding: 5px 11px; font-weight: 600;" onclick="openBookInDouban('${escAttr(b.title)}')">${isMobileClient() ? "📱 豆瓣评分" : "豆瓣 ↗"}</button>`
     : `<button type="button" class="book-douban-lookup-btn" style="min-height: 32px; padding: 5px 12px;" onclick="openDoubanAndAutoEdit('${escAttr(b.title)}')">📱 查豆瓣评分</button>`;
 
+  const detailFinishBtnHtml = isDone
+    ? `<button type="button" id="detailFinishBookBtn" class="book-finish-btn done" disabled aria-label="已读完">✅ 已读完</button>`
+    : `<button type="button" id="detailFinishBookBtn" class="book-finish-btn" onclick="markBookAsFinished('${escAttr(b.title)}')">✅ 标记已读完</button>`;
+
   headerEl.innerHTML = `
     <div class="book-flex">
       ${renderCoverHtml(b, true)}
@@ -4570,7 +4681,8 @@ function openBookDetail(title, returnCtx = null) {
         <div style="font-size: 17px; font-weight: 800; color: #0f172a; line-height: 1.38; overflow-wrap: break-word;">${statusBadge}${escapeHtml(b.title)}</div>
         <div class="muted" style="margin-top: 5px; line-height: 1.5; font-size: 12.5px;">${metaLine1Parts.join(" · ") || "未知作者"}</div>
         <div class="muted" style="margin-top: 3px; font-size: 12px;">${dateDetailParts.join(" · ")}</div>
-        <div class="row" style="gap: 6px; margin-top: 10px;">
+        <div class="row" style="gap: 6px; margin-top: 10px; flex-wrap: wrap;">
+          ${detailFinishBtnHtml}
           <button type="button" class="book-weread-btn" style="min-height: 32px;" onclick="openBookInWeRead('${escAttr(b.title)}')">📱 微信读书</button>
           ${detailDoubanBtnHtml}
         </div>
@@ -4593,7 +4705,7 @@ function openBookDetail(title, returnCtx = null) {
         <div class="detail-stat-sub">${tCount} 条个人想法</div>
       </div>
       <div class="detail-stat-tile" ${scoreTileClick}>
-        <div class="detail-stat-k">${isDone ? "我的评分与豆瓣" : "豆瓣评分"}</div>
+        <div class="detail-stat-k">${rateable ? "我的评分与豆瓣" : "豆瓣评分"}</div>
         <div class="detail-stat-v">${scoreMain}</div>
         <div class="detail-stat-sub">${scoreSub}</div>
       </div>
@@ -4717,10 +4829,7 @@ function syncYearFilterOptions() {
   const curMonth = mSel?.value || "ALL";
 
   const years = new Set();
-  const activeBooks = getActiveBooks();
-  const droppedCount = (books || []).length - activeBooks.length;
-
-  activeBooks.forEach((b) => {
+  (books || []).forEach((b) => {
     const d = getBookDate(b);
     if (d && /^\d{4}/.test(d)) {
       years.add(d.slice(0, 4));
@@ -4736,11 +4845,8 @@ function syncYearFilterOptions() {
   }
   const sortedYears = Array.from(years).sort((a, b) => b.localeCompare(a));
   sel.innerHTML = `
-    <option value="ALL">全部</option>
-    <option value="DONE">已读完</option>
-    <option value="READING">在读</option>
+    <option value="ALL">全部年份</option>
     ${sortedYears.map((y) => `<option value="${y}">${y} 年</option>`).join("")}
-    <option value="DROPPED">已弃读</option>
   `;
   if (Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
   else sel.value = "ALL";
@@ -4749,17 +4855,12 @@ function syncYearFilterOptions() {
   if (strip) {
     const curVal = sel.value || "ALL";
     const pills = [
-      { val: "ALL", label: "全部" },
-      { val: "DONE", label: "已读完" },
-      { val: "READING", label: "在读" },
+      { val: "ALL", label: "全部年份" },
       ...sortedYears.map((y) => ({
         val: y,
         label: (curVal === y && curMonth !== "ALL") ? `${y} 年 ${Number(curMonth)} 月` : `${y} 年`
       }))
     ];
-    if (droppedCount > 0 || curVal === "DROPPED") {
-      pills.push({ val: "DROPPED", label: "已弃读" });
-    }
     strip.innerHTML = pills.map((p) => `
       <button type="button" class="annual-year-pill ${curVal === p.val ? "active" : ""}" data-val="${p.val}" onclick="selectAnnualYear('${p.val}')" aria-pressed="${curVal === p.val ? "true" : "false"}">${p.label}</button>
     `).join("");
@@ -4820,34 +4921,34 @@ function onMonthFilterChange() {
 function resetDateFilters() {
   const ySel = document.getElementById("bookYearFilter");
   const mSel = document.getElementById("bookMonthFilter");
+  const sSel = document.getElementById("shelfStatusFilter");
   if (ySel) ySel.value = "ALL";
   if (mSel) {
     mSel.value = "ALL";
     mSel.disabled = true;
   }
+  if (sSel) sSel.value = "ALL";
   isPeriodExpanded = false;
   renderShelf();
 }
 
-function getFilteredBooksForTab() {
+function getPeriodBooks(includeDropped = false) {
   const y = document.getElementById("bookYearFilter")?.value || "ALL";
   const m = document.getElementById("bookMonthFilter")?.value || "ALL";
-  if (y === "DROPPED") {
-    return (books || []).filter((b) => isDropped(b));
-  }
-  const active = getActiveBooks();
-  if (y === "ALL") return active;
-  if (y === "DONE") return active.filter((b) => b.status === "读完");
-  if (y === "READING") return active.filter((b) => b.status !== "读完");
+  const pool = includeDropped ? (books || []) : getActiveBooks();
   if (/^\d{4}$/.test(y)) {
-    return active.filter((b) => {
+    return pool.filter((b) => {
       const d = getBookDate(b);
       if (!d || d.slice(0, 4) !== y) return false;
       if (m !== "ALL" && d.slice(5, 7) !== m) return false;
       return true;
     });
   }
-  return active;
+  return pool;
+}
+
+function getFilteredBooksForTab() {
+  return getPeriodBooks(false);
 }
 
 function calcPeriodDays(list) {
@@ -4892,11 +4993,6 @@ function renderYearlyStats() {
   const container = document.getElementById("yearlyStats");
   if (!container) return;
   container.innerHTML = "";
-
-  if (selectedYear === "DROPPED") {
-    if (wrap) wrap.classList.add("hidden");
-    return;
-  }
 
   const officialStats = typeof getWeReadReadingStats === "function" ? getWeReadReadingStats() : null;
   const isMonthlyMode = /^\d{4}$/.test(selectedYear);
@@ -5034,15 +5130,9 @@ function renderYearlyStats() {
     return;
   }
 
-  // 非单年模式（全部 / 已读完 / 在读）：仅统计有明确年份的书目，去除无书目信息的“早年读完”
+  // 全部年份模式：仅统计有明确年份的书目，去除无书目信息的“早年读完”
   const groups = {};
-  const sourceBooks = selectedYear === "DONE"
-    ? getActiveBooks().filter((b) => b.status === "读完")
-    : selectedYear === "READING"
-      ? getActiveBooks().filter((b) => b.status !== "读完")
-      : getActiveBooks();
-
-  sourceBooks.forEach((b) => {
+  getActiveBooks().forEach((b) => {
     const d = getBookDate(b);
     if (!d || !/^\d{4}/.test(d)) return;
     const key = d.slice(0, 4);
@@ -5054,7 +5144,7 @@ function renderYearlyStats() {
     groups[key].mins += (b.durationMins ?? parseDurationMins(b.duration));
   });
 
-  if (selectedYear === "ALL" && officialStats && officialStats.years) {
+  if (officialStats && officialStats.years) {
     Object.keys(officialStats.years).forEach((yk) => {
       if (/^\d{4}$/.test(yk) && Number(officialStats.years[yk]?.totalReadTime || 0) > 0 && !groups[yk]) {
         groups[yk] = { count: 0, done: 0, reading: 0, words: 0, mins: 0 };
@@ -5127,19 +5217,22 @@ function renderYearlyStats() {
 function updateBookStats() {
   const y = document.getElementById("bookYearFilter")?.value || "ALL";
   const m = document.getElementById("bookMonthFilter")?.value || "ALL";
-  const list = getFilteredBooksForTab();
-  const finishedCount = list.filter((b) => !isDropped(b) && b.status === "读完").length;
+  const list = getPeriodBooks(false);
+  const periodAll = getPeriodBooks(true);
+  const finishedCount = list.filter((b) => b.status === "读完").length;
   let totalReadWords = 0;
   let totalMins = 0;
   let scoreSum = 0;
   let scoreCount = 0;
 
   list.forEach((b) => {
-    const edit = bookEdits[b.title] || {};
     const { readWordsWan } = calcBookProgress(b);
     totalReadWords += readWordsWan;
     totalMins += (b.durationMins ?? parseDurationMins(b.duration));
-    if (!isDropped(b) && b.status === "读完" && edit.myScore !== undefined && edit.myScore !== "") {
+  });
+  periodAll.forEach((b) => {
+    const edit = bookEdits[b.title] || {};
+    if (canRateMyScore(b) && edit.myScore !== undefined && edit.myScore !== "") {
       scoreSum += Number(edit.myScore);
       scoreCount++;
     }
@@ -5196,7 +5289,7 @@ function updateBookStats() {
 
   const booksCountEl = document.getElementById("statBooksCount");
   if (booksCountEl) {
-    booksCountEl.textContent = y === "DROPPED" ? `${list.length}` : `${finishedCount} / ${list.length}`;
+    booksCountEl.textContent = `${finishedCount} / ${list.length}`;
   }
   const wordsEl = document.getElementById("statTotalWords");
   if (wordsEl) wordsEl.textContent = totalReadWords.toFixed(1);
@@ -5220,16 +5313,9 @@ function updateBookStats() {
 
   const periodLabelEl = document.getElementById("statPeriodLabel");
   if (periodLabelEl) {
-    if (y === "DONE") periodLabelEl.textContent = "已读完书目";
-    else if (y === "READING") periodLabelEl.textContent = "在读书目";
-    else if (y === "DROPPED") periodLabelEl.textContent = "已弃读书目";
-    else if (/^\d{4}$/.test(y) && m !== "ALL") periodLabelEl.textContent = `${y} 年 ${Number(m)} 月`;
+    if (/^\d{4}$/.test(y) && m !== "ALL") periodLabelEl.textContent = `${y} 年 ${Number(m)} 月`;
     else if (/^\d{4}$/.test(y)) periodLabelEl.textContent = `${y} 年全年`;
-    else periodLabelEl.textContent = "全部书目";
-  }
-  const resetBtn = document.getElementById("annualResetDateBtn");
-  if (resetBtn) {
-    resetBtn.classList.toggle("hidden", y === "ALL" && m === "ALL");
+    else periodLabelEl.textContent = "全部年份";
   }
 
   renderYearlyStats();
@@ -11220,7 +11306,7 @@ const HELP_POPOVERS = {
     html: `<ul style="padding-left:18px;margin:0;">
         <li><b>全站双击编辑</b>：双击（手机双点）任意书摘、永久卡、主题索引、书籍或书评即可直接编辑，光标自动落到双击位置。</li>
         <li><b>未保存防丢提醒</b>：修改后直接关闭会弹窗询问“保存并关闭”或“放弃修改”；可在右上角 <code>⚙️ 设置</code> 中切换为「关闭时自动保存」。</li>
-        <li><b>页面内左右滑动</b>：底部 3 个大栏目通过底部导航切换；在<b>书架与年度</b>内左右滑可切换顶部筛选胶囊，在<b>随机回顾</b>与<b>卡片笔记盒</b>内左右滑可切换当前页面的顶部板块（滑动横向胶囊条或关系图谱时不会误触发）。</li>
+        <li><b>页面内左右滑动</b>：底部 3 个大栏目通过底部导航切换；在<b>书架与年度</b>内左右滑可切换顶部年份胶囊，在<b>随机回顾</b>与<b>卡片笔记盒</b>内左右滑可切换当前页面的顶部板块（滑动横向胶囊条、状态看板或关系图谱时不会误触发）。</li>
         <li><b>返回上一步</b>：电脑按 <code>Esc</code>、手机边缘返回均按层级回退；从卡片点进书本详情后返回会回到原卡片。</li>
       </ul>`
   },
@@ -11238,25 +11324,27 @@ const HELP_POPOVERS = {
   },
   shelf: {
     title: "📚 书架与年度统计功能说明",
-    html: `<p style="margin-top:0;"><b>定位</b>：把「书架书单」与「年度/月度阅读统计」合并在同一页，顶部胶囊、4 格统计、年度分布与下方书单完全联动。</p>
+    html: `<p style="margin-top:0;"><b>定位</b>：把「书架书单」与「年度/月度阅读统计」合并在同一页，上方按年份/月份统计，下方用独立状态看板筛选全部、已读完、在读与已弃读。</p>
       <ul style="padding-left:18px;margin:6px 0;">
-        <li><b>顶部筛选胶囊（支持页内左右滑切换）</b>：位于统计上方，可一键切换 <code>全部</code> / <code>已读完</code> / <code>在读</code> / 各年份 / <code>已弃读</code>；展开某年并选中具体月份后，胶囊会同步显示为该月份（如 <code>2026 年 12 月</code>）。</li>
-        <li><b>4 格统计 + 默认收起年度分布</b>：实时汇总当前筛选的「读完/书架」「累计已读万字」「累计时长与日均（同步微信读书后自动采用官方累计阅读时长）」「我的均分（仅计已读完）」。下方「📅 年度阅读分布」默认收起不占屏，点击可展开各年或 12 个月，点选后原地同步刷新书单。</li>
-        <li><b>快捷弹窗打分（不用开编辑窗）</b>：点击卡片或详情页上的 <code>＋ 评我的分</code> / <code>我的分</code> / <code>豆瓣分</code>，只弹出轻巧的快捷评分输入框，输入或点常用分即保存；在读书目不显示“我的评分”，读完才可打分。</li>
+        <li><b>顶部年份胶囊（支持页内左右滑切换）</b>：位于 4 格统计上方，按「全部年份 / 具体年份」切换；展开某年并选中具体月份后，胶囊会同步显示为该月份（如 <code>2026 年 12 月</code>）。</li>
+        <li><b>4 格统计 + 默认收起年度分布</b>：实时汇总当前年份/月份的「读完/书架」「累计已读万字」「累计时长与日均（同步微信读书后自动采用官方累计阅读时长）」「我的均分（已读完/弃读均分）」。下方「📅 年度阅读分布」默认收起不占屏，点击可展开各年或 12 个月，点选后原地同步刷新。</li>
+        <li><b>独立状态看板（随年份/月份联动）</b>：无论选「全部年份」、某一年还是某一月，下方都会显示对应的 <code>全部在架</code> / <code>已读完</code> / <code>在读中</code> / <code>已弃读</code> 看板卡片与数量，点选即可细筛书单。</li>
+        <li><b>快捷弹窗打分（读完与弃读均可评分）</b>：在读书目不提前打分；已读完和已弃读的书都可评「我的评分」。点击书卡或详情页上的「我的评分」或「豆瓣评分」，只弹出轻巧的快捷评分输入框，无需打开整页编辑窗。</li>
         <li><b>查豆瓣评分 &amp; 微信读书直达</b>：缺豆瓣分时点绿色 <code>📱 查豆瓣评分</code> 跳转豆瓣搜索，返回本应用后自动弹出豆瓣快捷评分框；点 <code>📱 微信读书</code> 优先直接唤起微信读书 App 打开本书。</li>
       </ul>`
   },
   annual: {
     title: "📚 书架与年度统计功能说明",
-    html: `<p style="margin-top:0;">书架与年度统计已合并至同一界面：顶部胶囊控制筛选范围（选年度显示年度、选月份显示月份），4 格统计与下方书单同步联动，年度阅读分布默认收起，点击即可展开查看各年或 12 个月。</p>`
+    html: `<p style="margin-top:0;">书架与年度统计已合并至同一界面：顶部年份胶囊控制时间范围（选年度显示年度、选月份显示月份），年度阅读分布默认收起，下方独立保留「全部在架 / 已读完 / 在读中 / 已弃读」状态看板，并随当前年份/月份实时联动。</p>`
   },
   bookDetail: {
     title: "📖 单本书详情页说明",
     html: `<p style="margin-top:0;"><b>定位</b>：集中查看一本书的阅读进度、累计时长、我的书评以及本书所有划线与想法。</p>
       <ul style="padding-left:18px;margin:6px 0;">
+        <li><b>一键「✅ 标记已读完」</b>：点击即可将本书标记为已读完并自动锁定进度为 <code>100%</code>，后续再次同步微信读书或导入文件也不会覆盖该进度。</li>
         <li><b>写书评与读后感</b>：点「✏️ 编辑评价」可随时记录整本书的收获，失去焦点自动保存。</li>
         <li><b>划线直接沉淀卡片</b>：每条划线下方都支持一键 <code>🧬 提炼永久卡</code> 或 <code>📎 挂入</code> 已有永久卡。</li>
-        <li><b>快捷评分与书籍信息</b>：点「我的评分」或「豆瓣评分」直接弹出轻巧评分输入框，无需进入完整编辑窗；如需改作者、字数、日期或标记弃读，点右上角「✏️ 编辑」即可。</li>
+        <li><b>快捷评分与书籍信息</b>：已读完或已弃读的书点「我的评分」或「豆瓣评分」直接弹出轻巧评分输入框，无需进入完整编辑窗；如需改作者、字数、日期或标记弃读，点右上角「✏️ 编辑」即可。</li>
       </ul>`
   },
   reviewRevisit: {

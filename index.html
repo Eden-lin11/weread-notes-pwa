@@ -167,12 +167,12 @@
         </div>
       </div>
 
-      <!-- 横向滑动胶囊（位于统计上方：全部 / 已读完 / 在读 / 各年份 / 已弃读） -->
-      <div id="annualYearPillsStrip" class="annual-year-strip" role="region" aria-label="书架与年份筛选胶囊" tabindex="0"></div>
+      <!-- 横向滑动年份/月份胶囊（位于统计上方，与下方状态看板分开） -->
+      <div id="annualYearPillsStrip" class="annual-year-strip" role="region" aria-label="年份与月份筛选胶囊" tabindex="0"></div>
 
       <!-- 隐藏同步选择器，保持与原有筛选函数兼容 -->
       <select id="bookYearFilter" class="hidden" onchange="onYearFilterChange()" aria-hidden="true">
-        <option value="ALL">全部</option>
+        <option value="ALL">全部年份</option>
       </select>
       <select id="bookMonthFilter" class="hidden" onchange="onMonthFilterChange()" aria-hidden="true">
         <option value="ALL">全部月份</option>
@@ -189,13 +189,19 @@
         <option value="11">11 月</option>
         <option value="12">12 月</option>
       </select>
+      <select id="shelfStatusFilter" class="hidden" onchange="renderShelf()" aria-hidden="true">
+        <option value="ALL">全部状态</option>
+        <option value="读完">已读完</option>
+        <option value="在读">在读中</option>
+        <option value="弃读">已弃读</option>
+      </select>
 
-      <!-- 4 格统计卡片（随上方胶囊/月份实时联动） -->
+      <!-- 4 格统计卡片（随上方年份/月份实时联动） -->
       <div class="annual-summary-grid">
         <div class="annual-stat-card blue">
           <div class="annual-stat-k">读完 / 书架</div>
           <div class="annual-stat-v"><span id="statBooksCount">0 / 0</span> <span style="font-size: 12px; font-weight: 600;">本</span></div>
-          <div class="annual-stat-sub" id="statPeriodLabel">全部书目</div>
+          <div class="annual-stat-sub" id="statPeriodLabel">全部年份</div>
         </div>
         <div class="annual-stat-card indigo">
           <div class="annual-stat-k">累计已读</div>
@@ -210,15 +216,18 @@
         <div class="annual-stat-card amber">
           <div class="annual-stat-k">我的均分</div>
           <div class="annual-stat-v" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span id="statAvgScore">-</span><span id="statAvgStars"></span></div>
-          <div class="annual-stat-sub">仅统计已读完评分</div>
+          <div class="annual-stat-sub">已读完 / 弃读均分</div>
         </div>
       </div>
 
       <!-- 年度 / 月度阅读分布（默认收起，点击展开各年或 12 个月） -->
-      <div id="periodChartWrap" style="margin-bottom: 12px;">
+      <div id="periodChartWrap" style="margin-bottom: 10px;">
         <div id="periodChartTitle" class="hidden"></div>
         <div id="yearlyStats"></div>
       </div>
+
+      <!-- 独立书架状态看板（保持原样式，随当前所选年份/月份显示对应全部/已读完/在读/已弃读） -->
+      <div id="shelfKpiStrip" style="margin-bottom: 10px;"></div>
 
       <!-- 搜索 + 排序 + 统一单列书单 -->
       <div class="shelf-toolbar">
@@ -664,27 +673,31 @@
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeChangelogModal()">关闭</button>
       </div>
 
-      <div style="font-size: 13.5px; font-weight: 700; color: #1e3a8a; margin: 4px 0 8px;">✨ v2.3.0（2026-12-23）1:1 移动端重构 · 书架年度三合一 · 微信读书全量同步</div>
+      <div style="font-size: 13.5px; font-weight: 700; color: #1e3a8a; margin: 4px 0 8px;">✨ v2.3.0（2026-12-23）全面改版：移动端 1:1 重构 · 书架年度合一 · 卡片盒与同步升级</div>
       <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.6; color: #334155; margin-bottom: 14px;">
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>1. 取消旧版 0.6 倍全局缩小，恢复 1:1 清晰移动端字号与单列书架</b><br/>
-          <span class="muted">目的：旧版为了压窄大卡片做过全局缩小，改版后反而显得字小拥挤。现在恢复正常 1:1 清晰比例，并把书架与年度书单统一为单列完整卡片，补回原来的灰底琥珀五颗星评分图示（在读书目不提前打分，读完后再评）。</span>
+          <b>1. 移动端 1:1 清晰排版、3 大底栏与页内滑动手势</b><br/>
+          <span class="muted">相对 v2.1.0：取消旧版 0.6 倍全局缩小，恢复清晰 1:1 移动端字号与触控尺寸，并将前端拆分为独立样式与脚本模块；底部合并为「🎲 随机回顾」「📚 书架与年度」「🗂️ 卢曼卡片笔记盒」3 大栏目；取消容易误触的跨底栏滑屏，改为页面内左右滑（书架内切年份胶囊，回顾与卡片盒内切顶部带图标板块，滑动胶囊条和图谱不误触发）。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>2. 顶栏「🔄 导入最新」一键同步 + 每日首次打开自动检查 + 官方累计时长</b><br/>
-          <span class="muted">目的：同步微信读书时会一并补齐无笔记但正在读/已读完书目的进度、阅读时长、开读与读完日期和全书字数，年度统计的累计时长与日均直接采用微信读书官方统计；每天首次进入自动检查新动态并弹窗询问是否导入，随时可点顶栏一键更新。</span>
+          <b>2. 书架与年度统计合一 + 独立状态看板 + 快捷评分弹窗</b><br/>
+          <span class="muted">相对 v2.1.0：书架书单与年度统计合并在同一页——顶部滑动年份胶囊位于 4 格统计上方（选年度显示年度、选月份显示月份），年度阅读分布默认收起并去除无书目信息的「早年读完」；下方保留独立的「全部在架 / 已读完 / 在读中 / 已弃读」状态看板卡片，且随所选年份/月份实时联动；书单改为单列完整卡片并保留灰底琥珀五颗星；在读书目不提前打分，已读完和已弃读均支持打「我的评分」，点「我的评分」或「豆瓣评分」直接弹出轻巧快捷评分框，不用打开完整编辑窗。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>3. 修复手机端「📱 微信读书」只打开 App 不跳书/不搜索的问题</b><br/>
-          <span class="muted">目的：修正了微信读书 App 的跳转协议格式，有 bookId 的书使用官方阅读直链直接打开对应书籍，无 bookId 的旧书自动跳入微信读书书城并按书名搜索。</span>
+          <b>3. 单本书详情页升级：4 格概览 + 一键「✅ 标记已读完」防覆盖</b><br/>
+          <span class="muted">相对 v2.1.0：重构详情页头部为阅读进度、累计时长、划线与想法、评分 4 格概览与折叠简介；新增「✅ 标记已读完」快捷按钮，点击自动标记已读完并锁定进度为 100%，后续再次同步微信读书或导入文件也不会覆盖该进度。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>4. 书架与年度彻底合为一页 + 快捷评分弹窗 + 页内左右滑切换</b><br/>
-          <span class="muted">目的：书架书单与年度统计合并为同一视图，顶部筛选胶囊位于统计上方（选年度显示年度、选月份显示月份），年度阅读分布默认收起并去除无书籍信息的「早年读完」；点「我的评分」或「豆瓣评分」直接弹出轻巧输入框即可打分，不再打开整页编辑窗；左右滑改为页内切换（书架内切胶囊，回顾与卡片盒内切顶部板块，不再误切底部大栏）；永久卡编辑器置顶可折叠书摘来源、支持输入书名推荐书架书目，导入真实数据后自动清理未编辑示例内容。</span>
+          <b>4. 微信读书顶栏「🔄 导入最新」+ 每日自动检查 + 修复跳书/搜索</b><br/>
+          <span class="muted">相对 v2.1.0：同步微信读书时一并补齐书架每本书的进度、阅读时长、开读/读完日期、全书字数与新划线想法，年度统计的累计时长与日均直接采用微信读书官方统计；顶栏新增「🔄 导入最新」一键同步，每日首次进入自动检查新动态并弹窗询问；修复手机端点「📱 微信读书」只打开 App 不跳书/不搜索的问题。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>5. 顶栏常驻「💬 反馈」「⚙️ 设置」三分组 + 每页左上角「❓」说明浮窗</b><br/>
-          <span class="muted">目的：反馈和设置放到顶栏随手可点；设置弹窗精简为「同步导入 / 备份恢复 / 偏好工具」三标签；每个界面左上角都有低调的「❓」按钮，随时弹出当前页专属使用说明。</span>
+          <b>5. 随机回顾与卢曼卡片笔记盒全面升级（永久卡 / 索引 / 图谱 / 书摘整理）</b><br/>
+          <span class="muted">相对 v2.1.0：随机回顾升级横向状态看板与紧凑卡片；卡片盒升级大图标顶部板块、横向筛选看板与紧凑树状大纲；永久卡编辑器置顶可折叠「📖 书摘来源」对照区、正文下方直达「✨ 智能推荐 / ↳ 衍生雏形卡」、归档项折叠收纳并支持输入来源书目自动推荐书架书名；主题索引升级紧凑可展开大纲与导出；关系图谱新增底部图例开关胶囊并隐藏无关本周进度条；书摘整理新增横向筛选胶囊；导入真实数据或新建卡片后自动清理未编辑的示例书目与划线。</span>
+        </div>
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>6. 顶栏常驻「💬 反馈」「⚙️ 设置」+ 每页「❓」说明浮窗</b><br/>
+          <span class="muted">相对 v2.1.0：新增内置问题反馈弹窗（顶栏随手可点）；设置弹窗精简为「同步导入 / 备份恢复 / 偏好工具」3 个标签页并新增安全刷新按钮；每个页面左上角标题旁新增低调「❓」按钮，点击即可查看当前界面的专属功能说明。</span>
         </div>
       </div>
 
@@ -941,10 +954,11 @@
       <section id="sec-lit" class="manual-sec">
         <h3>九、📚 书架与年度统计 &amp; 书摘整理</h3>
         <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li><strong>📚 书架与年度（合并单页）</strong>：书架书单与年度阅读统计合并在同一视图，顶部胶囊、统计卡片、年度分布与下方单列书单完全联动：
-            <br/>• <strong>顶部筛选胶囊（支持页内左右滑切换）</strong>：位于 4 格统计上方，可一键切换 <code>全部</code> / <code>已读完</code> / <code>在读</code> / 各年份 / <code>已弃读</code>；展开某年并选中具体月份后，胶囊会同步显示对应月份（如 <code>2026 年 12 月</code>）。
-            <br/>• <strong>4 格统计 &amp; 默认收起的年度阅读分布</strong>：实时汇总当前筛选的读完/书架、累计已读万字、累计时长与日均（同步微信读书后自动采用官方累计阅读时长）及我的均分（仅计已读完）；下方「📅 年度阅读分布」默认收起不占屏，点击可展开各年或 12 个月，点选后<strong>原地同步刷新统计与下方书单</strong>（已去除无书目信息的「早年读完」）。
-            <br/>• <strong>快捷评分弹窗 &amp; 微信读书直达</strong>：只有标记为“读完”的书才显示“我的评分”；点击书卡或详情页上的「我的评分」或「豆瓣评分」会直接弹出轻巧的快捷评分输入框（无需进入完整书籍编辑窗）；缺豆瓣评分时点绿色 <code>📱 查豆瓣评分</code> 跳豆瓣搜索，切回本应用后自动弹出豆瓣快捷评分框；点 <code>📱 微信读书</code> 优先直接唤起微信读书 App 打开对应书籍（未关联 bookId 的旧书自动按书名搜索）。
+          <li><strong>📚 书架与年度（合并单页）</strong>：书架书单与年度阅读统计合并在同一视图，上方按年份/月份统计，下方用独立状态看板细筛书单：
+            <br/>• <strong>顶部年份胶囊（支持页内左右滑切换）</strong>：位于 4 格统计上方，按「全部年份 / 具体年份」切换；展开某年并选中具体月份后，胶囊会同步显示对应月份（如 <code>2026 年 12 月</code>）。
+            <br/>• <strong>4 格统计 &amp; 默认收起的年度阅读分布</strong>：实时汇总当前年份/月份的读完/书架、累计已读万字、累计时长与日均（同步微信读书后自动采用官方累计阅读时长）及我的均分（已读完/弃读均分）；下方「📅 年度阅读分布」默认收起不占屏，点击可展开各年或 12 个月，点选后<strong>原地同步刷新统计与下方书单</strong>（已去除无书目信息的「早年读完」）。
+            <br/>• <strong>独立书架状态看板（每个年份/月份都可见）</strong>：下方独立保留原有的 <code>全部在架</code> / <code>已读完</code> / <code>在读中</code> / <code>已弃读</code> 看板卡片，且随上方所选年份或月份实时显示对应数量，点选即可细筛。
+            <br/>• <strong>快捷评分弹窗、详情页标记已读完 &amp; 微信读书直达</strong>：在读书目不提前打分，<strong>已读完与已弃读均允许打「我的评分」</strong>；点击书卡或详情页上的「我的评分」或「豆瓣评分」会直接弹出轻巧的快捷评分输入框（无需进入完整书籍编辑窗）；详情页顶部提供一键 <code>✅ 标记已读完</code> 按钮，点击后自动锁定进度为 <code>100%</code>，后续再次导入也不会覆盖；缺豆瓣评分时点绿色 <code>📱 查豆瓣评分</code> 跳豆瓣搜索，切回后自动弹出豆瓣快捷评分框；点 <code>📱 微信读书</code> 优先直接唤起微信读书 App 打开对应书籍。
           </li>
           <li><strong>📑 书摘整理</strong>（卢曼卡片笔记盒内子视图）：顶部提供横向滑动的筛选胶囊（<code>全部</code> / <code>⏳ 待转化</code> / <code>🧬 已关联</code> / 各用途标签，实时显示数量），集中展示所有打过正向标签、写过备注或已关联永久卡的书摘；每周可点 <strong>⏳ 待转化</strong> 批量 <code>📎 挂入</code> 或 <code>🧬 提炼</code>，也支持单独 <strong>📤 导出书摘 (.md)</strong>。</li>
         </ul>
@@ -955,7 +969,7 @@
         <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
           <li><strong>全站统一双击编辑</strong>：双击（手机双点）任意书摘、永久卡、索引、书籍或书评即可进入编辑，光标精准定位到点击处。</li>
           <li><strong>未保存提醒 &amp; 自动保存开关</strong>：修改任意笔记、永久卡、主题索引或书籍后直接点关闭，系统会弹窗提醒“保存并关闭”或“放弃修改”，防止误关丢稿；若你偏好省事，可在右上角 <code>⚙️ 设置 → 🛠️ 偏好工具 → 编辑器保存偏好</code> 中开启“关闭时自动保存”。</li>
-          <li><strong>页面内左右滑动 &amp; 逐层返回</strong>：底部 3 个大栏目通过底部导航切换，避免误触；在<strong>书架与年度</strong>内左右滑可切换顶部筛选胶囊，在<strong>随机回顾</strong>与<strong>卡片笔记盒</strong>内左右滑可切换当前页顶部板块（滑动横向胶囊条或关系图谱时不会误触发）；从卡片点进书本详情后返回会回到原卡片；电脑端 <code>Esc</code> 与手机边缘返回手势均逐层返回上一步。</li>
+          <li><strong>页面内左右滑动 &amp; 逐层返回</strong>：底部 3 个大栏目通过底部导航切换，避免误触；在<strong>书架与年度</strong>内左右滑可切换顶部年份胶囊，在<strong>随机回顾</strong>与<strong>卡片笔记盒</strong>内左右滑可切换当前页顶部板块（滑动横向胶囊条、状态看板或关系图谱时不会误触发）；从卡片点进书本详情后返回会回到原卡片；电脑端 <code>Esc</code> 与手机边缘返回手势均逐层返回上一步。</li>
         </ul>
       </section>
 

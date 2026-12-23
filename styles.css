@@ -4218,6 +4218,52 @@ dialog.quick-score-dialog {
   color: #1d4ed8;
 }
 
+.book-finish-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #10b981;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.book-finish-btn:hover {
+  background: #d1fae5;
+}
+.book-finish-btn.done {
+  border-color: #a7f3d0;
+  background: #f0fdf4;
+  color: #059669;
+  cursor: default;
+  opacity: 0.9;
+}
 
-
+#shelfKpiStrip .vault-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  overflow-x: visible;
+  padding: 2px 0;
+}
+#shelfKpiStrip .vault-kpi-card {
+  flex: none;
+  min-width: 0;
+  padding: 8px 7px;
+}
+#shelfKpiStrip .vault-kpi-label {
+  font-size: 12px;
+  white-space: nowrap;
+}
+#shelfKpiStrip .vault-kpi-sub {
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
