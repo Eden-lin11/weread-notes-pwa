@@ -563,6 +563,10 @@
       });
     }
 
+    if ((addedZettels > 0 || addedMocs > 0) && typeof window.cleanupUntouchedSampleData === "function") {
+      window.cleanupUntouchedSampleData(true);
+    }
+
     ensureTimestampsAll();
     applyPrefilledCatalog();
     syncVaultTagOptions();
@@ -1272,6 +1276,9 @@
   }
 
   function mergeIncrementalBooksAndNotes(incomingBooks, incomingNotes, bookReviewsByTitle = {}) {
+    if (((incomingBooks && incomingBooks.length > 0) || (incomingNotes && incomingNotes.length > 0)) && typeof window.cleanupUntouchedSampleData === "function") {
+      window.cleanupUntouchedSampleData(true);
+    }
     let addedBookCount = 0;
     let enrichedBookCount = 0;
 

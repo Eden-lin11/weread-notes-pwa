@@ -3577,6 +3577,173 @@
       font-size: 11px;
       min-height: auto;
     }
+
+    /* === v2.2.2 顶栏反馈/设置入口 + 全站不显眼 ❓ 帮助按键 + 设置弹窗方案 A === */
+    .app-top-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .subtle-help-btn {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(241, 245, 249, 0.72);
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.62;
+      flex-shrink: 0;
+      transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+    .subtle-help-btn:hover,
+    .subtle-help-btn:focus-visible {
+      opacity: 1;
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .app-top-pill-btn {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .app-top-pill-btn:hover {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+    .app-top-pill-btn.feedback-pill {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1d4ed8;
+    }
+    .app-top-pill-btn.feedback-pill:hover {
+      background: #dbeafe;
+    }
+
+    .settings-stat-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    .settings-stat-mini {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .settings-stat-mini b {
+      display: block;
+      font-size: 16px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+    }
+    .settings-stat-mini span {
+      font-size: 11px;
+      color: #64748b;
+    }
+    .settings-seg-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 12px;
+    }
+    .settings-seg-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 8px 4px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .settings-seg-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+    }
+    .settings-tool-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .settings-tool-tile {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 11px;
+      border-radius: 11px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #1e293b;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .settings-tool-tile:hover {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+    .settings-upload-label {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      max-width: 100%;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1.5px dashed #93c5fd;
+      background: #f0f9ff;
+      color: #0369a1;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .settings-upload-label:hover {
+      background: #e0f2fe;
+    }
+    #settingsModal select,
+    #settingsModal input[type="password"],
+    #settingsModal input[type="text"],
+    #settingsModal textarea {
+      box-sizing: border-box;
+      min-width: 0;
+      max-width: 100%;
+    }
   </style>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.svg" />
@@ -3586,11 +3753,13 @@
   <div class="app-shell">
   <!-- 原生 App 极简顶栏 -->
   <div class="app-top-bar">
-    <div class="app-top-title" id="appTopTitle">🎲 随机回顾</div>
-    <div class="row" style="gap: 6px; align-items: center;">
-      <button type="button" class="version-pill-btn" onclick="openChangelogModal()" title="查看 v2.1.0 更新日志">v2.1.0</button>
-      <button type="button" class="app-top-btn" onclick="openHelpGuide('workflow')" title="完整使用手册">📖</button>
-      <button type="button" class="app-top-btn" onclick="openSettingsModal()" title="设置与数据管理">⚙️</button>
+    <div class="app-top-left">
+      <div class="app-top-title" id="appTopTitle">🎲 随机回顾</div>
+      <button type="button" class="subtle-help-btn" id="globalContextHelpBtn" onclick="openContextualHelp()" title="查看当前界面功能说明" aria-label="查看当前界面功能说明">❓</button>
+    </div>
+    <div class="row" style="gap: 6px; align-items: center; flex-shrink: 0;">
+      <button type="button" class="app-top-pill-btn feedback-pill" onclick="openFeedbackModal()" title="提建议或反馈问题">💬 反馈</button>
+      <button type="button" class="app-top-pill-btn" onclick="openSettingsModal()" title="设置、同步与数据管理">⚙️ 设置</button>
     </div>
   </div>
 
@@ -4033,169 +4202,194 @@
   <!-- 设置与数据管理弹窗 -->
   <div id="settingsModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeSettingsModal()">
     <div class="modal-card" style="max-width: 560px;">
-      <div class="between" style="margin-bottom: 12px;">
-        <div class="row" style="gap: 8px; align-items: center;">
+      <div class="between" style="margin-bottom: 10px;">
+        <div class="row" style="gap: 7px; align-items: center;">
           <h2 style="margin: 0;">⚙️ 设置与数据管理</h2>
-          <button type="button" class="version-pill-btn" onclick="closeSettingsModal(); openChangelogModal()" title="查看更新日志">v2.1.0</button>
+          <button type="button" class="subtle-help-btn" onclick="openHelpPopover('settings')" title="查看设置与备份说明" aria-label="查看设置与备份说明">❓</button>
+          <button type="button" class="version-pill-btn" onclick="closeSettingsModal(); openChangelogModal()" title="查看更新日志">v2.2</button>
         </div>
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeSettingsModal()">关闭</button>
       </div>
 
-      <div class="settings-section">
-        <div class="between" style="margin-bottom: 4px;">
-          <div class="settings-section-title" style="margin: 0;">📊 当前本地数据状态</div>
-          <button type="button" class="secondary" style="padding: 3px 9px; font-size: 12px;" onclick="openTagManagerModal()">🏷️ 标签管理</button>
-        </div>
-        <div class="muted" id="dataSummary" style="line-height: 1.55;">仅导入阅读超过 10 分钟或已读完的书籍</div>
-        <div class="muted" id="deletedSummary" style="margin-top: 4px; font-size: 12px;"></div>
+      <!-- 顶部 3 格数据概览 -->
+      <div class="settings-stat-strip">
+        <div class="settings-stat-mini"><b id="settingsStatBooks">0</b><span>在架书籍</span></div>
+        <div class="settings-stat-mini"><b id="settingsStatNotes">0</b><span>划线笔记</span></div>
+        <div class="settings-stat-mini"><b id="settingsStatZettels">0</b><span>永久卡片</span></div>
       </div>
 
-      <!-- 合并后的微信读书导入（方式一：自动同步 | 方式二：复制粘贴导入） -->
-      <div class="settings-section">
-        <div class="between" style="margin-bottom: 8px; gap: 6px; flex-wrap: wrap;">
-          <div class="settings-section-title" style="margin: 0;">📥 导入微信读书笔记</div>
-          <span id="wereadLastSyncLabel" class="muted" style="font-size: 11.5px;">上次同步：尚未同步</span>
-        </div>
-        <div class="import-mode-tabs" role="tablist">
-          <button type="button" id="wereadTabSyncBtn" class="import-mode-tab active" role="tab" aria-selected="true" onclick="switchWeReadImportMode('sync')">🔄 方式一：自动同步</button>
-          <button type="button" id="wereadTabPasteBtn" class="import-mode-tab" role="tab" aria-selected="false" onclick="switchWeReadImportMode('paste')">📋 方式二：复制粘贴导入</button>
-        </div>
+      <!-- 方案 A：3 分组胶囊切换 -->
+      <div class="settings-seg-tabs" role="tablist" aria-label="设置分组切换">
+        <button type="button" class="settings-seg-btn active" id="settingsTabSyncBtn" role="tab" aria-selected="true" onclick="switchSettingsTab('sync')">📥 同步导入</button>
+        <button type="button" class="settings-seg-btn" id="settingsTabBackupBtn" role="tab" aria-selected="false" onclick="switchSettingsTab('backup')">💾 备份恢复</button>
+        <button type="button" class="settings-seg-btn" id="settingsTabToolsBtn" role="tab" aria-selected="false" onclick="switchSettingsTab('tools')">🛠️ 偏好工具</button>
+      </div>
 
-        <div id="wereadModeSyncPane">
-          <div class="row" style="gap: 6px; margin-bottom: 8px;">
-            <input type="password" id="wereadApiKeyInput" autocomplete="off" placeholder="粘贴你的微信读书同步密钥（wrk- 开头，仅存本机，不进备份）" oninput="saveWeReadApiKeyFromUI()" style="flex: 1; font-size: 12.5px;" />
+      <!-- 分组 1：同步导入 -->
+      <div id="settingsPaneSync">
+        <div class="settings-section" style="margin-bottom: 0;">
+          <div class="between" style="margin-bottom: 8px; gap: 6px; flex-wrap: wrap;">
+            <div class="settings-section-title" style="margin: 0;">📥 导入微信读书笔记</div>
+            <span id="wereadLastSyncLabel" class="muted" style="font-size: 11.5px;">上次同步：尚未同步</span>
           </div>
-          <div class="row" style="gap: 6px; margin-bottom: 8px;">
-            <select id="wereadSyncRange" onchange="onWeReadSyncRangeChange()" style="flex: 1; font-size: 12.5px;">
-              <option value="7">最近 7 天有更新的书</option>
-              <option value="30" selected>最近 30 天有更新的书</option>
-              <option value="90">最近 90 天有更新的书</option>
-              <option value="all">全部书籍（超过 90 天未同步或首次导入选此项，自动跳过已有内容）</option>
-              <option value="keyword">按书名 / 作者单本同步（刚读完某一本想立刻同步时用）</option>
-            </select>
-            <input type="text" id="wereadSyncKeyword" class="hidden" placeholder="输入书名或作者关键词..." style="flex: 1; font-size: 12.5px;" />
+          <div class="import-mode-tabs" role="tablist">
+            <button type="button" id="wereadTabSyncBtn" class="import-mode-tab active" role="tab" aria-selected="true" onclick="switchWeReadImportMode('sync')">🔄 自动同步</button>
+            <button type="button" id="wereadTabPasteBtn" class="import-mode-tab" role="tab" aria-selected="false" onclick="switchWeReadImportMode('paste')">📋 粘贴导入</button>
           </div>
-          <div class="row" style="gap: 6px; justify-content: flex-end; flex-wrap: wrap;">
-            <button type="button" id="viewLastImportDiffBtn" class="ghost hidden" onclick="openImportDiffModal()" style="padding: 6px 10px; font-size: 12px;">📋 查看本次新增</button>
-            <button type="button" id="wereadSyncClearCheckpointBtn" class="ghost hidden" onclick="clearWeReadFullSyncCheckpoint()" style="padding: 6px 10px; font-size: 12px;">🧹 清除上次进度重拉</button>
-            <button type="button" id="wereadSyncStartBtn" onclick="runWeReadIncrementalSync()" style="padding: 6px 12px; font-size: 12.5px;">🔄 开始同步</button>
-            <button type="button" id="wereadSyncStopBtn" class="ghost hidden" onclick="cancelWeReadSync()" style="padding: 6px 10px; font-size: 12px;">停止</button>
-          </div>
-          <div id="wereadSyncProgressBox" class="sync-progress-wrap hidden">
-            <div id="wereadSyncProgressText">准备连接微信读书接口...</div>
-            <div class="sync-progress-track"><div id="wereadSyncProgressFill" class="sync-progress-fill"></div></div>
-          </div>
-          <div class="muted" style="font-size: 11.5px; margin-top: 7px; line-height: 1.55;">
-            · 仅补充新书、新划线与新想法，绝不覆盖你已写好的标签、备注和永久卡。<br/>
-            · 同步开始后可<b>关闭设置弹窗</b>继续看笔记，但请保持浏览器页面打开；若意外中断，下次选「全部书籍」会自动接着上次进度继续。
-          </div>
-          <details style="margin-top: 7px; font-size: 11.5px; color: #475569;">
-            <summary style="cursor: pointer; font-weight: 600; color: #4338ca;">📖 如何获取同步密钥？（3 步操作教程）</summary>
-            <ol class="muted" style="margin: 6px 0 0; padding-left: 18px; line-height: 1.65;">
-              <li>打开微信读书 App → 底部「我」→「设置」→「AI 助手 / 开放接口授权」（或用浏览器登录微信读书官方授权页）。</li>
-              <li>点击「生成新密钥」，复制以 <code>wrk-</code> 开头的完整字符串。</li>
-              <li>粘贴到上方输入框即可开始同步。密钥只保存在当前设备浏览器里，绝不会上传或写入备份文件。</li>
-            </ol>
-          </details>
-          <details id="wereadAdvancedSyncDetails" style="margin-top: 6px; font-size: 11.5px; color: #475569;">
-            <summary style="cursor: pointer; color: #64748b;">⚙️ 高级选项（仅自建服务端用户填写，一般留空）</summary>
-            <div style="margin-top: 6px; padding-left: 8px; border-left: 2px solid #e2e8f0;">
-              <input type="password" id="cloudSyncTokenInput" autocomplete="off" placeholder="自建服务端访问口令（普通用户请留空）" oninput="saveSyncTokenFromUI()" style="width: 100%; font-size: 12px;" />
-            </div>
-          </details>
-        </div>
 
-        <div id="wereadModePastePane" class="hidden">
-          <div style="display: flex; flex-direction: column; gap: 6px;">
-            <div class="muted" style="font-size: 11.5px; line-height: 1.55;">
-              无需密钥：在微信读书 App 打开任意一本书 → 笔记 → 导出 → 复制，再粘贴到下方即可导入单本笔记。
+          <div id="wereadModeSyncPane">
+            <div class="row" style="gap: 6px; margin-bottom: 8px;">
+              <input type="password" id="wereadApiKeyInput" autocomplete="off" placeholder="粘贴你的微信读书同步密钥（wrk- 开头，仅存本机）" oninput="saveWeReadApiKeyFromUI()" style="width: 100%; font-size: 12.5px;" />
             </div>
-            <input type="text" id="pasteWeReadBookTitleInput" placeholder="书名（通常自动识别；若原文不含《书名》可在此补填）" style="font-size: 12px;" />
-            <textarea id="pasteWeReadTextarea" rows="5" placeholder="粘贴微信读书 App 导出的单本书笔记文本..." style="font-size: 12px; line-height: 1.5; resize: vertical;"></textarea>
+            <div class="row" style="gap: 6px; margin-bottom: 8px;">
+              <select id="wereadSyncRange" onchange="onWeReadSyncRangeChange()" style="width: 100%; font-size: 12.5px;">
+                <option value="7">最近 7 天有更新的书</option>
+                <option value="30" selected>最近 30 天有更新的书</option>
+                <option value="90">最近 90 天有更新的书</option>
+                <option value="all">全部书籍（首次导入或超 90 天选此项）</option>
+                <option value="keyword">按书名 / 作者单本同步</option>
+              </select>
+              <input type="text" id="wereadSyncKeyword" class="hidden" placeholder="输入书名或作者关键词..." style="width: 100%; font-size: 12.5px;" />
+            </div>
+            <div class="row" style="gap: 6px; justify-content: flex-end; flex-wrap: wrap;">
+              <button type="button" id="viewLastImportDiffBtn" class="ghost hidden" onclick="openImportDiffModal()" style="padding: 6px 10px; font-size: 12px;">📋 查看本次新增</button>
+              <button type="button" id="wereadSyncClearCheckpointBtn" class="ghost hidden" onclick="clearWeReadFullSyncCheckpoint()" style="padding: 6px 10px; font-size: 12px;">🧹 清除上次进度重拉</button>
+              <button type="button" id="wereadSyncStartBtn" onclick="runWeReadIncrementalSync()" style="padding: 7px 14px; font-size: 12.5px;">🔄 开始同步</button>
+              <button type="button" id="wereadSyncStopBtn" class="ghost hidden" onclick="cancelWeReadSync()" style="padding: 6px 10px; font-size: 12px;">停止</button>
+            </div>
+            <div id="wereadSyncProgressBox" class="sync-progress-wrap hidden">
+              <div id="wereadSyncProgressText">准备连接微信读书接口...</div>
+              <div class="sync-progress-track"><div id="wereadSyncProgressFill" class="sync-progress-fill"></div></div>
+            </div>
+            <div class="muted" style="font-size: 11.5px; margin-top: 8px; line-height: 1.55;">
+              · 导入真实笔记或新建卡片后，未编辑过的示例书目与划线会自动清理。<br/>
+              · 仅补充新书、新划线与新想法，绝不覆盖你写好的标签、备注和永久卡。
+            </div>
+            <details style="margin-top: 7px; font-size: 11.5px; color: #475569;">
+              <summary style="cursor: pointer; font-weight: 600; color: #4338ca;">📖 如何获取同步密钥？（3 步操作教程）</summary>
+              <ol class="muted" style="margin: 6px 0 0; padding-left: 18px; line-height: 1.65;">
+                <li>打开微信读书 App → 底部「我」→「设置」→「AI 助手 / 开放接口授权」（或用浏览器登录微信读书官方授权页）。</li>
+                <li>点击「生成新密钥」，复制以 <code>wrk-</code> 开头的完整字符串。</li>
+                <li>粘贴到上方输入框即可开始同步。密钥只保存在当前设备浏览器里，绝不会上传或写入备份文件。</li>
+              </ol>
+            </details>
+            <details id="wereadAdvancedSyncDetails" style="margin-top: 6px; font-size: 11.5px; color: #475569;">
+              <summary style="cursor: pointer; color: #64748b;">⚙️ 高级选项（仅自建服务端用户填写，一般留空）</summary>
+              <div style="margin-top: 6px; padding-left: 8px; border-left: 2px solid #e2e8f0;">
+                <input type="password" id="cloudSyncTokenInput" autocomplete="off" placeholder="自建服务端访问口令（普通用户请留空）" oninput="saveSyncTokenFromUI()" style="width: 100%; font-size: 12px;" />
+              </div>
+            </details>
+          </div>
+
+          <div id="wereadModePastePane" class="hidden">
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <div class="muted" style="font-size: 11.5px; line-height: 1.55;">
+                无需密钥：在微信读书 App 打开任意一本书 → 笔记 → 导出 → 复制，再粘贴到下方即可导入单本笔记。
+              </div>
+              <input type="text" id="pasteWeReadBookTitleInput" placeholder="书名（通常自动识别；若原文不含《书名》可在此补填）" style="font-size: 12px;" />
+              <textarea id="pasteWeReadTextarea" rows="5" placeholder="粘贴微信读书 App 导出的单本书笔记文本..." style="font-size: 12px; line-height: 1.5; resize: vertical;"></textarea>
+              <div class="row" style="gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="secondary" onclick="pasteWeReadNotesFromClipboard()" style="padding: 5px 10px; font-size: 12px;">📋 从剪贴板粘贴</button>
+                <button type="button" onclick="importPastedWeReadNotes()" style="padding: 5px 12px; font-size: 12px;">📥 解析并导入</button>
+                <button type="button" class="ghost" onclick="clearPastedWeReadNotes()" style="padding: 5px 10px; font-size: 12px;">清空</button>
+              </div>
+              <div id="pasteWeReadStatus" class="muted" style="font-size: 11.5px; line-height: 1.5;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分组 2：备份恢复 -->
+      <div id="settingsPaneBackup" class="hidden">
+        <div class="settings-section">
+          <div class="between" style="margin-bottom: 6px; flex-wrap: nowrap; gap: 6px;">
+            <div class="settings-section-title" id="backupDeviceSectionTitle" style="margin: 0; min-width: 0;">💾 数据备份（自动快照 + 外部文件备份）</div>
+            <button type="button" class="subtle-help-btn" onclick="openHelpPopover('export')" title="查看备份与导出区别" aria-label="查看备份与导出区别">❓</button>
+          </div>
+          <div class="backup-explain-box" id="backupExplainBox">
+            · <b>应用内 7 天自动快照</b>：每天首次打开自动保存 1 份（最多 7 份），适合<b>误删、误改卡片时一键回滚</b>。<br/>
+            · <b>外部 .json 备份文件</b>：适合<b>换设备或清理浏览器缓存前</b>独立留档。
+          </div>
+          <div style="margin-bottom: 10px;">
+            <div class="between" style="gap: 6px; flex-wrap: wrap; margin-bottom: 5px;">
+              <span id="autoSnapshotStatusLabel" class="muted" style="font-size: 11.5px;">最近自动快照：检测中...</span>
+              <button type="button" class="ghost" style="padding: 3px 9px; font-size: 12px;" onclick="toggleAutoSnapshotsList()">🕒 查看 / 回滚 7 天快照</button>
+            </div>
+            <div id="autoSnapshotsList" class="cloud-list hidden"></div>
+          </div>
+          <div style="padding-top: 8px; border-top: 1px dashed #cbd5e1;">
+            <div id="externalBackupStatusLabel" class="muted" style="font-size: 11.5px; margin-bottom: 6px;">最近外部备份：尚未导出</div>
+            <div class="row" style="gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="secondary" style="flex: 1;" onclick="exportFullBackup()">💾 导出备份 (.json)</button>
+              <button type="button" class="secondary" style="flex: 1;" onclick="exportZettelKnowledgeBaseMd()">📦 导出 Obsidian (.zip)</button>
+            </div>
+          </div>
+          <div id="localDirBackupBox" class="hidden" style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;">
+            <div class="between" style="gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+              <span style="font-size: 12px; font-weight: 600; color: #334155;">📁 电脑备份文件夹（自动滚动保留最新 7 份）：<span id="localDirNameLabel" style="color: #4f46e5;">未选择</span></span>
+              <button type="button" class="ghost" style="padding: 3px 8px; font-size: 11.5px;" onclick="bindLocalBackupDir()">选择/更换位置</button>
+            </div>
             <div class="row" style="gap: 6px; flex-wrap: wrap;">
-              <button type="button" class="secondary" onclick="pasteWeReadNotesFromClipboard()" style="padding: 5px 10px; font-size: 12px;">📋 从剪贴板粘贴</button>
-              <button type="button" onclick="importPastedWeReadNotes()" style="padding: 5px 12px; font-size: 12px;">📥 解析并导入</button>
-              <button type="button" class="ghost" onclick="clearPastedWeReadNotes()" style="padding: 5px 10px; font-size: 12px;">清空</button>
+              <button type="button" class="secondary" style="padding: 5px 10px; font-size: 12px;" onclick="backupToLocalDir()">💾 立即存一份</button>
+              <button type="button" style="padding: 5px 10px; font-size: 12px;" onclick="restoreLatestLocalDirBackup()">⚡ 一键恢复最新备份</button>
+              <button type="button" class="ghost" style="padding: 5px 10px; font-size: 12px;" onclick="listLocalDirBackups()">📂 查看历史 7 份</button>
             </div>
-            <div id="pasteWeReadStatus" class="muted" style="font-size: 11.5px; line-height: 1.5;"></div>
+            <div id="localDirBackupList" class="cloud-list hidden"></div>
           </div>
+        </div>
+
+        <div class="settings-section" style="margin-bottom: 0;">
+          <div class="settings-section-title">📂 恢复备份文件</div>
+          <label class="settings-upload-label">
+            📂 点击选择 .json 备份文件（支持增量合并 / 覆盖还原）
+            <input type="file" id="fileInput" accept=".json" onchange="handleImport(event)" style="display: none;" />
+          </label>
+          <div class="muted" style="font-size: 11.5px; margin-top: 6px; line-height: 1.55;">
+            导入前会清晰展示「当前本地 vs 将导入备份」的数量对比，推荐选<b>🔀 智能增量合并</b>无损汇总多端数据。
+          </div>
+          <details style="margin-top: 8px; font-size: 11.5px; color: #64748b;">
+            <summary style="cursor: pointer;">兼容旧版：导入第三方导出的 .zip / .md 书摘文件</summary>
+            <div style="margin-top: 6px;">
+              <input type="file" id="legacyFileInput" accept=".zip,.md" multiple onchange="handleImport(event)" style="width: 100%; font-size: 12px;" />
+            </div>
+          </details>
         </div>
       </div>
 
-      <!-- 双层备份体系 -->
-      <div class="settings-section">
-        <div class="between" style="margin-bottom: 6px;">
-          <div class="settings-section-title" id="backupDeviceSectionTitle" style="margin: 0;">💾 数据备份（自动快照 + 外部文件备份）</div>
-          <button type="button" class="help-chip-btn" onclick="openHelpPopover('export')">ⓘ 区别说明</button>
+      <!-- 分组 3：偏好与工具 -->
+      <div id="settingsPaneTools" class="hidden">
+        <div class="settings-section">
+          <div class="settings-section-title">📊 本地数据详情</div>
+          <div class="muted" id="dataSummary" style="line-height: 1.55;">仅导入阅读超过 10 分钟或已读完的书籍</div>
+          <div class="muted" id="deletedSummary" style="margin-top: 4px; font-size: 12px;"></div>
         </div>
-        <div class="backup-explain-box" id="backupExplainBox">
-          · <b>应用内 7 天自动快照</b>：每天首次打开自动保存 1 份（最多 7 份），适合<b>误删、误改卡片时一键回滚</b>。<br/>
-          · <b>外部 .json 备份文件</b>：适合<b>换设备或清理浏览器缓存前</b>独立留档。
-        </div>
-        <div style="margin-bottom: 10px;">
-          <div class="between" style="gap: 6px; flex-wrap: wrap; margin-bottom: 5px;">
-            <span id="autoSnapshotStatusLabel" class="muted" style="font-size: 11.5px;">最近自动快照：检测中...</span>
-            <button type="button" class="ghost" style="padding: 3px 9px; font-size: 12px;" onclick="toggleAutoSnapshotsList()">🕒 查看 / 回滚 7 天快照</button>
-          </div>
-          <div id="autoSnapshotsList" class="cloud-list hidden"></div>
-        </div>
-        <div style="padding-top: 8px; border-top: 1px dashed #cbd5e1;">
-          <div id="externalBackupStatusLabel" class="muted" style="font-size: 11.5px; margin-bottom: 6px;">最近外部备份：尚未导出</div>
-          <div class="row" style="gap: 8px; flex-wrap: wrap;">
-            <button type="button" class="secondary" onclick="exportFullBackup()">💾 导出备份文件 (.json)</button>
-            <button type="button" class="secondary" onclick="exportZettelKnowledgeBaseMd()">📦 导出 Obsidian (.zip)</button>
-          </div>
-        </div>
-        <div id="localDirBackupBox" class="hidden" style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;">
-          <div class="between" style="gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
-            <span style="font-size: 12px; font-weight: 600; color: #334155;">📁 电脑备份文件夹（自动滚动保留最新 7 份）：<span id="localDirNameLabel" style="color: #4f46e5;">未选择</span></span>
-            <button type="button" class="ghost" style="padding: 3px 8px; font-size: 11.5px;" onclick="bindLocalBackupDir()">选择/更换位置</button>
-          </div>
-          <div class="row" style="gap: 6px; flex-wrap: wrap;">
-            <button type="button" class="secondary" style="padding: 5px 10px; font-size: 12px;" onclick="backupToLocalDir()">💾 立即存一份</button>
-            <button type="button" style="padding: 5px 10px; font-size: 12px;" onclick="restoreLatestLocalDirBackup()">⚡ 一键恢复最新备份</button>
-            <button type="button" class="ghost" style="padding: 5px 10px; font-size: 12px;" onclick="listLocalDirBackups()">📂 查看历史 7 份</button>
-          </div>
-          <div id="localDirBackupList" class="cloud-list hidden"></div>
-        </div>
-      </div>
 
-      <!-- 精简后的备份恢复入口 -->
-      <div class="settings-section">
-        <div class="settings-section-title">📂 恢复备份文件</div>
-        <input type="file" id="fileInput" accept=".json" onchange="handleImport(event)" style="width: 100%;" />
-        <div class="muted" style="font-size: 11.5px; margin-top: 6px; line-height: 1.55;">
-          用于导入本应用导出的 <b>.json</b> 备份文件：支持<b>🔀 智能增量合并</b>（多端汇总）与<b>♻️ 全量覆盖还原</b>，导入前会清晰展示「当前本地 vs 将导入备份」的数据对比。
+        <div class="settings-section">
+          <div class="settings-section-title">📝 编辑器保存偏好</div>
+          <label class="row" style="gap: 8px; cursor: pointer; font-size: 13.5px; color: #1e293b;">
+            <input type="checkbox" id="prefAutoSaveOnClose" onchange="toggleAutoSaveOnClosePref(this.checked)" style="width: 17px; height: 17px; accent-color: #4f46e5;" />
+            <span>所有编辑器修改后，关闭或点空白处时<strong>自动保存</strong></span>
+          </label>
+          <div class="muted" style="font-size: 11.5px; margin-top: 5px;">关闭此项时，若卡片有未保存的改动直接退出，会先弹窗询问“保存并关闭”或“放弃修改”。</div>
         </div>
-        <details style="margin-top: 8px; font-size: 11.5px; color: #64748b;">
-          <summary style="cursor: pointer;">兼容旧版：导入第三方导出的 .zip / .md 书摘文件</summary>
-          <div style="margin-top: 6px;">
-            <input type="file" id="legacyFileInput" accept=".zip,.md" multiple onchange="handleImport(event)" style="width: 100%; font-size: 12px;" />
+
+        <div class="settings-section" style="margin-bottom: 0;">
+          <div class="settings-section-title">🛠️ 常用管理与帮助</div>
+          <div class="settings-tool-grid">
+            <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openTrashModal()">🗑️ 回收站 <span id="trashBadgeCount"></span></button>
+            <button type="button" class="settings-tool-tile" onclick="openTagManagerModal()">🏷️ 标签管理</button>
+            <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openHelpGuide('workflow')">📖 完整使用手册</button>
+            <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openChangelogModal()">📋 更新日志</button>
+            <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openFeedbackModal()">💬 提建议 / 反馈</button>
+            <button type="button" class="settings-tool-tile" onclick="forceRefreshApp()">🔄 刷新检查更新</button>
           </div>
-        </details>
-      </div>
-
-      <div class="settings-section">
-        <div class="settings-section-title">📝 编辑器保存偏好</div>
-        <label class="row" style="gap: 8px; cursor: pointer; font-size: 13.5px; color: #1e293b;">
-          <input type="checkbox" id="prefAutoSaveOnClose" onchange="toggleAutoSaveOnClosePref(this.checked)" style="width: 17px; height: 17px; accent-color: #4f46e5;" />
-          <span>所有编辑器修改后，关闭或点空白处时<strong>自动保存</strong></span>
-        </label>
-        <div class="muted" style="font-size: 11.5px; margin-top: 5px;">关闭此项时，若卡片有未保存的改动直接退出，会先弹窗询问“保存并关闭”或“放弃修改”。</div>
-      </div>
-
-      <div class="settings-section" style="margin-bottom: 0;">
-        <div class="settings-section-title">🛠️ 工具与维护</div>
-        <div class="row" style="gap: 8px; flex-wrap: wrap;">
-          <button type="button" class="ghost" onclick="closeSettingsModal(); openTrashModal()">🗑️ 回收站 <span id="trashBadgeCount"></span></button>
-          <button type="button" class="ghost" onclick="openTagManagerModal()">🏷️ 标签管理</button>
-          <button type="button" class="ghost" onclick="closeSettingsModal(); openChangelogModal()">📋 更新日志 v2.1.0</button>
-          <button type="button" class="ghost" onclick="closeSettingsModal(); openFeedbackModal()">💬 提建议 / 反馈</button>
-          <button type="button" class="ghost" onclick="forceRefreshApp()">🔄 刷新页面</button>
-          <button type="button" class="ghost" onclick="seedStarterZettelkasten(false)">🌱 载入预制框架</button>
-          <button type="button" class="ghost" onclick="clearStarterZettelkasten()">🧹 清空示例卡</button>
-          <button type="button" class="ghost" onclick="closeSettingsModal(); openHelpGuide('workflow')">📖 完整使用手册</button>
-          <button type="button" class="ghost" onclick="closeSettingsModal(); loadSampleData()">🧪 载入示例</button>
+          <details style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 12px; color: #64748b;">
+            <summary style="cursor: pointer; font-weight: 600;">🧪 示例数据与框架体验（导入真实数据后未编辑示例将自动清理）</summary>
+            <div class="row" style="gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+              <button type="button" class="ghost" onclick="seedStarterZettelkasten(false)">🌱 载入预制框架</button>
+              <button type="button" class="ghost" onclick="closeSettingsModal(); loadSampleData()">🧪 载入示例书目</button>
+            </div>
+          </details>
         </div>
       </div>
     </div>
@@ -6492,9 +6686,31 @@
       } catch {}
     })();
 
-    function openSettingsModal() {
+    let currentSettingsTab = "sync";
+    function switchSettingsTab(tab = "sync") {
+      currentSettingsTab = (tab === "backup" || tab === "tools") ? tab : "sync";
+      const map = [
+        { k: "sync", btn: "settingsTabSyncBtn", pane: "settingsPaneSync" },
+        { k: "backup", btn: "settingsTabBackupBtn", pane: "settingsPaneBackup" },
+        { k: "tools", btn: "settingsTabToolsBtn", pane: "settingsPaneTools" }
+      ];
+      map.forEach((it) => {
+        const active = it.k === currentSettingsTab;
+        const b = document.getElementById(it.btn);
+        const p = document.getElementById(it.pane);
+        if (b) {
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", active ? "true" : "false");
+        }
+        if (p) p.classList.toggle("hidden", !active);
+      });
+    }
+
+    function openSettingsModal(initialTab = "") {
       if (typeof syncSyncTokenToUI === "function") syncSyncTokenToUI();
       if (typeof refreshLocalDirBackupUI === "function") refreshLocalDirBackupUI();
+      if (typeof updateSummary === "function") updateSummary();
+      switchSettingsTab(initialTab || currentSettingsTab || "sync");
       document.getElementById("settingsModal")?.classList.remove("hidden");
       pushNavState({ tab: currentTabName, view: "modal-settings" });
     }
@@ -7705,6 +7921,89 @@
       URL.revokeObjectURL(url);
     }
 
+    const BUILTIN_SAMPLE_BOOK_TITLES = new Set([
+      "老友、爱人和大麻烦：《老友记》“钱德勒”唯一亲笔自传",
+      "悉达多（知书经典）",
+      "1984"
+    ]);
+
+    function cleanupUntouchedSampleData(silent = false) {
+      const linkedNoteIds = new Set();
+      (zettelCards || []).forEach((z) => {
+        (z.sourceNoteIds || []).forEach((id) => linkedNoteIds.add(id));
+        (z.links || []).forEach((id) => linkedNoteIds.add(id));
+      });
+      (mocCards || []).forEach((m) => {
+        (m.cardIds || []).forEach((id) => linkedNoteIds.add(id));
+      });
+
+      const isSampleNote = (n) => Boolean(n && (n.isSample === true || String(n.id || "").startsWith("sample::")));
+      const isSampleNoteEdited = (n) => {
+        if (!n) return true;
+        if (modifiedNotes.includes(n.id)) return true;
+        if (linkedNoteIds.has(n.id)) return true;
+        const ne = noteEdits[n.id];
+        if (ne && ((Array.isArray(ne.tags) && ne.tags.length > 0) || (ne.extra && ne.extra.trim() !== ""))) return true;
+        return false;
+      };
+
+      // 先记录当前哪些书带有示例划线（兼容旧版未打 isSample 标记的示例书）
+      const booksWithSampleNotes = new Set(notes.filter(isSampleNote).map((n) => n.book));
+
+      const removedNoteIds = [];
+      const keptNotes = [];
+      notes.forEach((n) => {
+        if (isSampleNote(n) && !isSampleNoteEdited(n)) {
+          removedNoteIds.push(n.id);
+        } else {
+          keptNotes.push(n);
+        }
+      });
+
+      const survivingNoteBooks = new Set(keptNotes.map((n) => n.book));
+      const isSampleBook = (b) => Boolean(
+        b && (b.isSample === true || (BUILTIN_SAMPLE_BOOK_TITLES.has(b.title) && booksWithSampleNotes.has(b.title)))
+      );
+      const isSampleBookEdited = (b) => {
+        if (!b) return true;
+        if (modifiedBooks.includes(b.title)) return true;
+        if (survivingNoteBooks.has(b.title)) return true;
+        const be = bookEdits[b.title];
+        if (be && ((be.myScore !== undefined && String(be.myScore).trim() !== "") || (be.review && be.review.trim() !== "") || be.customCover)) {
+          return true;
+        }
+        return false;
+      };
+
+      const removedBookTitles = [];
+      const keptBooks = [];
+      books.forEach((b) => {
+        if (isSampleBook(b) && !isSampleBookEdited(b)) {
+          removedBookTitles.push(b.title);
+        } else {
+          keptBooks.push(b);
+        }
+      });
+
+      if (!removedBookTitles.length && !removedNoteIds.length) {
+        return { removedBooks: 0, removedNotes: 0 };
+      }
+
+      notes = keptNotes;
+      books = keptBooks;
+      removedNoteIds.forEach((id) => { delete noteEdits[id]; });
+      removedBookTitles.forEach((t) => {
+        delete bookEdits[t];
+        const dIdx = droppedBooks.indexOf(t);
+        if (dIdx !== -1) droppedBooks.splice(dIdx, 1);
+      });
+      if (!silent && typeof showToast === "function" && removedBookTitles.length > 0) {
+        showToast(`已自动清理 ${removedBookTitles.length} 本未编辑的示例书目及划线`);
+      }
+      return { removedBooks: removedBookTitles.length, removedNotes: removedNoteIds.length };
+    }
+    window.cleanupUntouchedSampleData = cleanupUntouchedSampleData;
+
     function loadSampleData() {
       const sampleBooks = [
         {
@@ -7717,7 +8016,8 @@
           finishDate: "2025-11-10",
           isbn: "9787544798501",
           wereadUrl: "https://weread.qq.com/web/reader/e4c323d0813ab8682g01052b",
-          coverUrl: "https://cdn.weread.qq.com/weread/cover/57/cpplatform_5q1vpxjhhea9ve78nojccc/t6_cpplatform_5q1vpxjhhea9ve78nojccc1703144603.jpg"
+          coverUrl: "https://cdn.weread.qq.com/weread/cover/57/cpplatform_5q1vpxjhhea9ve78nojccc/t6_cpplatform_5q1vpxjhhea9ve78nojccc1703144603.jpg",
+          isSample: true
         },
         {
           title: "悉达多（知书经典）",
@@ -7729,7 +8029,8 @@
           finishDate: "2026-04-12",
           isbn: "",
           wereadUrl: "",
-          coverUrl: "https://cdn.weread.qq.com/weread/cover/18/cpplatform_78ucqwlymvuccph4dbn5jj/t6_cpplatform_78ucqwlymvuccph4dbn5jj1773114223.jpg"
+          coverUrl: "https://cdn.weread.qq.com/weread/cover/18/cpplatform_78ucqwlymvuccph4dbn5jj/t6_cpplatform_78ucqwlymvuccph4dbn5jj1773114223.jpg",
+          isSample: true
         },
         {
           title: "1984",
@@ -7740,7 +8041,8 @@
           durationMins: 235,
           finishDate: "",
           isbn: "9787802567368",
-          wereadUrl: "https://weread.qq.com/web/reader/76a321e07273bdec76a42a9"
+          wereadUrl: "https://weread.qq.com/web/reader/76a321e07273bdec76a42a9",
+          isSample: true
         }
       ];
       const sampleNotes = [
@@ -7749,35 +8051,40 @@
           book: "老友、爱人和大麻烦：《老友记》“钱德勒”唯一亲笔自传",
           chapter: "开场白",
           quote: "人在真正病重时，会出现一种断片反应——一种名为“神只透露你能处理的信息”的机制会发挥作用。",
-          thought: "很真实，人在极端压力下确实会自动开启心理保护。"
+          thought: "很真实，人在极端压力下确实会自动开启心理保护。",
+          isSample: true
         },
         {
           id: "sample::2",
           book: "悉达多（知书经典）",
           chapter: "河边",
           quote: "知识可以传授，但智慧不能。人们可以找到它，生活它，被它承载，因它创造奇迹，但无法言说或传授它。",
-          thought: "很多道理只有自己经历过才真正算懂。"
+          thought: "很多道理只有自己经历过才真正算懂。",
+          isSample: true
         },
         {
           id: "sample::3",
           book: "1984",
           chapter: "第一部",
           quote: "谁控制过去，谁就控制未来；谁控制现在，谁就控制过去。",
-          thought: "经典名句。"
+          thought: "经典名句。",
+          isSample: true
         },
         {
           id: "sample::4",
           book: "老友、爱人和大麻烦：《老友记》“钱德勒”唯一亲笔自传",
           chapter: "开场白",
           quote: "到这个时候，号叫声已经点醒了其他人，他们意识到浴室地板上可能到处都是那只狗的内脏，要么就是有人遭遇了真正的疼痛。",
-          thought: "钱钱式幽默"
+          thought: "钱钱式幽默",
+          isSample: true
         },
         {
           id: "sample::5",
           book: "1984",
           chapter: "第二部",
           quote: "自由就是可以说二加二等于四的自由。",
-          thought: "保持清醒和独立思考的勇气。"
+          thought: "保持清醒和独立思考的勇气。",
+          isSample: true
         }
       ];
 
@@ -7800,6 +8107,13 @@
       document.getElementById("dataSummary").textContent = books.length
         ? `书单 ${active.length} 本（读完 ${finished} · 在读 ${reading}${droppedCount ? ` · 已弃读 ${droppedCount}` : ""}），共 ${notes.length} 条划线笔记`
         : "仅导入阅读超过 10 分钟或已读完的书籍";
+
+      const stB = document.getElementById("settingsStatBooks");
+      const stN = document.getElementById("settingsStatNotes");
+      const stZ = document.getElementById("settingsStatZettels");
+      if (stB) stB.textContent = String(active.length);
+      if (stN) stN.textContent = String(notes.length);
+      if (stZ) stZ.textContent = String((typeof zettelCards !== "undefined" ? zettelCards.length : 0));
 
       const droppedCountNow = books.filter((b) => isDropped(b)).length;
       const delBookTitles = new Set(trashBooks.map((b) => b.title));
@@ -11453,6 +11767,16 @@
         recordHabitAction("zettel", savedId, 1);
         if (draftZettelSourceNoteIds.length) recordHabitAction("note", draftZettelSourceNoteIds[0]);
         if (links.length) recordHabitAction("link", savedId, links.length);
+        if (typeof cleanupUntouchedSampleData === "function") {
+          const cleaned = cleanupUntouchedSampleData(true);
+          if (cleaned && (cleaned.removedBooks > 0 || cleaned.removedNotes > 0)) {
+            saveAll();
+            updateSummary();
+            renderShelf();
+            renderBooks();
+            pickFiveNotes();
+          }
+        }
       }
       // 若存在待衍生雏形卡队列，立即落库为 isSeed:true 一等公民并建立双向关联
       const spawnedIds = [];
@@ -15833,8 +16157,83 @@
           </ul>
           <div style="font-weight:700;color:#0f172a;margin:8px 0 4px;">⚠️ 注意事项</div>
           <p style="margin:4px 0 0;">自动快照存在浏览器内部，<b>换设备、重装或清理浏览器缓存前</b>请务必保留一份外部 <b>.json</b> 备份；<code>.zip</code> 是给 Obsidian 阅读用的，恢复本应用数据请导入 <code>.json</code>。</p>`
+      },
+      shelf: {
+        title: "📚 书架书单功能说明",
+        html: `<p style="margin-top:0;"><b>定位</b>：集中管理你的在读书目、已读完书单与每本书的评分、进度和微信读书直达入口。</p>
+          <ul style="padding-left:18px;margin:6px 0;">
+            <li><b>顶部状态看板胶囊</b>：左右滑动可一键切换 <code>全部在架</code> / <code>已读完</code> / <code>在读中</code> / <code>已弃读</code>。</li>
+            <li><b>我的评分（仅读完可评）</b>：为避免读到一半误打分，在读书目不会显示“我的评分”；读完后点卡片上的 <code>＋ 评我的分</code> 即可打分。</li>
+            <li><b>查豆瓣评分自动回填</b>：缺少豆瓣评分的书会显示绿色 <code>📱 查豆瓣评分</code>，点击自动跳转豆瓣搜索，切回本应用后自动弹出编辑框并定位到豆瓣评分输入框。</li>
+            <li><b>微信读书直达</b>：点 <code>📱 微信读书</code> 优先唤起微信读书 App 对应书页。</li>
+          </ul>`
+      },
+      annual: {
+        title: "📊 年度统计与书单筛选说明",
+        html: `<p style="margin-top:0;"><b>定位</b>：按年份与月份复盘你的阅读量、字数、时长和已读完均分，并在下方直接查看对应书单。</p>
+          <ul style="padding-left:18px;margin:6px 0;">
+            <li><b>顶部滑动年份胶囊</b>：一键切换「全部年份」「某一年」或「在读中」。</li>
+            <li><b>4 格年度核心指标</b>：实时统计该时间段的「读完/书架」「累计已读万字」「累计时长与日均」「我的均分（仅计已读完）」。</li>
+            <li><b>点击年份/月份不跳页</b>：点击下方的年度条或展开 12 个月点选具体月份，统计数据与下方的书单卡片都会原地同步刷新，随时可点「重置时间」回到全部年份。</li>
+          </ul>`
+      },
+      bookDetail: {
+        title: "📖 单本书详情页说明",
+        html: `<p style="margin-top:0;"><b>定位</b>：集中查看一本书的阅读进度、累计时长、我的书评以及本书所有划线与想法。</p>
+          <ul style="padding-left:18px;margin:6px 0;">
+            <li><b>写书评与读后感</b>：点「✏️ 编辑评价」可随时记录整本书的收获，失去焦点自动保存。</li>
+            <li><b>划线直接沉淀卡片</b>：每条划线下方都支持一键 <code>🧬 提炼永久卡</code> 或 <code>📎 挂入</code> 已有永久卡。</li>
+            <li><b>快捷编辑与评分</b>：右上角可编辑书目信息、标记弃读或删除；已读完书籍点击「我的评分」格子可直接打分。</li>
+          </ul>`
+      },
+      reviewRevisit: {
+        title: "🧠 重温永久卡说明",
+        html: `<p style="margin-top:0;"><b>定位</b>：定期随机抽检你写过的永久卡片，通过间隔重温加深理解，顺手完善观点和补连新双链。</p>
+          <ul style="padding-left:18px;margin:6px 0;">
+            <li>点「换一批」抽取新的永久卡，点「✏️ 编辑」可顺手润色表述或增加关联卡片。</li>
+            <li>点下方原书书摘胶囊可在浮窗中回看原始出处，不打断重温节奏。</li>
+          </ul>`
+      },
+      settings: {
+        title: "⚙️ 设置与数据安全说明",
+        html: `<p style="margin-top:0;"><b>定位</b>：统一管理微信读书同步、7 天自动快照、外部备份恢复与常用工具，分为 3 个标签页：</p>
+          <ul style="padding-left:18px;margin:6px 0;">
+            <li><b>📥 同步导入</b>：支持微信读书密钥自动同步（仅存本机）或手机免密钥粘贴导入；导入真实数据或新建卡片后，未编辑过的示例书目和划线会自动清理。</li>
+            <li><b>💾 备份恢复</b>：内置每天自动保存的 7 天快照（防误删回滚），以及 <code>.json</code> 全量备份（换设备时推荐选「智能增量合并」无损汇总）。</li>
+            <li><b>🛠️ 偏好工具</b>：开启编辑器自动保存、管理标签、进入回收站恢复误删内容，或查看完整使用手册。</li>
+          </ul>`
       }
     };
+
+    function openContextualHelp() {
+      const settingsOpen = !document.getElementById("settingsModal")?.classList.contains("hidden");
+      if (settingsOpen) {
+        openHelpPopover("settings");
+        return;
+      }
+      if (currentTabName === "review") {
+        const isRevisit = typeof currentReviewMode !== "undefined" && currentReviewMode === "zettel";
+        openHelpPopover(isRevisit ? "reviewRevisit" : "review");
+        return;
+      }
+      if (currentTabName === "shelf") {
+        const inDetail = !document.getElementById("shelfDetailView")?.classList.contains("hidden");
+        if (inDetail) {
+          openHelpPopover("bookDetail");
+        } else if (typeof currentShelfSubMode !== "undefined" && currentShelfSubMode === "annual") {
+          openHelpPopover("annual");
+        } else {
+          openHelpPopover("shelf");
+        }
+        return;
+      }
+      if (currentTabName === "vault") {
+        const modeMap = { zettel: "zettel", moc: "moc", graph: "graph", lit: "lit" };
+        openHelpPopover(modeMap[currentVaultMode] || "zettel");
+        return;
+      }
+      openHelpPopover("review");
+    }
 
     function openHelpPopover(key = "review") {
       const item = HELP_POPOVERS[key] || HELP_POPOVERS.review;
