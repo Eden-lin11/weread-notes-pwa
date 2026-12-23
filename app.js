@@ -1070,7 +1070,10 @@ function _consumePendingDoubanReturn(forceAllowShort = false) {
   const targetTitle = p.title;
   _savePendingDouban(null);
   setTimeout(() => {
-    if (typeof openBookEditModal === "function") {
+    if (typeof openQuickScoreDialog === "function") {
+      openQuickScoreDialog(encodeURIComponent(targetTitle), "douban");
+      showToast("已返回，可直接输入豆瓣评分");
+    } else if (typeof openBookEditModal === "function") {
       openBookEditModal(encodeURIComponent(targetTitle), "douban");
       showToast("已返回，可直接输入豆瓣评分");
     }
@@ -1227,9 +1230,10 @@ function getBookNoteCounts(title) {
   return { highlights, thoughts };
 }
 
-// 不同板块之间左右滑切换（避开横向滑动胶囊、卡片轮播、输入框、弹窗、边缘返回手势）
-(function initTabSwipe() {
-  const TAB_ORDER = ["review", "shelf", "vault"];
+// 面板内左右滑动切换：书架与年度切换顶部胶囊，随机回顾/卡片笔记盒切换当前面板顶部板块（不再跨底栏切换主面板）
+(function initPanelSwipe() {
+  const REVIEW_MODES = ["digest", "zettel"];
+  const VAULT_MODES = ["zettel", "moc", "graph", "lit"];
   const EXCLUDED_SELECTOR = [
     "#noteCarousel",
     ".graph-canvas-wrap",
@@ -1289,13 +1293,29 @@ function getBookNoteCounts(title) {
     const t = e.changedTouches[0];
     const dx = t.clientX - sx;
     const dy = t.clientY - sy;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
-    const idx = TAB_ORDER.indexOf(currentTabName);
-    if (idx === -1) return;
-    if (dx < 0) {
-      switchTab(TAB_ORDER[(idx + 1) % TAB_ORDER.length]);
-    } else if (dx > 0) {
-      switchTab(TAB_ORDER[(idx - 1 + TAB_ORDER.length) % TAB_ORDER.length]);
+    if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const dir = dx < 0 ? 1 : -1;
+
+    if (currentTabName === "shelf") {
+      if (typeof stepShelfCapsuleBy === "function") stepShelfCapsuleBy(dir);
+      return;
+    }
+    if (currentTabName === "review") {
+      const cur = typeof currentReviewMode !== "undefined" ? currentReviewMode : "digest";
+      const idx = REVIEW_MODES.indexOf(cur);
+      const nextIdx = Math.max(0, Math.min(REVIEW_MODES.length - 1, (idx === -1 ? 0 : idx) + dir));
+      if (nextIdx !== idx && typeof switchReviewMode === "function") {
+        switchReviewMode(REVIEW_MODES[nextIdx]);
+      }
+      return;
+    }
+    if (currentTabName === "vault") {
+      const cur = typeof currentVaultMode !== "undefined" ? currentVaultMode : "zettel";
+      const idx = VAULT_MODES.indexOf(cur);
+      const nextIdx = Math.max(0, Math.min(VAULT_MODES.length - 1, (idx === -1 ? 0 : idx) + dir));
+      if (nextIdx !== idx && typeof switchVaultMode === "function") {
+        switchVaultMode(VAULT_MODES[nextIdx]);
+      }
     }
   }, { passive: true });
 })();
@@ -1524,22 +1544,10 @@ function updateEmptyWelcomeCard() {
   if (el) el.classList.toggle("hidden", books.length > 0 || notes.length > 0);
 }
 
-let currentShelfSubMode = "list";
-function switchShelfSubMode(mode) {
-  currentShelfSubMode = mode === "annual" ? "annual" : "list";
-  const listBtn = document.getElementById("shelfModeListBtn");
-  const annualBtn = document.getElementById("shelfModeAnnualBtn");
-  const listPanel = document.getElementById("shelfSubListPanel");
-  const annualPanel = document.getElementById("shelfSubAnnualPanel");
-  if (listBtn) listBtn.classList.toggle("active", currentShelfSubMode === "list");
-  if (annualBtn) annualBtn.classList.toggle("active", currentShelfSubMode === "annual");
-  if (listPanel) listPanel.classList.toggle("hidden", currentShelfSubMode !== "list");
-  if (annualPanel) annualPanel.classList.toggle("hidden", currentShelfSubMode !== "annual");
-  if (currentShelfSubMode === "annual") {
-    renderBooks();
-  } else {
-    renderShelf();
-  }
+let currentShelfSubMode = "unified";
+function switchShelfSubMode() {
+  currentShelfSubMode = "unified";
+  if (typeof renderShelf === "function") renderShelf();
 }
 
 function switchTab(name, fromPop = false) {
@@ -1601,9 +1609,7 @@ function switchTab(name, fromPop = false) {
 
   if (name === "shelf") {
     closeBookDetail();
-    if (requestedAnnual) switchShelfSubMode("annual");
-    else if (currentShelfSubMode === "annual") renderBooks();
-    else renderShelf();
+    renderShelf();
   }
   if (name === "vault") renderVault();
   if (changed) {
@@ -4189,40 +4195,154 @@ function clearShelfSearch() {
 }
 
 function selectShelfStatus(val) {
-  const sel = document.getElementById("shelfStatusFilter");
-  if (sel) sel.value = val || "ALL";
-  renderShelf();
+  const map = { ALL: "ALL", "读完": "DONE", "在读": "READING", "弃读": "DROPPED" };
+  selectAnnualYear(map[val] || val || "ALL");
 }
 
-function renderShelfKpi(curStatus) {
-  const box = document.getElementById("shelfKpiStrip");
-  if (!box) return;
-  const activeBooks = (books || []).filter((b) => !isDropped(b));
-  const doneCnt = activeBooks.filter((b) => b.status === "读完").length;
-  const readingCnt = activeBooks.length - doneCnt;
-  const droppedCnt = (books || []).length - activeBooks.length;
+// --- 快捷评分输入弹窗（我的评分 / 豆瓣评分共用，无需打开完整书籍编辑窗） ---
+let _quickScoreState = { title: "", field: "myScore" };
+let _quickScoreDialogBound = false;
 
-  const items = [
-    { key: "ALL", label: "全部在架", sub: "不含弃读", count: activeBooks.length, dot: "#2563eb", active: curStatus === "ALL" },
-    { key: "读完", label: "已读完", sub: "完本沉淀", count: doneCnt, dot: "#10b981", active: curStatus === "读完" },
-    { key: "在读", label: "在读中", sub: "持续推进", count: readingCnt, dot: "#f59e0b", active: curStatus === "在读" },
-    { key: "弃读", label: "已弃读", sub: "归档存放", count: droppedCnt, dot: "#64748b", active: curStatus === "弃读" }
-  ];
+function _bindQuickScoreDialogOnce() {
+  if (_quickScoreDialogBound) return;
+  const dlg = document.getElementById("quickScoreDialog");
+  if (!dlg) return;
+  _quickScoreDialogBound = true;
+  if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype)) {
+    let pressedOutside = false;
+    const isOutside = (e) => {
+      const r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    dlg.addEventListener("pointerdown", (e) => { pressedOutside = isOutside(e); });
+    dlg.addEventListener("pointerup", (e) => {
+      if (pressedOutside && isOutside(e) && dlg.open) dlg.close();
+    });
+  }
+}
 
-  box.innerHTML = `
-    <div class="vault-kpi-strip" role="region" aria-label="书架状态看板" tabindex="0">
-      ${items.map((it) => `
-        <button type="button" class="vault-kpi-card ${it.active ? "active" : ""}" onclick="selectShelfStatus('${it.key}')" aria-pressed="${it.active ? "true" : "false"}">
-          <div class="vault-kpi-top">
-            <span class="vault-kpi-dot" style="background: ${it.dot};"></span>
-            <span class="vault-kpi-num">${it.count}</span>
-          </div>
-          <div class="vault-kpi-label">${it.label}</div>
-          <div class="vault-kpi-sub">${it.sub}</div>
-        </button>
-      `).join("")}
-    </div>
-  `;
+function openQuickScoreDialog(encodedTitle, field = "myScore") {
+  let title = encodedTitle || "";
+  try { title = decodeURIComponent(title); } catch {}
+  const b = books.find((x) => x.title === title);
+  if (!b) return;
+  const isDouban = field === "douban";
+  if (!isDouban && (isDropped(b) || b.status !== "读完")) {
+    showToast("读完后再打「我的评分」哦");
+    return;
+  }
+
+  const dlg = document.getElementById("quickScoreDialog");
+  if (!dlg) return;
+  _bindQuickScoreDialogOnce();
+
+  _quickScoreState = { title: b.title, field: isDouban ? "douban" : "myScore" };
+  const edit = bookEdits[b.title] || {};
+  const curRaw = isDouban ? (edit.douban ?? "") : (edit.myScore ?? "");
+  const curVal = curRaw !== "" && curRaw !== undefined && curRaw !== null ? String(curRaw).trim() : "";
+
+  const titleEl = document.getElementById("quickScoreTitle");
+  if (titleEl) titleEl.textContent = isDouban ? "⭐ 豆瓣评分" : "⭐ 我的评分";
+  const nameEl = document.getElementById("quickScoreBookName");
+  if (nameEl) nameEl.textContent = `《${b.title}》`;
+
+  const inp = document.getElementById("quickScoreInput");
+  if (inp) {
+    inp.value = curVal;
+    inp.placeholder = isDouban ? "输入豆瓣分 0.0 - 10.0" : "输入我的分 0.0 - 10.0";
+  }
+  const clrBtn = document.getElementById("quickScoreClearBtn");
+  if (clrBtn) clrBtn.classList.toggle("hidden", !curVal);
+
+  onQuickScoreInputChange();
+
+  if (!dlg.open) {
+    if (typeof dlg.showModal === "function") dlg.showModal();
+    else dlg.setAttribute("open", "");
+  }
+  requestAnimationFrame(() => {
+    if (inp) {
+      inp.focus();
+      inp.select();
+    }
+  });
+}
+
+function closeQuickScoreDialog() {
+  const dlg = document.getElementById("quickScoreDialog");
+  if (dlg && dlg.open) dlg.close();
+}
+
+function onQuickScoreInputChange() {
+  const inp = document.getElementById("quickScoreInput");
+  const preview = document.getElementById("quickScoreStarsPreview");
+  const raw = (inp?.value || "").trim();
+  const num = parseFloat(raw);
+  const valid = raw !== "" && !isNaN(num) && num >= 0 && num <= 10;
+
+  if (preview) {
+    preview.innerHTML = valid
+      ? `${renderStarsHtml(num, 18)}<span style="font-size:13px;font-weight:700;color:#d97706;">${num.toFixed(1)}</span>`
+      : `<span class="muted" style="font-size:12px;">0 ~ 10 分</span>`;
+  }
+
+  document.querySelectorAll("#quickScorePresets .quick-score-preset").forEach((btn) => {
+    const pv = parseFloat(btn.textContent);
+    btn.classList.toggle("active", valid && Math.abs(pv - num) < 0.05);
+  });
+}
+
+function setQuickScorePreset(val) {
+  const inp = document.getElementById("quickScoreInput");
+  if (!inp) return;
+  inp.value = val;
+  onQuickScoreInputChange();
+  inp.focus();
+}
+
+function _applyQuickScoreValue(valStr) {
+  const { title, field } = _quickScoreState;
+  if (!title) return;
+  const b = books.find((x) => x.title === title);
+  if (!b) return;
+  if (!bookEdits[title]) bookEdits[title] = { words: "", douban: "", myScore: "" };
+  bookEdits[title][field] = valStr;
+  [b.title, b.origTitle].forEach((k) => {
+    if (k && !modifiedBooks.includes(k)) modifiedBooks.push(k);
+  });
+  saveAll();
+  renderShelf();
+  const detailView = document.getElementById("shelfDetailView");
+  const headerEl = document.getElementById("detailBookHeader");
+  if (detailView && !detailView.classList.contains("hidden") && headerEl?.dataset.title === title) {
+    openBookDetail(title, bookDetailReturnContext);
+  }
+  closeQuickScoreDialog();
+}
+
+function clearQuickScoreValue() {
+  _applyQuickScoreValue("");
+  showToast("已清空评分");
+}
+
+function submitQuickScoreDialog(e) {
+  if (e) e.preventDefault();
+  const inp = document.getElementById("quickScoreInput");
+  const raw = (inp?.value || "").trim();
+  if (!raw) {
+    clearQuickScoreValue();
+    return;
+  }
+  const num = parseFloat(raw);
+  if (isNaN(num) || num < 0 || num > 10) {
+    showToast("请输入 0 ~ 10 之间的有效评分");
+    if (inp) inp.focus();
+    return;
+  }
+  const formatted = num.toFixed(1);
+  const label = _quickScoreState.field === "douban" ? "豆瓣评分" : "我的评分";
+  _applyQuickScoreValue(formatted);
+  showToast(`${label}已更新为 ${formatted} 分`);
 }
 
 function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
@@ -4242,13 +4362,13 @@ function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
   const hasMyScore = isDone && edit.myScore !== "" && edit.myScore !== undefined;
   const myScoreBtn = isDone
     ? (hasMyScore
-      ? `<button type="button" class="book-my-score-btn" onclick="event.stopPropagation(); openBookEditModal('${escAttr(b.title)}', 'myScore')" title="修改我的评分">我的 <b>${Number(edit.myScore).toFixed(1)}</b> ${renderStarsHtml(edit.myScore, 13)}</button>`
-      : `<button type="button" class="book-my-score-btn empty" onclick="event.stopPropagation(); openBookEditModal('${escAttr(b.title)}', 'myScore')" title="已读完，点击打分">＋ 评我的分</button>`)
+      ? `<button type="button" class="book-my-score-btn" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" title="点击快速修改我的评分">我的 <b>${Number(edit.myScore).toFixed(1)}</b> ${renderStarsHtml(edit.myScore, 13)}</button>`
+      : `<button type="button" class="book-my-score-btn empty" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" title="已读完，点击打分">＋ 评我的分</button>`)
     : "";
 
   const doubanBtn = edit.douban
-    ? `<button type="button" class="book-douban-chip" onclick="event.stopPropagation(); openBookEditModal('${escAttr(b.title)}', 'douban')" title="点击修改豆瓣评分">豆瓣 <b>${escapeHtml(edit.douban)}</b> ${renderStarsHtml(edit.douban, 13)}</button>`
-    : `<button type="button" class="book-douban-lookup-btn" onclick="event.stopPropagation(); openDoubanAndAutoEdit('${escAttr(b.title)}')" title="跳转豆瓣自动搜索，返回后自动填写评分">📱 查豆瓣评分</button>`;
+    ? `<button type="button" class="book-douban-chip" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" title="点击快速修改豆瓣评分">豆瓣 <b>${escapeHtml(edit.douban)}</b> ${renderStarsHtml(edit.douban, 13)}</button>`
+    : `<button type="button" class="book-douban-lookup-btn" onclick="event.stopPropagation(); openDoubanAndAutoEdit('${escAttr(b.title)}')" title="跳转豆瓣自动搜索，返回后弹出快捷评分框">📱 查豆瓣评分</button>`;
 
   return `
     <div class="book-flex">
@@ -4279,9 +4399,10 @@ function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
 }
 
 function renderShelf() {
+  syncYearFilterOptions();
+  updateBookStats();
+
   const kw = (document.getElementById("shelfSearch")?.value || "").trim().toLowerCase();
-  const st = document.getElementById("shelfStatusFilter")?.value || "ALL";
-  renderShelfKpi(st);
   renderSortBar("shelfSortBar", "shelf", [
     { field: "default", label: "默认", defaultDir: "desc" },
     { field: "date", label: "时间", defaultDir: "desc" },
@@ -4309,20 +4430,10 @@ function renderShelf() {
     if ((n.thought || "").trim() !== "") thoughtCountMap[n.book] = (thoughtCountMap[n.book] || 0) + 1;
   });
 
-  const filtered = books.filter((b) => {
-    const dropped = isDropped(b);
-    if (st === "弃读") {
-      if (!dropped) return false;
-    } else {
-      if (dropped) return false;
-      if (st !== "ALL" && b.status !== st) return false;
-    }
-    if (kw) {
-      const hay = `${b.title} ${b.author} ${b.category}`.toLowerCase();
-      if (!hay.includes(kw)) return false;
-    }
-    return true;
-  });
+  const baseList = getFilteredBooksForTab();
+  const filtered = kw
+    ? baseList.filter((b) => `${b.title} ${b.author} ${b.category}`.toLowerCase().includes(kw))
+    : [...baseList];
 
   if (sortBy === "date" || sortBy === "dateDesc" || sortBy === "dateAsc") {
     filtered.sort((a, b) => sortMul * ((getBookDate(a) || "").localeCompare(getBookDate(b) || "")));
@@ -4343,12 +4454,25 @@ function renderShelf() {
     filtered.reverse();
   }
 
-  document.getElementById("shelfCount").textContent = `当前显示 ${filtered.length} 本`;
+  const countEl = document.getElementById("shelfCount");
+  if (countEl) {
+    const y = document.getElementById("bookYearFilter")?.value || "ALL";
+    const m = document.getElementById("bookMonthFilter")?.value || "ALL";
+    let scopeTxt = "全部";
+    if (y === "DONE") scopeTxt = "已读完";
+    else if (y === "READING") scopeTxt = "在读";
+    else if (y === "DROPPED") scopeTxt = "已弃读";
+    else if (/^\d{4}$/.test(y) && m !== "ALL") scopeTxt = `${y}年${Number(m)}月`;
+    else if (/^\d{4}$/.test(y)) scopeTxt = `${y}年`;
+    countEl.textContent = `${scopeTxt} · ${filtered.length} 本`;
+  }
+
   const grid = document.getElementById("shelfGrid");
+  if (!grid) return;
   grid.innerHTML = "";
 
   if (!filtered.length) {
-    grid.innerHTML = `<div class="muted" style="grid-column: 1 / -1; text-align: center; padding: 24px 8px;">当前筛选下暂无书籍。</div>`;
+    grid.innerHTML = `<div class="muted" style="grid-column: 1 / -1; text-align: center; padding: 24px 8px;">当前筛选下暂无书籍，可左右滑或点击上方胶囊切换。</div>`;
     return;
   }
 
@@ -4367,9 +4491,7 @@ function openBookDetail(title, returnCtx = null) {
   bookDetailReturnContext = returnCtx || null;
   const backBtn = document.getElementById("bookDetailBackBtn");
   if (backBtn) {
-    backBtn.textContent = bookDetailReturnContext
-      ? "◀ 返回上一步"
-      : (currentShelfSubMode === "annual" ? "◀ 返回年度统计" : "◀ 返回书架");
+    backBtn.textContent = bookDetailReturnContext ? "◀ 返回上一步" : "◀ 返回书架";
   }
   const b = books.find((x) => x.title === title);
   if (!b) return;
@@ -4422,23 +4544,19 @@ function openBookDetail(title, returnCtx = null) {
   if (isDone) {
     scoreMain = hasMyScore
       ? `我的 ${Number(edit.myScore).toFixed(1)} ${renderStarsHtml(edit.myScore, 13)}`
-      : "未打我的分";
+      : "＋ 评我的分";
     scoreSub = edit.douban
-      ? `豆瓣 ${escapeHtml(edit.douban)} ${renderStarsHtml(edit.douban, 11)} · 点此评分`
-      : "读完可点此打我的分";
-    scoreTileClick = `onclick="openBookEditModal('${escAttr(b.title)}', 'myScore')" style="cursor:pointer;"`;
+      ? `<span onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="text-decoration:underline;text-underline-offset:2px;cursor:pointer;" title="点击快速修改豆瓣评分">豆瓣 ${escapeHtml(edit.douban)} ${renderStarsHtml(edit.douban, 11)}</span>`
+      : `<span onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="text-decoration:underline;text-underline-offset:2px;cursor:pointer;">点此填豆瓣分</span>`;
+    scoreTileClick = `onclick="openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" style="cursor:pointer;"`;
   } else {
     scoreMain = edit.douban
       ? `豆瓣 ${escapeHtml(edit.douban)} ${renderStarsHtml(edit.douban, 13)}`
-      : "未查豆瓣";
+      : "未填豆瓣分";
     scoreSub = edit.douban
-      ? (b.wereadRating ? `微信推荐 ${escapeHtml(b.wereadRating)}` : "读完后可打我的分")
-      : "点此去豆瓣查分";
-    if (!edit.douban) {
-      scoreTileClick = `onclick="openDoubanAndAutoEdit('${escAttr(b.title)}')" style="cursor:pointer;"`;
-    } else {
-      scoreTileClick = `onclick="openBookEditModal('${escAttr(b.title)}', 'douban')" style="cursor:pointer;"`;
-    }
+      ? (b.wereadRating ? `微信推荐 ${escapeHtml(b.wereadRating)} · 点此改分` : "点此改豆瓣分 · 读完可评我的分")
+      : "点此快捷输入豆瓣分";
+    scoreTileClick = `onclick="openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="cursor:pointer;"`;
   }
 
   const detailDoubanBtnHtml = edit.douban
@@ -4553,7 +4671,7 @@ function closeBookDetail() {
   const ctx = bookDetailReturnContext;
   bookDetailReturnContext = null;
   const backBtn = document.getElementById("bookDetailBackBtn");
-  if (backBtn) backBtn.textContent = currentShelfSubMode === "annual" ? "◀ 返回年度统计" : "◀ 返回书架";
+  if (backBtn) backBtn.textContent = "◀ 返回书架";
   if (ctx && ctx.tab && ctx.tab !== "shelf") {
     switchTab(ctx.tab);
     if (ctx.tab === "vault" && ctx.vaultMode && typeof switchVaultMode === "function") {
@@ -4579,7 +4697,7 @@ function closeBookDetail() {
   });
 }
 
-// --- 书单统计、年度统计与豆瓣五星 ---
+// --- 书架与年度合并统计、胶囊筛选与五星 ---
 function getStarPct(scoreStr) {
   const num = parseFloat(scoreStr);
   if (isNaN(num)) return 0;
@@ -4595,14 +4713,17 @@ function syncYearFilterOptions() {
   const sel = document.getElementById("bookYearFilter");
   if (!sel) return;
   const prev = sel.value || "ALL";
+  const mSel = document.getElementById("bookMonthFilter");
+  const curMonth = mSel?.value || "ALL";
+
   const years = new Set();
-  let hasUndatedReading = false;
-  getActiveBooks().forEach((b) => {
+  const activeBooks = getActiveBooks();
+  const droppedCount = (books || []).length - activeBooks.length;
+
+  activeBooks.forEach((b) => {
     const d = getBookDate(b);
     if (d && /^\d{4}/.test(d)) {
       years.add(d.slice(0, 4));
-    } else if (b.status !== "读完") {
-      hasUndatedReading = true;
     }
   });
   const officialStats = typeof getWeReadReadingStats === "function" ? getWeReadReadingStats() : null;
@@ -4615,24 +4736,32 @@ function syncYearFilterOptions() {
   }
   const sortedYears = Array.from(years).sort((a, b) => b.localeCompare(a));
   sel.innerHTML = `
-    <option value="ALL">全部年份</option>
+    <option value="ALL">全部</option>
+    <option value="DONE">已读完</option>
+    <option value="READING">在读</option>
     ${sortedYears.map((y) => `<option value="${y}">${y} 年</option>`).join("")}
-    <option value="READING">在读中（无开读日期）</option>
+    <option value="DROPPED">已弃读</option>
   `;
   if (Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
+  else sel.value = "ALL";
 
   const strip = document.getElementById("annualYearPillsStrip");
   if (strip) {
     const curVal = sel.value || "ALL";
     const pills = [
-      { val: "ALL", label: "全部年份" },
-      ...sortedYears.map((y) => ({ val: y, label: `${y} 年` }))
+      { val: "ALL", label: "全部" },
+      { val: "DONE", label: "已读完" },
+      { val: "READING", label: "在读" },
+      ...sortedYears.map((y) => ({
+        val: y,
+        label: (curVal === y && curMonth !== "ALL") ? `${y} 年 ${Number(curMonth)} 月` : `${y} 年`
+      }))
     ];
-    if (hasUndatedReading || curVal === "READING") {
-      pills.push({ val: "READING", label: "在读中" });
+    if (droppedCount > 0 || curVal === "DROPPED") {
+      pills.push({ val: "DROPPED", label: "已弃读" });
     }
     strip.innerHTML = pills.map((p) => `
-      <button type="button" class="annual-year-pill ${curVal === p.val ? "active" : ""}" onclick="selectAnnualYear('${p.val}')" aria-pressed="${curVal === p.val ? "true" : "false"}">${p.label}</button>
+      <button type="button" class="annual-year-pill ${curVal === p.val ? "active" : ""}" data-val="${p.val}" onclick="selectAnnualYear('${p.val}')" aria-pressed="${curVal === p.val ? "true" : "false"}">${p.label}</button>
     `).join("");
   }
 }
@@ -4640,60 +4769,85 @@ function syncYearFilterOptions() {
 function selectAnnualYear(y) {
   const sel = document.getElementById("bookYearFilter");
   const mSel = document.getElementById("bookMonthFilter");
-  if (sel) sel.value = y || "ALL";
+  const target = y || "ALL";
+  if (sel) sel.value = target;
   if (mSel) {
     mSel.value = "ALL";
-    mSel.disabled = y === "READING";
+    mSel.disabled = !/^\d{4}$/.test(target);
   }
-  onYearFilterChange();
+  isPeriodExpanded = false;
+  renderShelf();
+  requestAnimationFrame(() => {
+    const activePill = document.querySelector("#annualYearPillsStrip .annual-year-pill.active");
+    if (activePill && typeof activePill.scrollIntoView === "function") {
+      activePill.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  });
+}
+
+function stepShelfCapsuleBy(dir) {
+  const pills = Array.from(document.querySelectorAll("#annualYearPillsStrip .annual-year-pill"));
+  if (pills.length < 2) return;
+  const curVal = document.getElementById("bookYearFilter")?.value || "ALL";
+  let curIdx = pills.findIndex((p) => p.dataset.val === curVal);
+  if (curIdx === -1) curIdx = 0;
+  const nextIdx = Math.max(0, Math.min(pills.length - 1, curIdx + dir));
+  if (nextIdx === curIdx) return;
+  const nextVal = pills[nextIdx].dataset.val;
+  if (nextVal) selectAnnualYear(nextVal);
 }
 
 function toggleBooksSortDrawer() {
-  const drawer = document.getElementById("booksSortDrawer");
-  const btn = document.getElementById("booksSortToggleBtn");
-  if (!drawer) return;
-  const opening = drawer.classList.contains("hidden");
-  drawer.classList.toggle("hidden", !opening);
-  if (btn) btn.setAttribute("aria-expanded", opening ? "true" : "false");
+  toggleShelfSortDrawer();
 }
 
 function onYearFilterChange() {
-  const y = document.getElementById("bookYearFilter").value;
+  const y = document.getElementById("bookYearFilter")?.value || "ALL";
   const mSel = document.getElementById("bookMonthFilter");
-  if (y === "READING") mSel.value = "ALL";
-  mSel.disabled = y === "READING";
+  if (mSel) {
+    if (!/^\d{4}$/.test(y)) mSel.value = "ALL";
+    mSel.disabled = !/^\d{4}$/.test(y);
+  }
   isPeriodExpanded = false;
-  renderBooks();
+  renderShelf();
 }
 
 function onMonthFilterChange() {
   isPeriodExpanded = false;
-  renderBooks();
+  renderShelf();
 }
 
 function resetDateFilters() {
-  document.getElementById("bookYearFilter").value = "ALL";
+  const ySel = document.getElementById("bookYearFilter");
   const mSel = document.getElementById("bookMonthFilter");
-  mSel.value = "ALL";
-  mSel.disabled = false;
+  if (ySel) ySel.value = "ALL";
+  if (mSel) {
+    mSel.value = "ALL";
+    mSel.disabled = true;
+  }
   isPeriodExpanded = false;
-  renderBooks();
+  renderShelf();
 }
 
 function getFilteredBooksForTab() {
   const y = document.getElementById("bookYearFilter")?.value || "ALL";
   const m = document.getElementById("bookMonthFilter")?.value || "ALL";
-  return getActiveBooks().filter((b) => {
-    const d = getBookDate(b);
-    if (y === "READING") return b.status !== "读完" && !(b.startDate && /^\d{4}-\d{2}-\d{2}/.test(b.startDate));
-    if (y !== "ALL") {
+  if (y === "DROPPED") {
+    return (books || []).filter((b) => isDropped(b));
+  }
+  const active = getActiveBooks();
+  if (y === "ALL") return active;
+  if (y === "DONE") return active.filter((b) => b.status === "读完");
+  if (y === "READING") return active.filter((b) => b.status !== "读完");
+  if (/^\d{4}$/.test(y)) {
+    return active.filter((b) => {
+      const d = getBookDate(b);
       if (!d || d.slice(0, 4) !== y) return false;
-    }
-    if (m !== "ALL") {
-      if (!d || d.slice(5, 7) !== m) return false;
-    }
-    return true;
-  });
+      if (m !== "ALL" && d.slice(5, 7) !== m) return false;
+      return true;
+    });
+  }
+  return active;
 }
 
 function calcPeriodDays(list) {
@@ -4718,7 +4872,6 @@ function calcPeriodDays(list) {
     return (yNum % 4 === 0 && (yNum % 100 !== 0 || yNum % 400 === 0)) ? 366 : 365;
   }
 
-  // 全部年份或在读中：按最早读完日期到今天的天数估算
   const dates = list
     .map((b) => getBookDate(b))
     .filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(d))
@@ -4734,15 +4887,22 @@ function calcPeriodDays(list) {
 function renderYearlyStats() {
   const selectedYear = document.getElementById("bookYearFilter")?.value || "ALL";
   const selectedMonth = document.getElementById("bookMonthFilter")?.value || "ALL";
+  const wrap = document.getElementById("periodChartWrap");
   const titleEl = document.getElementById("periodChartTitle");
   const container = document.getElementById("yearlyStats");
+  if (!container) return;
   container.innerHTML = "";
+
+  if (selectedYear === "DROPPED") {
+    if (wrap) wrap.classList.add("hidden");
+    return;
+  }
 
   const officialStats = typeof getWeReadReadingStats === "function" ? getWeReadReadingStats() : null;
   const isMonthlyMode = /^\d{4}$/.test(selectedYear);
 
   if (isMonthlyMode) {
-    // 统计该年 12 个月的数据（读完按读完日期，在读按开读日期合并统计）
+    if (wrap) wrap.classList.remove("hidden");
     const monthMap = {};
     let yearTotal = { count: 0, done: 0, reading: 0, words: 0, mins: 0 };
     for (let i = 1; i <= 12; i++) {
@@ -4789,7 +4949,9 @@ function renderYearlyStats() {
       ? Number(offYear.totalReadTime) / 3600
       : yearTotal.mins / 60;
 
-    titleEl.textContent = `📅 ${selectedYear} 年月度阅读分布（${isPeriodExpanded ? "点击月份筛选下方书单" : "点击展开 12 个月"}）`;
+    if (titleEl) {
+      titleEl.textContent = `📅 ${selectedYear} 年月度阅读分布`;
+    }
 
     if (!isPeriodExpanded) {
       const row = document.createElement("div");
@@ -4800,8 +4962,8 @@ function renderYearlyStats() {
       if (selectedMonth === "ALL") {
         row.innerHTML = `
           <div class="between">
-            <span style="font-weight: 600; font-size: 14px;">${selectedYear} 年全年（${fmtCountTag(yearTotal)}）</span>
-            <span class="muted">已读 ${yearTotal.words.toFixed(1)} 万字 · ${yearTotalHours.toFixed(1)} 小时 · 展开 12 个月 ▼</span>
+            <span style="font-weight: 600; font-size: 13.5px;">📅 ${selectedYear} 年全年（${fmtCountTag(yearTotal)}）</span>
+            <span class="muted">展开 12 个月 ▼</span>
           </div>
           <div class="year-bar-track"><div class="year-bar-fill" style="width: 100%;"></div></div>
         `;
@@ -4813,8 +4975,8 @@ function renderYearlyStats() {
           : (yearTotalHours > 0 ? Math.max(4, Math.round((mHours / yearTotalHours) * 100)) : 0);
         row.innerHTML = `
           <div class="between">
-            <span style="font-weight: 600; font-size: 14px;">${selectedYear} 年 ${Number(selectedMonth)} 月（${fmtCountTag(g)}）</span>
-            <span class="muted">已读 ${g.words.toFixed(1)} 万字 · ${mHours.toFixed(1)} 小时 · 展开 12 个月 ▼</span>
+            <span style="font-weight: 600; font-size: 13.5px;">📅 ${selectedYear} 年 ${Number(selectedMonth)} 月（${fmtCountTag(g)}）</span>
+            <span class="muted">展开 12 个月 ▼</span>
           </div>
           <div class="year-bar-track"><div class="year-bar-fill" style="width: ${pct}%;"></div></div>
         `;
@@ -4823,18 +4985,18 @@ function renderYearlyStats() {
       return;
     }
 
-    // 展开状态：显示全年选项 + 1~12 月完整分布，点选后自动折叠并刷新下方书单
     const allRow = document.createElement("div");
     allRow.className = "year-row clickable";
     if (selectedMonth === "ALL") allRow.style.borderColor = "#2563eb";
     allRow.onclick = () => {
-      document.getElementById("bookMonthFilter").value = "ALL";
+      const mEl = document.getElementById("bookMonthFilter");
+      if (mEl) mEl.value = "ALL";
       isPeriodExpanded = false;
-      renderBooks();
+      renderShelf();
     };
     allRow.innerHTML = `
       <div class="between">
-        <span style="font-weight: 600; font-size: 14px;">📌 ${selectedYear} 年全部月份（${fmtCountTag(yearTotal)}）</span>
+        <span style="font-weight: 600; font-size: 13.5px;">📌 ${selectedYear} 年全部月份（${fmtCountTag(yearTotal)}）</span>
         <span class="muted">${yearTotal.words.toFixed(1)} 万字 · ${yearTotalHours.toFixed(1)} 小时 · 收起 ▲</span>
       </div>
     `;
@@ -4853,9 +5015,10 @@ function renderYearlyStats() {
       row.className = "year-row clickable";
       if (selectedMonth === mk) row.style.borderColor = "#2563eb";
       row.onclick = () => {
-        document.getElementById("bookMonthFilter").value = mk;
+        const mEl = document.getElementById("bookMonthFilter");
+        if (mEl) mEl.value = mk;
         isPeriodExpanded = false;
-        renderBooks();
+        renderShelf();
       };
       row.innerHTML = `
         <div class="between">
@@ -4871,14 +5034,18 @@ function renderYearlyStats() {
     return;
   }
 
-  // 全部年份模式：读完按读完年份、在读按开读年份合并统计；仅无开读日期的在读归入“在读中”
+  // 非单年模式（全部 / 已读完 / 在读）：仅统计有明确年份的书目，去除无书目信息的“早年读完”
   const groups = {};
-  titleEl.textContent = "📅 年度阅读分布（点击年份查看月度与下方书单）";
-  getActiveBooks().forEach((b) => {
+  const sourceBooks = selectedYear === "DONE"
+    ? getActiveBooks().filter((b) => b.status === "读完")
+    : selectedYear === "READING"
+      ? getActiveBooks().filter((b) => b.status !== "读完")
+      : getActiveBooks();
+
+  sourceBooks.forEach((b) => {
     const d = getBookDate(b);
-    const key = b.status === "读完"
-      ? (d ? d.slice(0, 4) : "早年读完")
-      : (d ? d.slice(0, 4) : "在读中");
+    if (!d || !/^\d{4}/.test(d)) return;
+    const key = d.slice(0, 4);
     if (!groups[key]) groups[key] = { count: 0, done: 0, reading: 0, words: 0, mins: 0 };
     const { readWordsWan } = calcBookProgress(b);
     groups[key].count++;
@@ -4887,7 +5054,7 @@ function renderYearlyStats() {
     groups[key].mins += (b.durationMins ?? parseDurationMins(b.duration));
   });
 
-  if (officialStats && officialStats.years) {
+  if (selectedYear === "ALL" && officialStats && officialStats.years) {
     Object.keys(officialStats.years).forEach((yk) => {
       if (/^\d{4}$/.test(yk) && Number(officialStats.years[yk]?.totalReadTime || 0) > 0 && !groups[yk]) {
         groups[yk] = { count: 0, done: 0, reading: 0, words: 0, mins: 0 };
@@ -4895,44 +5062,58 @@ function renderYearlyStats() {
     });
   }
 
-  const keys = Object.keys(groups).sort((a, b) => {
-    if (a === "在读中") return 1;
-    if (b === "在读中") return -1;
-    return b.localeCompare(a);
-  });
-
-  const maxWords = Math.max(1, ...keys.map((k) => groups[k].words));
+  const keys = Object.keys(groups).sort((a, b) => b.localeCompare(a));
   if (!keys.length) {
-    container.innerHTML = `<div class="muted" style="margin-top:6px;">导入数据后显示各年度阅读统计。</div>`;
+    if (wrap) wrap.classList.add("hidden");
+    return;
+  }
+  if (wrap) wrap.classList.remove("hidden");
+
+  const totalDatedBooks = keys.reduce((s, k) => s + groups[k].count, 0);
+  const maxWords = Math.max(1, ...keys.map((k) => groups[k].words));
+
+  // 默认收起：只展示 1 条紧凑摘要栏，点击展开各年分布
+  if (!isPeriodExpanded) {
+    const summaryRow = document.createElement("div");
+    summaryRow.className = "year-row clickable";
+    summaryRow.onclick = () => { isPeriodExpanded = true; renderYearlyStats(); };
+    summaryRow.innerHTML = `
+      <div class="between">
+        <span style="font-weight: 600; font-size: 13.5px;">📅 年度阅读分布（${keys.length} 个年份 · ${totalDatedBooks} 本）</span>
+        <span class="muted">展开各年 ▼</span>
+      </div>
+      <div class="year-bar-track"><div class="year-bar-fill" style="width: 100%;"></div></div>
+    `;
+    container.appendChild(summaryRow);
     return;
   }
 
+  // 展开状态：顶部收起栏 + 各真实年份条
+  const collapseRow = document.createElement("div");
+  collapseRow.className = "year-row clickable";
+  collapseRow.style.borderColor = "#2563eb";
+  collapseRow.onclick = () => { isPeriodExpanded = false; renderYearlyStats(); };
+  collapseRow.innerHTML = `
+    <div class="between">
+      <span style="font-weight: 600; font-size: 13.5px;">📌 年度阅读分布（点击年份查看月度与书单）</span>
+      <span class="muted">收起 ▲</span>
+    </div>
+  `;
+  container.appendChild(collapseRow);
+
   keys.forEach((k) => {
     const g = groups[k];
-    const offY = /^\d{4}$/.test(k) && officialStats && officialStats.years && officialStats.years[k];
+    const offY = officialStats && officialStats.years && officialStats.years[k];
     const displayHours = (offY && Number(offY.totalReadTime || 0) > 0)
       ? Number(offY.totalReadTime) / 3600
       : g.mins / 60;
     const pct = g.words > 0 ? Math.max(3, Math.round((g.words / maxWords) * 100)) : (displayHours > 0 ? 12 : 0);
-    const label = /^\d{4}$/.test(k) ? `${k} 年` : (k === "在读中" ? "在读中（无开读日期）" : k);
     const row = document.createElement("div");
     row.className = "year-row clickable";
-    if (selectedYear === k) row.style.borderColor = "#2563eb";
-    row.onclick = () => {
-      if (/^\d{4}$/.test(k)) {
-        document.getElementById("bookYearFilter").value = k;
-        document.getElementById("bookMonthFilter").value = "ALL";
-        document.getElementById("bookMonthFilter").disabled = false;
-        isPeriodExpanded = false;
-        renderBooks();
-      } else if (k === "在读中") {
-        document.getElementById("bookYearFilter").value = "READING";
-        onYearFilterChange();
-      }
-    };
+    row.onclick = () => selectAnnualYear(k);
     row.innerHTML = `
       <div class="between">
-        <span style="font-weight: 600; font-size: 14px;">${label}（${g.reading > 0 && /^\d{4}$/.test(k) ? `${g.count} 本 · 读完${g.done}/在读${g.reading}` : `${g.count} 本`}）</span>
+        <span style="font-weight: 600; font-size: 13.5px;">${k} 年（${g.reading > 0 ? `${g.count} 本 · 读完${g.done}/在读${g.reading}` : `${g.count} 本`}）</span>
         <span class="muted">已读 ${g.words.toFixed(1)} 万字 · ${displayHours.toFixed(1)} 小时</span>
       </div>
       <div class="year-bar-track">
@@ -4947,7 +5128,7 @@ function updateBookStats() {
   const y = document.getElementById("bookYearFilter")?.value || "ALL";
   const m = document.getElementById("bookMonthFilter")?.value || "ALL";
   const list = getFilteredBooksForTab();
-  const finishedCount = list.filter((b) => b.status === "读完").length;
+  const finishedCount = list.filter((b) => !isDropped(b) && b.status === "读完").length;
   let totalReadWords = 0;
   let totalMins = 0;
   let scoreSum = 0;
@@ -5013,15 +5194,25 @@ function updateBookStats() {
     }
   }
 
-  document.getElementById("statBooksCount").textContent = `${finishedCount} / ${list.length}`;
-  document.getElementById("statTotalWords").textContent = totalReadWords.toFixed(1);
-  document.getElementById("statTotalHours").textContent = displayHours.toFixed(1);
-  document.getElementById("statDailyMins").textContent = displayDailyMins >= 60
-    ? `${(displayDailyMins / 60).toFixed(1)}h`
-    : `${Math.round(displayDailyMins)}m`;
-  document.getElementById("statDailyLbl").textContent = dailyLabel;
+  const booksCountEl = document.getElementById("statBooksCount");
+  if (booksCountEl) {
+    booksCountEl.textContent = y === "DROPPED" ? `${list.length}` : `${finishedCount} / ${list.length}`;
+  }
+  const wordsEl = document.getElementById("statTotalWords");
+  if (wordsEl) wordsEl.textContent = totalReadWords.toFixed(1);
+  const hoursEl = document.getElementById("statTotalHours");
+  if (hoursEl) hoursEl.textContent = displayHours.toFixed(1);
+  const dailyMinsEl = document.getElementById("statDailyMins");
+  if (dailyMinsEl) {
+    dailyMinsEl.textContent = displayDailyMins >= 60
+      ? `${(displayDailyMins / 60).toFixed(1)}h`
+      : `${Math.round(displayDailyMins)}m`;
+  }
+  const dailyLblEl = document.getElementById("statDailyLbl");
+  if (dailyLblEl) dailyLblEl.textContent = dailyLabel;
   const avgValStr = scoreCount > 0 ? (scoreSum / scoreCount).toFixed(1) : "-";
-  document.getElementById("statAvgScore").textContent = avgValStr;
+  const avgScoreEl = document.getElementById("statAvgScore");
+  if (avgScoreEl) avgScoreEl.textContent = avgValStr;
   const avgStarsEl = document.getElementById("statAvgStars");
   if (avgStarsEl) {
     avgStarsEl.innerHTML = scoreCount > 0 ? renderStarsHtml(avgValStr, 12) : "";
@@ -5029,10 +5220,12 @@ function updateBookStats() {
 
   const periodLabelEl = document.getElementById("statPeriodLabel");
   if (periodLabelEl) {
-    if (y === "READING") periodLabelEl.textContent = "在读中";
+    if (y === "DONE") periodLabelEl.textContent = "已读完书目";
+    else if (y === "READING") periodLabelEl.textContent = "在读书目";
+    else if (y === "DROPPED") periodLabelEl.textContent = "已弃读书目";
     else if (/^\d{4}$/.test(y) && m !== "ALL") periodLabelEl.textContent = `${y} 年 ${Number(m)} 月`;
     else if (/^\d{4}$/.test(y)) periodLabelEl.textContent = `${y} 年全年`;
-    else periodLabelEl.textContent = "全部年份";
+    else periodLabelEl.textContent = "全部书目";
   }
   const resetBtn = document.getElementById("annualResetDateBtn");
   if (resetBtn) {
@@ -5043,78 +5236,7 @@ function updateBookStats() {
 }
 
 function renderBooks() {
-  syncYearFilterOptions();
-  renderSortBar("booksSortBar", "books", [
-    { field: "finishDate", label: "时间", defaultDir: "desc" },
-    { field: "myScore", label: "我的评分", defaultDir: "desc" },
-    { field: "douban", label: "豆瓣", defaultDir: "desc" },
-    { field: "words", label: "字数", defaultDir: "desc" },
-    { field: "duration", label: "时长", defaultDir: "desc" },
-    { field: "title", label: "书名", defaultDir: "asc" }
-  ]);
-  const bSort = (appPrefs.sorts && appPrefs.sorts.books) || { field: "finishDate", dir: "desc" };
-  const sortBy = bSort.field;
-  const sortMul = bSort.dir === "asc" ? 1 : -1;
-  const sortBtn = document.getElementById("booksSortToggleBtn");
-  if (sortBtn) {
-    const labelMap = { finishDate: "时间", myScore: "我的评分", douban: "豆瓣", words: "字数", duration: "时长", title: "书名" };
-    const arrow = bSort.dir === "asc" ? "↑" : "↓";
-    sortBtn.textContent = `${labelMap[sortBy] || "排序"} ${arrow} ▾`;
-  }
-
-  const list = [...getFilteredBooksForTab()];
-
-  if (sortBy === "finishDate" || sortBy === "dateDesc" || sortBy === "dateAsc") {
-    list.sort((a, b) => sortMul * ((getBookDate(a) || "").localeCompare(getBookDate(b) || "")));
-  } else if (sortBy === "myScore") {
-    const sVal = (bk) => (!isDropped(bk) && bk.status === "读完" && bookEdits[bk.title]?.myScore !== "" && bookEdits[bk.title]?.myScore !== undefined) ? Number(bookEdits[bk.title].myScore) : -1;
-    list.sort((a, b) => sortMul * (sVal(a) - sVal(b)));
-  } else if (sortBy === "douban") {
-    list.sort((a, b) => sortMul * ((parseFloat(bookEdits[a.title]?.douban) || 0) - (parseFloat(bookEdits[b.title]?.douban) || 0)));
-  } else if (sortBy === "words") {
-    list.sort((a, b) => sortMul * ((parseFloat(bookEdits[a.title]?.words) || 0) - (parseFloat(bookEdits[b.title]?.words) || 0)));
-  } else if (sortBy === "duration") {
-    list.sort((a, b) => sortMul * ((a.durationMins || 0) - (b.durationMins || 0)));
-  } else if (sortBy === "title") {
-    list.sort((a, b) => sortMul * a.title.localeCompare(b.title, "zh-CN"));
-  }
-
-  updateBookStats();
-
-  const y = document.getElementById("bookYearFilter")?.value || "ALL";
-  const m = document.getElementById("bookMonthFilter")?.value || "ALL";
-  const booksTitleEl = document.getElementById("annualBooksTitle");
-  if (booksTitleEl) {
-    let scopeTxt = "全部年份";
-    if (y === "READING") scopeTxt = "在读中";
-    else if (/^\d{4}$/.test(y) && m !== "ALL") scopeTxt = `${y} 年 ${Number(m)} 月`;
-    else if (/^\d{4}$/.test(y)) scopeTxt = `${y} 年`;
-    booksTitleEl.textContent = `📚 ${scopeTxt}书单（${list.length} 本）`;
-  }
-
-  const noteCountMap = {};
-  const thoughtCountMap = {};
-  notes.forEach((n) => {
-    noteCountMap[n.book] = (noteCountMap[n.book] || 0) + 1;
-    if ((n.thought || "").trim() !== "") thoughtCountMap[n.book] = (thoughtCountMap[n.book] || 0) + 1;
-  });
-
-  const container = document.getElementById("booksList");
-  container.innerHTML = "";
-  if (!list.length) {
-    container.innerHTML = `<div class="muted" style="grid-column: 1 / -1; text-align: center; padding: 24px 8px;">该时间段暂无阅读记录，可点击上方年份胶囊或月份切换查看。</div>`;
-    return;
-  }
-
-  list.forEach((book) => {
-    const card = document.createElement("div");
-    card.className = "shelf-card";
-    card.dataset.dblAction = "book-edit";
-    card.dataset.dblId = escAttr(book.title);
-    card.onclick = () => openBookDetail(book.title);
-    card.innerHTML = renderUnifiedBookCardHtml(book, noteCountMap, thoughtCountMap);
-    container.appendChild(card);
-  });
+  renderShelf();
 }
 
 
@@ -11098,7 +11220,8 @@ const HELP_POPOVERS = {
     html: `<ul style="padding-left:18px;margin:0;">
         <li><b>全站双击编辑</b>：双击（手机双点）任意书摘、永久卡、主题索引、书籍或书评即可直接编辑，光标自动落到双击位置。</li>
         <li><b>未保存防丢提醒</b>：修改后直接关闭会弹窗询问“保存并关闭”或“放弃修改”；可在右上角 <code>⚙️ 设置</code> 中切换为「关闭时自动保存」。</li>
-        <li><b>返回上一步 &amp; 循环滑屏</b>：电脑按 <code>Esc</code>、手机边缘返回均按层级回退；从卡片点进书本详情后返回会回到原卡片；主栏目左右滑支持 <code>随机回顾 ↔ 卢曼卡片笔记盒</code> 循环切换。</li>
+        <li><b>页面内左右滑动</b>：底部 3 个大栏目通过底部导航切换；在<b>书架与年度</b>内左右滑可切换顶部筛选胶囊，在<b>随机回顾</b>与<b>卡片笔记盒</b>内左右滑可切换当前页面的顶部板块（滑动横向胶囊条或关系图谱时不会误触发）。</li>
+        <li><b>返回上一步</b>：电脑按 <code>Esc</code>、手机边缘返回均按层级回退；从卡片点进书本详情后返回会回到原卡片。</li>
       </ul>`
   },
   export: {
@@ -11114,23 +11237,18 @@ const HELP_POPOVERS = {
       <p style="margin:4px 0 0;">自动快照存在浏览器内部，<b>换设备、重装或清理浏览器缓存前</b>请务必保留一份外部 <b>.json</b> 备份；<code>.zip</code> 是给 Obsidian 阅读用的，恢复本应用数据请导入 <code>.json</code>。</p>`
   },
   shelf: {
-    title: "📚 书架书单功能说明",
-    html: `<p style="margin-top:0;"><b>定位</b>：集中管理你的在读书目、已读完书单与每本书的星级评分、进度和微信读书直达入口。</p>
+    title: "📚 书架与年度统计功能说明",
+    html: `<p style="margin-top:0;"><b>定位</b>：把「书架书单」与「年度/月度阅读统计」合并在同一页，顶部胶囊、4 格统计、年度分布与下方书单完全联动。</p>
       <ul style="padding-left:18px;margin:6px 0;">
-        <li><b>顶部状态看板胶囊</b>：左右滑动可一键切换 <code>全部在架</code> / <code>已读完</code> / <code>在读中</code> / <code>已弃读</code>；右上角点 <code>🔄 导入最新</code> 可一键拉取微信读书最新进度、时长与笔记。</li>
-        <li><b>我的评分（仅读完可评）</b>：为避免读到一半误打分，在读书目不会显示“我的评分”；读完后点卡片上的 <code>＋ 评我的分</code> 即可打分并显示五星图示。</li>
-        <li><b>查豆瓣评分自动回填</b>：缺少豆瓣评分的书会显示绿色 <code>📱 查豆瓣评分</code>，点击自动跳转豆瓣搜索，切回本应用后自动弹出编辑框并定位到豆瓣评分输入框。</li>
-        <li><b>微信读书直达</b>：点 <code>📱 微信读书</code> 优先直接唤起微信读书 App 打开本书（未关联 bookId 时自动在 App 内按书名搜索）。</li>
+        <li><b>顶部筛选胶囊（支持页内左右滑切换）</b>：位于统计上方，可一键切换 <code>全部</code> / <code>已读完</code> / <code>在读</code> / 各年份 / <code>已弃读</code>；展开某年并选中具体月份后，胶囊会同步显示为该月份（如 <code>2026 年 12 月</code>）。</li>
+        <li><b>4 格统计 + 默认收起年度分布</b>：实时汇总当前筛选的「读完/书架」「累计已读万字」「累计时长与日均（同步微信读书后自动采用官方累计阅读时长）」「我的均分（仅计已读完）」。下方「📅 年度阅读分布」默认收起不占屏，点击可展开各年或 12 个月，点选后原地同步刷新书单。</li>
+        <li><b>快捷弹窗打分（不用开编辑窗）</b>：点击卡片或详情页上的 <code>＋ 评我的分</code> / <code>我的分</code> / <code>豆瓣分</code>，只弹出轻巧的快捷评分输入框，输入或点常用分即保存；在读书目不显示“我的评分”，读完才可打分。</li>
+        <li><b>查豆瓣评分 &amp; 微信读书直达</b>：缺豆瓣分时点绿色 <code>📱 查豆瓣评分</code> 跳转豆瓣搜索，返回本应用后自动弹出豆瓣快捷评分框；点 <code>📱 微信读书</code> 优先直接唤起微信读书 App 打开本书。</li>
       </ul>`
   },
   annual: {
-    title: "📊 年度统计与书单筛选说明",
-    html: `<p style="margin-top:0;"><b>定位</b>：按年份与月份复盘你的阅读量、字数、时长和已读完均分，并在下方直接查看对应书单。</p>
-      <ul style="padding-left:18px;margin:6px 0;">
-        <li><b>顶部滑动年份胶囊</b>：一键切换「全部年份」「某一年」或「在读中」。</li>
-        <li><b>4 格年度核心指标</b>：实时统计该时间段的「读完/书架」「累计已读万字」「累计时长与日均（同步微信读书后自动采用官方累计阅读时长）」「我的均分（仅计已读完）」。</li>
-        <li><b>点击年份/月份不跳页</b>：点击下方的年度条或展开 12 个月点选具体月份，统计数据与下方的书单卡片都会原地同步刷新，随时可点「重置时间」回到全部年份。</li>
-      </ul>`
+    title: "📚 书架与年度统计功能说明",
+    html: `<p style="margin-top:0;">书架与年度统计已合并至同一界面：顶部胶囊控制筛选范围（选年度显示年度、选月份显示月份），4 格统计与下方书单同步联动，年度阅读分布默认收起，点击即可展开查看各年或 12 个月。</p>`
   },
   bookDetail: {
     title: "📖 单本书详情页说明",
@@ -11138,14 +11256,14 @@ const HELP_POPOVERS = {
       <ul style="padding-left:18px;margin:6px 0;">
         <li><b>写书评与读后感</b>：点「✏️ 编辑评价」可随时记录整本书的收获，失去焦点自动保存。</li>
         <li><b>划线直接沉淀卡片</b>：每条划线下方都支持一键 <code>🧬 提炼永久卡</code> 或 <code>📎 挂入</code> 已有永久卡。</li>
-        <li><b>快捷编辑与评分</b>：右上角可编辑书目信息、标记弃读或删除；已读完书籍点击「我的评分」格子可直接打分。</li>
+        <li><b>快捷评分与书籍信息</b>：点「我的评分」或「豆瓣评分」直接弹出轻巧评分输入框，无需进入完整编辑窗；如需改作者、字数、日期或标记弃读，点右上角「✏️ 编辑」即可。</li>
       </ul>`
   },
   reviewRevisit: {
     title: "🧠 重温永久卡说明",
     html: `<p style="margin-top:0;"><b>定位</b>：定期随机抽检你写过的永久卡片，通过间隔重温加深理解，顺手完善观点和补连新双链。</p>
       <ul style="padding-left:18px;margin:6px 0;">
-        <li>点「换一批」抽取新的永久卡，点「✏️ 编辑」可顺手润色表述或增加关联卡片。</li>
+        <li>点「换一批」抽取新的永久卡，点「✏️ 编辑」可顺手润色表述或增加关联卡片；在页面空白处左右滑可在「消化新书摘 ↔ 重温永久卡」之间切换。</li>
         <li>点下方原书书摘胶囊可在浮窗中回看原始出处，不打断重温节奏。</li>
       </ul>`
   },
@@ -11173,13 +11291,7 @@ function openContextualHelp() {
   }
   if (currentTabName === "shelf") {
     const inDetail = !document.getElementById("shelfDetailView")?.classList.contains("hidden");
-    if (inDetail) {
-      openHelpPopover("bookDetail");
-    } else if (typeof currentShelfSubMode !== "undefined" && currentShelfSubMode === "annual") {
-      openHelpPopover("annual");
-    } else {
-      openHelpPopover("shelf");
-    }
+    openHelpPopover(inDetail ? "bookDetail" : "shelf");
     return;
   }
   if (currentTabName === "vault") {

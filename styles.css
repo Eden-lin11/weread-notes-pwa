@@ -4150,5 +4150,74 @@ dialog.daily-update-dialog::backdrop {
   }
 }
 
+/* === v2.3.0 合并书架与年度顶栏 + 快捷评分输入框弹窗 === */
+.shelf-unified-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+dialog.quick-score-dialog {
+  width: min(92vw, 370px);
+}
+.quick-score-input-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.quick-score-input-row input {
+  width: 112px;
+  flex: 0 0 112px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f172a;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #93c5fd;
+  background: #ffffff;
+}
+.quick-score-input-row input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+.quick-score-stars-wrap {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+.quick-score-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.quick-score-preset {
+  padding: 6px 4px;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.quick-score-preset:hover,
+.quick-score-preset.active {
+  background: #eff6ff;
+  border-color: #2563eb;
+  color: #1d4ed8;
+}
+
+
 
 

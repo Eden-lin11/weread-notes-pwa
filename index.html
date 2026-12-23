@@ -125,15 +125,17 @@
     </div>
   </div>
 
-  <!-- 页面 2：书架、书单与年度统计（三合一） -->
+  <!-- 页面 2：书架与年度（合并单视图：顶部状态/年份胶囊 + 4格统计 + 默认收起年度分布 + 书单） -->
   <div id="tabShelf" class="hidden">
     <div id="shelfListView" class="card shelf-shell-card">
-      <div class="shelf-mode-bar">
-        <div class="shelf-mode-pills" role="tablist" aria-label="书架与年度视图切换">
-          <button type="button" class="shelf-mode-pill active" id="shelfModeListBtn" onclick="switchShelfSubMode('list')">📚 书架书单</button>
-          <button type="button" class="shelf-mode-pill" id="shelfModeAnnualBtn" onclick="switchShelfSubMode('annual')">📊 年度统计</button>
+      <div class="shelf-unified-head">
+        <div style="min-width: 0;">
+          <span id="shelfCount" style="font-size: 13.5px; font-weight: 700; color: #334155;"></span>
         </div>
-        <button type="button" class="vault-subtle-btn" onclick="toggleAiHelper()" title="使用 AI 批量补全缺失字数与豆瓣评分">🤖 AI补全</button>
+        <div class="row" style="gap: 6px; flex-shrink: 0;">
+          <button type="button" id="annualResetDateBtn" class="vault-outline-link-btn hidden" onclick="resetDateFilters()">重置筛选</button>
+          <button type="button" class="vault-subtle-btn" onclick="toggleAiHelper()" title="使用 AI 批量补全缺失字数与豆瓣评分">🤖 AI补全</button>
+        </div>
       </div>
 
       <div id="aiHelperBox" class="guide-box hidden" style="margin: 0 0 12px;">
@@ -165,106 +167,74 @@
         </div>
       </div>
 
-      <!-- 子视图 1：书架书单 -->
-      <div id="shelfSubListPanel">
-        <div class="shelf-overview-row">
-          <span id="shelfCount"></span>
-          <span class="muted" style="font-size: 11.5px;">点书籍看详情 · 读完即可打我的评分</span>
+      <!-- 横向滑动胶囊（位于统计上方：全部 / 已读完 / 在读 / 各年份 / 已弃读） -->
+      <div id="annualYearPillsStrip" class="annual-year-strip" role="region" aria-label="书架与年份筛选胶囊" tabindex="0"></div>
+
+      <!-- 隐藏同步选择器，保持与原有筛选函数兼容 -->
+      <select id="bookYearFilter" class="hidden" onchange="onYearFilterChange()" aria-hidden="true">
+        <option value="ALL">全部</option>
+      </select>
+      <select id="bookMonthFilter" class="hidden" onchange="onMonthFilterChange()" aria-hidden="true">
+        <option value="ALL">全部月份</option>
+        <option value="01">1 月</option>
+        <option value="02">2 月</option>
+        <option value="03">3 月</option>
+        <option value="04">4 月</option>
+        <option value="05">5 月</option>
+        <option value="06">6 月</option>
+        <option value="07">7 月</option>
+        <option value="08">8 月</option>
+        <option value="09">9 月</option>
+        <option value="10">10 月</option>
+        <option value="11">11 月</option>
+        <option value="12">12 月</option>
+      </select>
+
+      <!-- 4 格统计卡片（随上方胶囊/月份实时联动） -->
+      <div class="annual-summary-grid">
+        <div class="annual-stat-card blue">
+          <div class="annual-stat-k">读完 / 书架</div>
+          <div class="annual-stat-v"><span id="statBooksCount">0 / 0</span> <span style="font-size: 12px; font-weight: 600;">本</span></div>
+          <div class="annual-stat-sub" id="statPeriodLabel">全部书目</div>
         </div>
-
-        <div id="shelfKpiStrip" class="shelf-kpi-wrap"></div>
-
-        <select id="shelfStatusFilter" class="hidden" onchange="renderShelf()" aria-hidden="true">
-          <option value="ALL">全部(不含弃读)</option>
-          <option value="读完">已读完</option>
-          <option value="在读">在读</option>
-          <option value="弃读">🚫 已弃读</option>
-        </select>
-
-        <div class="shelf-toolbar">
-          <div class="review-search-wrap">
-            <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
-            <input type="text" id="shelfSearch" placeholder="搜索书名、作者或分类..." oninput="onShelfSearchInput()" />
-            <button type="button" class="review-search-clear hidden" id="shelfSearchClear" onclick="clearShelfSearch()" aria-label="清除搜索">✕</button>
-          </div>
-          <button type="button" class="vault-c-tool-btn" id="shelfSortToggleBtn" onclick="toggleShelfSortDrawer()" aria-expanded="false" aria-controls="shelfSortDrawer">默认 ▾</button>
+        <div class="annual-stat-card indigo">
+          <div class="annual-stat-k">累计已读</div>
+          <div class="annual-stat-v"><span id="statTotalWords">0.0</span> <span style="font-size: 12px; font-weight: 600;">万字</span></div>
+          <div class="annual-stat-sub">按字数与进度折算</div>
         </div>
-
-        <div id="shelfSortDrawer" class="shelf-sort-drawer hidden">
-          <div id="shelfSortBar" class="sort-bar" style="margin: 0;"></div>
+        <div class="annual-stat-card green">
+          <div class="annual-stat-k">累计时长</div>
+          <div class="annual-stat-v"><span id="statTotalHours">0.0</span> <span style="font-size: 12px; font-weight: 600;">小时</span></div>
+          <div class="annual-stat-sub"><span id="statDailyLbl">日均</span> <b id="statDailyMins">0m</b></div>
         </div>
-
-        <div class="shelf-grid" id="shelfGrid"></div>
+        <div class="annual-stat-card amber">
+          <div class="annual-stat-k">我的均分</div>
+          <div class="annual-stat-v" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span id="statAvgScore">-</span><span id="statAvgStars"></span></div>
+          <div class="annual-stat-sub">仅统计已读完评分</div>
+        </div>
       </div>
 
-      <!-- 子视图 2：年度统计（滑动年份胶囊 + 4格年度统计 + 原有按月分布 + 下方直显对应书单） -->
-      <div id="shelfSubAnnualPanel" class="hidden">
-        <!-- 横向滑动年份胶囊 -->
-        <div id="annualYearPillsStrip" class="annual-year-strip" role="region" aria-label="年份筛选胶囊" tabindex="0"></div>
-
-        <!-- 隐藏同步的原生年份/月份选择器，保持原有统计与月份筛选逻辑完整兼容 -->
-        <select id="bookYearFilter" class="hidden" onchange="onYearFilterChange()" aria-hidden="true">
-          <option value="ALL">全部年份</option>
-        </select>
-        <select id="bookMonthFilter" class="hidden" onchange="onMonthFilterChange()" aria-hidden="true">
-          <option value="ALL">全部月份</option>
-          <option value="01">1 月</option>
-          <option value="02">2 月</option>
-          <option value="03">3 月</option>
-          <option value="04">4 月</option>
-          <option value="05">5 月</option>
-          <option value="06">6 月</option>
-          <option value="07">7 月</option>
-          <option value="08">8 月</option>
-          <option value="09">9 月</option>
-          <option value="10">10 月</option>
-          <option value="11">11 月</option>
-          <option value="12">12 月</option>
-        </select>
-
-        <!-- 4 格年度统计显示 -->
-        <div class="annual-summary-grid">
-          <div class="annual-stat-card blue">
-            <div class="annual-stat-k">读完 / 书架</div>
-            <div class="annual-stat-v"><span id="statBooksCount">0 / 0</span> <span style="font-size: 12px; font-weight: 600;">本</span></div>
-            <div class="annual-stat-sub" id="statPeriodLabel">全部年份</div>
-          </div>
-          <div class="annual-stat-card indigo">
-            <div class="annual-stat-k">累计已读</div>
-            <div class="annual-stat-v"><span id="statTotalWords">0.0</span> <span style="font-size: 12px; font-weight: 600;">万字</span></div>
-            <div class="annual-stat-sub">按字数与进度折算</div>
-          </div>
-          <div class="annual-stat-card green">
-            <div class="annual-stat-k">累计时长</div>
-            <div class="annual-stat-v"><span id="statTotalHours">0.0</span> <span style="font-size: 12px; font-weight: 600;">小时</span></div>
-            <div class="annual-stat-sub"><span id="statDailyLbl">日均</span> <b id="statDailyMins">0m</b></div>
-          </div>
-          <div class="annual-stat-card amber">
-            <div class="annual-stat-k">我的均分</div>
-            <div class="annual-stat-v" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span id="statAvgScore">-</span><span id="statAvgStars"></span></div>
-            <div class="annual-stat-sub">仅统计已读完评分</div>
-          </div>
-        </div>
-
-        <!-- 保留原有的年度 / 12 个月折叠分布统计 -->
-        <div>
-          <div class="between" style="gap: 8px;">
-            <div id="periodChartTitle" style="font-size: 13.5px; font-weight: 700; color: #0f172a;">📅 年度阅读分布（点击可筛选）</div>
-            <button type="button" id="annualResetDateBtn" class="vault-outline-link-btn hidden" onclick="resetDateFilters()">重置时间</button>
-          </div>
-          <div id="yearlyStats"></div>
-        </div>
-
-        <!-- 直接在下方显示对应年份或月份的书单 -->
-        <div class="annual-books-head">
-          <span id="annualBooksTitle" style="font-size: 14px; font-weight: 700; color: #0f172a;">📚 对应书单</span>
-          <button type="button" class="vault-c-tool-btn" style="min-height: 34px; padding: 0 10px; font-size: 12px;" id="booksSortToggleBtn" onclick="toggleBooksSortDrawer()" aria-expanded="false" aria-controls="booksSortDrawer">时间 ↓ ▾</button>
-        </div>
-        <div id="booksSortDrawer" class="shelf-sort-drawer hidden">
-          <div id="booksSortBar" class="sort-bar" style="margin: 0;"></div>
-        </div>
-        <div id="booksList" class="shelf-grid"></div>
+      <!-- 年度 / 月度阅读分布（默认收起，点击展开各年或 12 个月） -->
+      <div id="periodChartWrap" style="margin-bottom: 12px;">
+        <div id="periodChartTitle" class="hidden"></div>
+        <div id="yearlyStats"></div>
       </div>
+
+      <!-- 搜索 + 排序 + 统一单列书单 -->
+      <div class="shelf-toolbar">
+        <div class="review-search-wrap">
+          <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
+          <input type="text" id="shelfSearch" placeholder="搜索书名、作者或分类..." oninput="onShelfSearchInput()" />
+          <button type="button" class="review-search-clear hidden" id="shelfSearchClear" onclick="clearShelfSearch()" aria-label="清除搜索">✕</button>
+        </div>
+        <button type="button" class="vault-c-tool-btn" id="shelfSortToggleBtn" onclick="toggleShelfSortDrawer()" aria-expanded="false" aria-controls="shelfSortDrawer">默认 ▾</button>
+      </div>
+
+      <div id="shelfSortDrawer" class="shelf-sort-drawer hidden">
+        <div id="shelfSortBar" class="sort-bar" style="margin: 0;"></div>
+      </div>
+
+      <div class="shelf-grid" id="shelfGrid"></div>
     </div>
 
     <!-- 单本书详情页 -->
@@ -709,8 +679,8 @@
           <span class="muted">目的：修正了微信读书 App 的跳转协议格式，有 bookId 的书使用官方阅读直链直接打开对应书籍，无 bookId 的旧书自动跳入微信读书书城并按书名搜索。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>4. 书架·书单·年度统计三合一 + 卢曼卡片笔记盒 &amp; 永久卡编辑器全面重构</b><br/>
-          <span class="muted">目的：底部收拢为 3 大主栏；年度统计支持滑动年份胶囊与可折叠 12 个月分布，点选年份或月份原地刷新下方书单；卡片盒升级横向看板、主题索引大纲、沉浸式图谱开关与书摘整理胶囊；永久卡编辑器置顶可折叠书摘来源、支持输入来源书目自动推荐书架书名，并支持导入真实数据或新建卡片后自动清理未编辑的示例内容。</span>
+          <b>4. 书架与年度彻底合为一页 + 快捷评分弹窗 + 页内左右滑切换</b><br/>
+          <span class="muted">目的：书架书单与年度统计合并为同一视图，顶部筛选胶囊位于统计上方（选年度显示年度、选月份显示月份），年度阅读分布默认收起并去除无书籍信息的「早年读完」；点「我的评分」或「豆瓣评分」直接弹出轻巧输入框即可打分，不再打开整页编辑窗；左右滑改为页内切换（书架内切胶囊，回顾与卡片盒内切顶部板块，不再误切底部大栏）；永久卡编辑器置顶可折叠书摘来源、支持输入书名推荐书架书目，导入真实数据后自动清理未编辑示例内容。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
           <b>5. 顶栏常驻「💬 反馈」「⚙️ 设置」三分组 + 每页左上角「❓」说明浮窗</b><br/>
@@ -890,7 +860,7 @@
 
       <section id="sec-review" class="manual-sec">
         <h3>二、日常起点：随机回顾与双卡碰撞</h3>
-        <p>底部 <strong>🎲 随机回顾</strong> 是你每天打开应用的默认入口（在主栏目上左右滑支持循环切换：随机回顾 ↔ 书架与年度 ↔ 卢曼卡片笔记盒），顶部可用胶囊一键切换两种复习模式：</p>
+        <p>底部 <strong>🎲 随机回顾</strong> 是你每天打开应用的默认入口，顶部可点击或左右滑动切换两种复习模式：</p>
         <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
           <li><strong>📖 消化新书摘</strong>：系统优先抽取“未整理且带个人想法”的新鲜书摘，已整理或已挂入永久卡的书摘会自动大幅降权，已标为 <a class="manual-link" onclick="openHelpPopover('tags')">🔇 阅读随记</a> 的书摘则彻底移出随机池。点任意标签会自动保存，点 <code>🔇 阅读随记</code> 还会自动跳到下一张。</li>
           <li><strong>🧬 重温永久卡</strong>：随机抽查你提炼过的永久卡片（温和偏向连线较少的冷门卡）；若想批量排查孤立卡或未归主题卡，可直接去「卢曼卡片笔记盒」顶部的滑动看板一键筛出。</li>
@@ -969,12 +939,12 @@
       </section>
 
       <section id="sec-lit" class="manual-sec">
-        <h3>九、📚 书架·年度统计与书摘整理</h3>
+        <h3>九、📚 书架与年度统计 &amp; 书摘整理</h3>
         <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li><strong>📚 书架与年度（三合一）</strong>：底部中间栏整合了书架、书单与年度阅读统计，顶部可一键切换「📚 书架书单」与「📊 年度统计」：
-            <br/>• <strong>书架书单</strong>：单列卡片清晰展示完整书目信息，顶部带状态看板胶囊（全部在架/已读完/在读中/已弃读），每张书卡展示阅读进度、划线与想法数、五星豆瓣评分；<strong>只有标记为“读完”的书才允许打“我的评分”</strong>，避免在读时提前打分失真。
-            <br/>• <strong>豆瓣查分 &amp; 微信读书直达</strong>：缺豆瓣评分的书会显示绿色 <code>📱 查豆瓣评分</code> 按钮，点击唤起豆瓣 App 自动搜索该书，切回本应用后会自动打开编辑窗口并定位到豆瓣评分输入框；点击 <code>📱 微信读书</code> 优先直接唤起微信读书 App 打开对应书籍（未关联 bookId 的旧书自动在微信读书 App 内按书名搜索）。
-            <br/>• <strong>年度统计</strong>：支持横向滑动切换年份胶囊，展示年度 4 格核心指标（累计时长与日均在同步微信读书后自动采用官方累计阅读时长）及可折叠的按年/按 12 个月阅读柱状图；点击任意年份或月份<strong>不会跳离页面</strong>，直接原地刷新下方对应的书单列表。
+          <li><strong>📚 书架与年度（合并单页）</strong>：书架书单与年度阅读统计合并在同一视图，顶部胶囊、统计卡片、年度分布与下方单列书单完全联动：
+            <br/>• <strong>顶部筛选胶囊（支持页内左右滑切换）</strong>：位于 4 格统计上方，可一键切换 <code>全部</code> / <code>已读完</code> / <code>在读</code> / 各年份 / <code>已弃读</code>；展开某年并选中具体月份后，胶囊会同步显示对应月份（如 <code>2026 年 12 月</code>）。
+            <br/>• <strong>4 格统计 &amp; 默认收起的年度阅读分布</strong>：实时汇总当前筛选的读完/书架、累计已读万字、累计时长与日均（同步微信读书后自动采用官方累计阅读时长）及我的均分（仅计已读完）；下方「📅 年度阅读分布」默认收起不占屏，点击可展开各年或 12 个月，点选后<strong>原地同步刷新统计与下方书单</strong>（已去除无书目信息的「早年读完」）。
+            <br/>• <strong>快捷评分弹窗 &amp; 微信读书直达</strong>：只有标记为“读完”的书才显示“我的评分”；点击书卡或详情页上的「我的评分」或「豆瓣评分」会直接弹出轻巧的快捷评分输入框（无需进入完整书籍编辑窗）；缺豆瓣评分时点绿色 <code>📱 查豆瓣评分</code> 跳豆瓣搜索，切回本应用后自动弹出豆瓣快捷评分框；点 <code>📱 微信读书</code> 优先直接唤起微信读书 App 打开对应书籍（未关联 bookId 的旧书自动按书名搜索）。
           </li>
           <li><strong>📑 书摘整理</strong>（卢曼卡片笔记盒内子视图）：顶部提供横向滑动的筛选胶囊（<code>全部</code> / <code>⏳ 待转化</code> / <code>🧬 已关联</code> / 各用途标签，实时显示数量），集中展示所有打过正向标签、写过备注或已关联永久卡的书摘；每周可点 <strong>⏳ 待转化</strong> 批量 <code>📎 挂入</code> 或 <code>🧬 提炼</code>，也支持单独 <strong>📤 导出书摘 (.md)</strong>。</li>
         </ul>
@@ -985,7 +955,7 @@
         <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
           <li><strong>全站统一双击编辑</strong>：双击（手机双点）任意书摘、永久卡、索引、书籍或书评即可进入编辑，光标精准定位到点击处。</li>
           <li><strong>未保存提醒 &amp; 自动保存开关</strong>：修改任意笔记、永久卡、主题索引或书籍后直接点关闭，系统会弹窗提醒“保存并关闭”或“放弃修改”，防止误关丢稿；若你偏好省事，可在右上角 <code>⚙️ 设置 → 🛠️ 偏好工具 → 编辑器保存偏好</code> 中开启“关闭时自动保存”。</li>
-          <li><strong>返回上一步 &amp; 循环切栏</strong>：从卡片点进书本详情后，返回会回到原卡片而非书架；在主栏目上左右滑动支持 <code>随机回顾 ↔ 书架与年度 ↔ 卢曼卡片笔记盒</code> 循环切换；电脑端 <code>Esc</code> 与安卓返回手势均逐层返回上一步。</li>
+          <li><strong>页面内左右滑动 &amp; 逐层返回</strong>：底部 3 个大栏目通过底部导航切换，避免误触；在<strong>书架与年度</strong>内左右滑可切换顶部筛选胶囊，在<strong>随机回顾</strong>与<strong>卡片笔记盒</strong>内左右滑可切换当前页顶部板块（滑动横向胶囊条或关系图谱时不会误触发）；从卡片点进书本详情后返回会回到原卡片；电脑端 <code>Esc</code> 与手机边缘返回手势均逐层返回上一步。</li>
         </ul>
       </section>
 
@@ -1621,6 +1591,35 @@
     <form method="dialog" class="daily-update-actions">
       <button type="submit" value="dismiss" class="ghost">今天不再提醒</button>
       <button type="submit" value="import" autofocus>🔄 立即一键导入</button>
+    </form>
+  </dialog>
+
+  <!-- 快捷评分输入框弹窗（点我的评分或豆瓣评分直接输入，无需打开完整书籍编辑窗） -->
+  <dialog id="quickScoreDialog" class="daily-update-dialog quick-score-dialog" closedby="any" aria-labelledby="quickScoreTitle">
+    <h1 id="quickScoreTitle" class="daily-update-title">⭐ 快捷评分</h1>
+    <div id="quickScoreBookName" class="muted" style="font-size: 13px; margin-bottom: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></div>
+    <form id="quickScoreForm" onsubmit="submitQuickScoreDialog(event)">
+      <div class="quick-score-input-row">
+        <input type="number" id="quickScoreInput" min="0" max="10" step="0.1" inputmode="decimal" placeholder="0.0 - 10.0" oninput="onQuickScoreInputChange()" />
+        <span id="quickScoreStarsPreview" class="quick-score-stars-wrap"></span>
+      </div>
+      <div class="quick-score-presets" id="quickScorePresets">
+        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('6.0')">6.0</button>
+        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('7.0')">7.0</button>
+        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('7.5')">7.5</button>
+        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('8.0')">8.0</button>
+        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('8.5')">8.5</button>
+        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('9.0')">9.0</button>
+        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('9.5')">9.5</button>
+        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('10.0')">10</button>
+      </div>
+      <div class="between" style="margin-top: 14px; gap: 8px;">
+        <button type="button" id="quickScoreClearBtn" class="danger-ghost" style="padding: 6px 8px; font-size: 12.5px;" onclick="clearQuickScoreValue()">清空评分</button>
+        <div class="row" style="gap: 8px; margin-left: auto;">
+          <button type="button" class="ghost" onclick="closeQuickScoreDialog()">取消</button>
+          <button type="submit">保存评分</button>
+        </div>
+      </div>
     </form>
   </dialog>
 
