@@ -815,9 +815,9 @@
         <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-links', false)">6. 双链与浮窗预览</button>
         <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-moc', false)">7. 主题索引 (MOC)</button>
         <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-graph', false)">8. 关系图谱</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-lit', false)">9. 书摘整理与书架</button>
+        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-lit', false)">9. 书架·年度与书摘整理</button>
         <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-shortcuts', false)">10. 双击编辑与快捷键</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-export', false)">11. Obsidian 导出与习惯</button>
+        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-export', false)">11. 导出、备份与顶栏入口</button>
         <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-faq', false)">12. 新手常见困惑 FAQ</button>
         <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-habit', false)">13. 今日轻目标与微习惯</button>
         <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-pipeline', false)">14. 每周 10 分钟流水线</button>
@@ -829,7 +829,7 @@
       <div style="background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%); border: 1px solid #c7d2fe; border-radius: 14px; padding: 16px; margin-bottom: 18px;">
         <div style="font-size: 18px; font-weight: 800; color: #1e1b4b; margin-bottom: 6px;">把零散划线沉淀为可复用的个人认知网络</div>
         <p style="margin: 0; font-size: 13.5px; line-height: 1.7; color: #3730a3;">
-          这份手册按从浅到深的阅读顺序编写，核心目标不是“为了写作而写笔记”，而是帮助你<strong>整理、内化、巩固知识</strong>，让不同时期读过的书在脑海和卡片盒里持续发生连接。文中蓝色下划线概念均可点击弹出独立浮窗说明，看完关闭浮窗即可继续阅读当前章节。
+          这份手册按从浅到深的阅读顺序编写，核心目标不是“为了写作而写笔记”，而是帮助你<strong>整理、内化、巩固知识</strong>，让不同时期读过的书在脑海和卡片盒里持续发生连接。文中蓝色下划线概念均可点击弹出独立浮窗说明，看完关闭浮窗即可继续阅读当前章节；每个主页面标题旁也都有不显眼的 <code>❓</code> 按钮，随时弹出当前界面的专属提示。
         </p>
       </div>
 
@@ -838,9 +838,9 @@
         <div style="font-weight: 800; font-size: 14.5px; color: #312e81;">🚀 新手推荐：极简 4 步卡片工作流</div>
         <div class="muted" style="font-size: 12px; margin-top: 2px;">不用记复杂概念，按下面四步走完一遍，你就已经用上了最正宗的卢曼卡片法：</div>
         <div class="workflow-steps-grid">
-          <div class="workflow-step-card"><b>① 导入书摘</b><br/>在「⚙️ 设置 → 导入微信读书笔记」用自动同步或复制粘贴，一键把划线与想法收进来。</div>
+          <div class="workflow-step-card"><b>① 导入书摘</b><br/>点右上角「⚙️ 设置 → 📥 同步导入」用自动同步或复制粘贴，一键收进划线与想法；首次导入真实数据或新建永久卡时，未编辑过的示例书籍会自动清理。</div>
           <div class="workflow-step-card"><b>② 标签漏斗筛选</b><br/>在「随机回顾」用 1 秒给书摘打标签，标了「💡 洞察/观点」的高价值句会自动优先推到前面。</div>
-          <div class="workflow-step-card"><b>③ 写永久卡 & 衍生下一张</b><br/>用自己的话写结论，顺手写一句关联理由；灵感不断时点「↳ 衍生下一张」或把推荐书摘「🌱 升为雏形卡」，写完这张自动接着写下一张。</div>
+          <div class="workflow-step-card"><b>③ 写永久卡 & 衍生下一张</b><br/>用自己的话写结论，顺手写一句关联理由；灵感不断时点正文下方的「↳ 衍生下一张雏形卡」或把推荐书摘「🌱 升为雏形卡」，写完这张自动接着写下一张。</div>
           <div class="workflow-step-card"><b>④ 攒够 3～4 张自然涌现主题卡</b><br/>同主题词的卡片（含雏形卡）攒到 3 张，卡片盒会自动提醒你一键收拢为「🗺️ 主题索引 (MOC)」。</div>
         </div>
       </div>
@@ -856,10 +856,10 @@
 
       <section id="sec-review" class="manual-sec">
         <h3>二、日常起点：随机回顾与双卡碰撞</h3>
-        <p>底部 <strong>🎲 随机回顾</strong> 是你每天打开应用的默认入口（在主栏目上左右滑支持循环切换：随机回顾 ↔ 卢曼卡片笔记盒），包含两种复习模式：</p>
+        <p>底部 <strong>🎲 随机回顾</strong> 是你每天打开应用的默认入口（在主栏目上左右滑支持循环切换：随机回顾 ↔ 书架与年度 ↔ 卢曼卡片笔记盒），顶部可用胶囊一键切换两种复习模式：</p>
         <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
           <li><strong>📖 消化新书摘</strong>：系统优先抽取“未整理且带个人想法”的新鲜书摘，已整理或已挂入永久卡的书摘会自动大幅降权，已标为 <a class="manual-link" onclick="openHelpPopover('tags')">🔇 阅读随记</a> 的书摘则彻底移出随机池。点任意标签会自动保存，点 <code>🔇 阅读随记</code> 还会自动跳到下一张。</li>
-          <li><strong>🧬 重温永久卡</strong>：随机抽查你提炼过的永久卡片（温和偏向连线较少的冷门卡）；若想批量排查孤立卡或未归主题卡，可直接去「永久卡片盒」顶部的分类筛选器一键筛出。</li>
+          <li><strong>🧬 重温永久卡</strong>：随机抽查你提炼过的永久卡片（温和偏向连线较少的冷门卡）；若想批量排查孤立卡或未归主题卡，可直接去「卢曼卡片笔记盒」顶部的滑动看板一键筛出。</li>
           <li><strong>⚡ 双卡碰撞</strong>：随机抽取两张跨书或同主题卡片并排对照，问自己一句“它们有什么共同点、矛盾点或因果关系？”，碰撞出灵感可直接一键生成新永久卡。</li>
         </ul>
       </section>
@@ -872,8 +872,8 @@
           <li><strong>🚀 方法/实践</strong>：可直接照着做的技巧、原则、行为模型（如微习惯、沟通方式）——以后想找行动指南一筛就有。</li>
           <li><strong>📚 知识/事实</strong>：概念定义、历史事件、科学原理、理论框架——最适合 <a class="manual-link" onclick="openHelpPopover('attach')">挂入已有永久卡</a> 当论据。</li>
           <li><strong>✨ 金句/文采</strong>：纯粹写得美、戳心窝或适合引用的文学表达——不用强行提炼道理，纯粹留着欣赏或引用。</li>
-          <li><strong>🔇 阅读随记</strong>：依然完整保留在「<a class="manual-link" onclick="openHelpPopover('lit')">📚 书架</a> → 这本书的详情页」里，但自动移出「随机回顾」「双卡碰撞」和「智能推荐书摘」，也不算作已整理成果。</li>
-          <li><strong>🏷️ 统一标签管理（设置页）</strong>：在 <code>⚙️ 设置 → 🏷️ 标签管理</code> 中，可同时管理「书摘标签」与「永久卡主题词标签」——支持新增、改名、隐藏、合并或删除；改名/删除已有卡片使用的标签时，会先展示受影响卡片列表，可选择「仅从选项隐藏、保留历史记录」「合并到其他标签」或「同时清除」。书摘标签满 8 个时会温和提醒避免膨胀。</li>
+          <li><strong>🔇 阅读随记</strong>：依然完整保留在「<a class="manual-link" onclick="openHelpPopover('lit')">📚 书架与年度</a> → 这本书的详情页」里，但自动移出「随机回顾」「双卡碰撞」和「智能推荐书摘」，也不算作已整理成果。</li>
+          <li><strong>🏷️ 统一标签管理（设置页）</strong>：在右上角 <code>⚙️ 设置 → 🛠️ 偏好工具 → 🏷️ 标签管理</code> 中，可同时管理「书摘标签」与「永久卡主题词标签」——支持新增、改名、隐藏、合并或删除；改名/删除已有卡片使用的标签时，会先展示受影响卡片列表，可选择「仅从选项隐藏、保留历史记录」「合并到其他标签」或「同时清除」。书摘标签满 8 个时会温和提醒避免膨胀。</li>
         </ul>
       </section>
 
@@ -891,13 +891,13 @@
         <h3>五、永久卡片、父卡检索与筛选排序（🧬 核心知识资产）</h3>
         <p>永久卡是你用<strong>自己的话</strong>写下的独立观点，也是整个知识库真正的主角。新建保存后会自动弹出浮窗预览，方便立刻核对效果或继续补连线。</p>
         <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li><strong>一卡一观点 &amp; 溯源对照</strong>：标题写一句完整判断，正文用 3~5 句话讲清道理或个人体验。从书摘提炼时，<strong>溯源文献</strong>紧贴正文输入框下方（同号字体），方便边对照原文边改写，保存按钮置顶随时可点。</li>
-          <li><strong>父卡搜索与智能推荐</strong>：编辑永久卡时，不再用难找的长下拉菜单，而是直接<strong>搜索或点选智能推荐的父卡</strong>；不选父卡时默认作为独立的 <code>🌳 主干父卡</code>。</li>
+          <li><strong>一卡一观点 &amp; 置顶可折叠「📖 书摘来源」</strong>：标题写一句完整判断，正文用 3~5 句话讲清道理或个人体验。从书摘提炼或已挂靠原文时，顶部会置顶展示<strong>可折叠的「📖 书摘来源」区</strong>，方便边对照原文边改写，想专注写作时可一键收起；顶部保存按钮与 <code>❓</code> 提示随时可点。</li>
+          <li><strong>正文下方双动作 &amp; 底部折叠归档区</strong>：写完正文顺手即可点紧邻下方的 <code>✨ 智能推荐</code>（找相关永久卡/书摘）或 <code>↳ 衍生下一张雏形卡</code>；不常用的「来源书目（输入时实时联想推荐你书架上已有的书籍）」「父卡搜索与智能推荐」与「手动编号」都收纳在底部折叠归档抽屉中，默认留空不占屏，不选父卡时自动作为独立的 <code>🌳 主干父卡</code>。</li>
           <li><strong>永久卡专属标签的作用</strong>：书摘的 5 个固定标签用于“原料分流”，而永久卡自定义标签用于“跨书横切主题”（如 <code>#习惯</code>、<code>#认知偏差</code>），帮你把不同分支但讨论同一切面的观点聚到一起。标签按<strong>已选前置 → ✨ 智能推荐 → 使用频次</strong>排列，建议每张卡 1~3 个即可，忌贪多。</li>
-          <li><strong>🌱 雏形卡一等公民 &amp; 连续衍生队列</strong>：写永久卡时，可点顶部 <code>↳ 衍生下一张雏形卡</code> 或在推荐书摘上点 <code>🌱 升为雏形卡</code>，设定为「子卡」或「独立关联卡」、选填一句关联理由并默认继承当前主题词/MOC。保存当前卡后系统自动弹出下一张雏形卡供你趁热完善；退出也会以<strong>虚线边框</strong>安全保留在卡片盒中（同样参与双链、推荐、主题涌现与图谱）。攒满 5 张或周末时会温和提醒完善。</li>
+          <li><strong>🌱 雏形卡一等公民 &amp; 连续衍生队列</strong>：写永久卡时，可点正文下方的 <code>↳ 衍生下一张雏形卡</code> 或在推荐书摘上点 <code>🌱 升为雏形卡</code>，设定为「子卡」或「独立关联卡」、选填一句关联理由并默认继承当前主题词/MOC。保存当前卡后系统自动弹出下一张雏形卡供你趁热完善；退出也会以<strong>虚线边框</strong>安全保留在卡片盒中（同样参与双链、推荐、主题涌现与图谱）。攒满 5 张或周末时会温和提醒完善。</li>
           <li><strong>推荐书摘全文预览 &amp; 完整引用</strong>：推荐书摘改为独立浮窗内滚动，长内容直接点「展开全文 ▾」原地展开，并支持「📋 完整引用并关联」（完整插入 <code>内容——《书名》作者</code>，不再截断）。</li>
-          <li><strong>分类筛选与正倒序切换</strong>：卡片盒顶部可一键筛选 <code>🌱 雏形卡</code>、<code>🏝️ 孤立卡</code>、<code>📂 未归主题</code> 和 <code>🌳 主干父卡</code>；所有列表排序均支持再次点击切换正序 ↑ / 倒序 ↓。</li>
-          <li><strong>注意事项</strong>：不要整段照抄原文（直接用 <code>📎 挂入</code> 即可）；尽量避免让重要卡片长期处于孤立状态，每周用 <code>🏝️ 孤立卡</code> 筛选清理一次效果最好。</li>
+          <li><strong>滑动看板筛选与正倒序切换</strong>：卡片盒顶部可横向滑动看板卡片，一键筛出 <code>🌱 雏形待完善</code>、<code>🏝️ 孤立未连</code>、<code>📂 未归主题</code> 和 <code>🌳 主干父卡</code>；所有列表排序均支持再次点击切换正序 ↑ / 倒序 ↓。</li>
+          <li><strong>注意事项</strong>：不要整段照抄原文（直接用 <code>📎 挂入</code> 即可）；尽量避免让重要卡片长期处于孤立状态，每周用 <code>🏝️ 孤立未连</code> 筛选清理一次效果最好。</li>
         </ul>
       </section>
 
@@ -919,7 +919,7 @@
         <h3>七、主题索引（🗺️ MOC：知识领域入口地图）</h3>
         <p>当永久卡积累到几十张以上，单一树状列表会变得很长。<strong>主题索引（Map of Content）</strong>就是为某个你关心的大主题（如“情绪与自我接纳”“高效行动系统”）建立一张结构化目录。</p>
         <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li><strong>只标号主干，随时展开查看子卡</strong>：索引展示时只给主干父卡标号（1, 2, 3…）；只要某张父卡下面衍生了子卡（无论子卡是否单独加入索引），父卡右侧都会出现 <code>▶ N子卡</code> 按钮，随时点击展开查看并浮窗预览。</li>
+          <li><strong>紧凑可折叠大纲 &amp; 随时展开子卡</strong>：每个主题以清爽大纲卡片呈现，默认标号主干父卡（1, 2, 3…）；只要某张父卡下面衍生了子卡（无论子卡是否单独加入索引），父卡右侧都会出现 <code>▶ N子卡</code> 按钮，随时点击展开并浮窗预览；底部可直接点 <code>✏️ 编排顺序</code> 或 <code>📤 导出大纲</code>。</li>
           <li><strong>高效编排与防误触</strong>：编辑索引时，系统会根据标题与已有卡片自动提供 <strong>✨ 推荐加入的永久卡</strong>；每行最左侧是 <code>☰</code> 拖柄与 <code>↑↓</code> 微调按钮，右侧 <code>×</code> 移出按钮独立隔离并弹出二次确认。</li>
           <li><strong>✨ 同主题词自然涌现（攒够 3 张自动提醒）</strong>：永久卡输入主题词时支持自动补全；当同一个主题词下攒够 <strong>3 张及以上卡片（含雏形卡）</strong> 时，卡片盒顶部会自动出现「🗺️ 主题自然涌现」提示，支持点每张卡上的 <code>×</code> 剔除不相关卡片、或一键生成主题索引；点「暂不提示」后同一组合绝不反复打扰，直到有新卡加入。筛选或搜索出 2 张以上卡片时也可一键「🗺️ 归纳为主题卡」。</li>
         </ul>
@@ -929,16 +929,20 @@
         <h3>八、关系图谱（🕸️ 俯瞰你的认知网络）</h3>
         <p>切换到 <strong>🕸️ 关系图谱</strong> 可视化查看所有永久卡、主题索引与关联书摘的网状连接：</p>
         <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li>支持双指缩放、单指拖拽、<strong>⛶ 全屏沉浸模式</strong> 以及浅色/暗夜主题切换。</li>
+          <li>支持双指缩放、单指拖拽、<strong>⛶ 全屏沉浸模式</strong> 以及浅色/暗夜主题切换；画布下方提供可点击切换的<strong>图例开关胶囊</strong>（<code>主题索引</code> / <code>书摘</code> / <code>孤立点</code> / <code>→ 箭头</code>），一键显隐不同图层。</li>
           <li>单击节点查看底部速览条，双击或点速览条打开 <a class="manual-link" onclick="openHelpPopover('links')">原地浮窗预览</a>；点 <strong>🔍 局部</strong> 可聚焦查看该节点的 1 跳或 2 跳直接邻居，快速理清局部知识结构。</li>
         </ul>
       </section>
 
       <section id="sec-lit" class="manual-sec">
-        <h3>九、📚 书摘整理与书架</h3>
+        <h3>九、📚 书架·年度统计与书摘整理</h3>
         <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li><strong>📚 书架</strong>：查看全部导入书籍、阅读统计、完整原书划线（含 <code>🔇 阅读随记</code>）以及写下你的个人书评。</li>
-          <li><strong>📚 书摘整理</strong>（卢曼卡片笔记盒内子视图）：集中展示所有打过正向标签、写过备注或已关联永久卡的书摘；顶部的 <strong>⏳ 待转化为永久卡</strong> 筛选器可一键筛出已分流但尚未沉淀的书摘，方便每周批量点 <code>📎 挂入</code> 或 <code>🧬 提炼</code>，也支持单独 <strong>📤 导出书摘 (.md)</strong>。</li>
+          <li><strong>📚 书架与年度（三合一）</strong>：底部中间栏整合了书架、书单与年度阅读统计，顶部可一键切换「📚 书架书单」与「📊 年度统计」：
+            <br/>• <strong>书架书单</strong>：顶部带状态看板胶囊（全部/在读/读完/弃读/已评），每张书卡一目了然展示阅读进度、划线与想法数、豆瓣评分；<strong>只有标记为“读完”的书才允许打“我的评分”</strong>，避免在读时提前打分失真。
+            <br/>• <strong>豆瓣查分 &amp; 微信读书直达</strong>：缺豆瓣评分的书会显示绿色 <code>📱 查豆瓣评分</code> 按钮，点击唤起豆瓣 App 自动搜索该书，切回本应用后会自动打开编辑窗口并定位到豆瓣评分输入框；点击 <code>📱 微信读书</code> 可直接跳转微信读书 App 对应书页。
+            <br/>• <strong>年度统计</strong>：支持横向滑动切换年份胶囊，展示年度 4 格核心指标及可折叠的按年/按 12 个月阅读柱状图；点击任意年份或月份<strong>不会跳离页面</strong>，直接原地刷新下方对应的书单列表。
+          </li>
+          <li><strong>📑 书摘整理</strong>（卢曼卡片笔记盒内子视图）：顶部提供横向滑动的筛选胶囊（<code>全部</code> / <code>⏳ 待转化</code> / <code>🧬 已关联</code> / 各用途标签，实时显示数量），集中展示所有打过正向标签、写过备注或已关联永久卡的书摘；每周可点 <strong>⏳ 待转化</strong> 批量 <code>📎 挂入</code> 或 <code>🧬 提炼</code>，也支持单独 <strong>📤 导出书摘 (.md)</strong>。</li>
         </ul>
       </section>
 
@@ -946,18 +950,19 @@
         <h3>十、双击编辑、未保存防丢提醒与导航</h3>
         <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
           <li><strong>全站统一双击编辑</strong>：双击（手机双点）任意书摘、永久卡、索引、书籍或书评即可进入编辑，光标精准定位到点击处。</li>
-          <li><strong>未保存提醒 &amp; 自动保存开关</strong>：修改任意笔记、永久卡、主题索引或书籍后直接点关闭，系统会弹窗提醒“保存并关闭”或“放弃修改”，防止误关丢稿；若你偏好省事，可在右上角 <code>⚙️ 设置 → 编辑器保存偏好</code> 中开启“关闭时自动保存”。</li>
-          <li><strong>返回上一步 &amp; 循环切栏</strong>：从卡片点进书本详情后，返回会回到原卡片而非书架；在主栏目上左右滑动支持 <code>随机回顾 ↔ 卢曼卡片笔记盒</code> 循环切换；电脑端 <code>Esc</code> 与安卓返回手势均逐层返回上一步。</li>
+          <li><strong>未保存提醒 &amp; 自动保存开关</strong>：修改任意笔记、永久卡、主题索引或书籍后直接点关闭，系统会弹窗提醒“保存并关闭”或“放弃修改”，防止误关丢稿；若你偏好省事，可在右上角 <code>⚙️ 设置 → 🛠️ 偏好工具 → 编辑器保存偏好</code> 中开启“关闭时自动保存”。</li>
+          <li><strong>返回上一步 &amp; 循环切栏</strong>：从卡片点进书本详情后，返回会回到原卡片而非书架；在主栏目上左右滑动支持 <code>随机回顾 ↔ 书架与年度 ↔ 卢曼卡片笔记盒</code> 循环切换；电脑端 <code>Esc</code> 与安卓返回手势均逐层返回上一步。</li>
         </ul>
       </section>
 
       <section id="sec-export" class="manual-sec">
-        <h3>十一、三种导出的区别与 7 天上手节奏</h3>
+        <h3>十一、顶栏入口、三种导出与 7 天上手节奏</h3>
         <ul style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
-          <li><strong>📦 右上角「导出知识库」(.zip)</strong>：在卢曼卡片笔记盒右上角（或 <code>⚙️ 设置</code> 中）点击，一键导出标准的 <strong>Obsidian 知识库压缩包</strong>（含 <code>00_首页与总览.md</code>、<code>01_主题索引(MOC)/</code>、<code>02_永久卡片盒/</code>、<code>03_关联文献书摘/</code>、<code>04_闪念草稿箱/</code>）。解压后用 Obsidian「打开本地仓库」即可直接浏览完整的 <code>[[双链]]</code>、YAML 属性和关系图谱。</li>
+          <li><strong>🧭 顶栏常驻入口 &amp; 三分组设置</strong>：每个页面左上角标题旁都有不显眼的 <code>❓</code> 按钮，点击弹出当前界面的专属功能说明；右上角常驻 <code>💬 反馈</code> 与 <code>⚙️ 设置</code>。设置弹窗收拢为三个清晰标签页：<code>📥 同步导入</code>（自动同步与复制粘贴合一）、<code>💾 备份恢复</code>（7 天自动快照、JSON 导出/合并恢复与 Obsidian 导出）、<code>🛠️ 偏好工具</code>（回收站、标签管理、保存偏好与完整手册）。</li>
+          <li><strong>🧹 示例数据自动清理</strong>：体验示例书目后，只要你开始同步微信读书、导入真实备份或新建第一张永久卡，系统就会<strong>自动清理未编辑过的示例书籍和示例划线</strong>；你亲手修改过的示例内容则会安全保留。</li>
+          <li><strong>📦 导出 Obsidian 知识库 (.zip)</strong>：在 <code>⚙️ 设置 → 💾 备份恢复</code> 中点击，一键导出标准的 <strong>Obsidian 知识库压缩包</strong>（含 <code>00_首页与总览.md</code>、<code>01_主题索引(MOC)/</code>、<code>02_永久卡片盒/</code>、<code>03_关联文献书摘/</code>、<code>04_闪念草稿箱/</code>）。解压后用 Obsidian「打开本地仓库」即可直接浏览完整的 <code>[[双链]]</code>、YAML 属性和关系图谱。</li>
           <li><strong>📤 书摘整理「导出书摘」(.md)</strong>：仅把当前筛选出的已整理书摘导出为单个 Markdown 文档，适合发到文章、Notion 或打印复盘。</li>
           <li><strong>💾 双层 7 份滚动备份体系（手机/电脑自适应）</strong>：<b>第一层</b>是全平台每日首次打开自动保存的<strong>应用内 7 天静默快照</strong>（最多滚动保留 7 份，误删误改可一键回滚）；<b>第二层</b>是外部带时间戳的 <code>.json</code> 备份文件——电脑端绑定目录后自动在 <code>weread-notes-backups</code> 文件夹内滚动保留最新 7 份并支持「⚡ 一键恢复最新备份」，手机端可定期导出单份 <code>.json</code> 存到手机文件或网盘以防清缓存/换机。</li>
-          <li><strong>📥 微信读书导入合一</strong>：设置页将「自动同步」与「复制粘贴导入」合并为一个入口并显示上次同步时间；同步开始后可关闭设置弹窗继续看笔记（保持浏览器页面打开即可）。</li>
         </ul>
         <p><strong>🌱 7 天轻量化巩固节奏</strong>：不必一次整理完几百条历史划线。每天花 5 分钟打开随机回顾：无共鸣的点 <code>🔇 阅读随记</code>，有感觉的打用途标签或 <code>📎 挂入</code>，一周沉淀 3~5 张用自己话写的永久卡，你的知识网络就会自然滚雪球。</p>
       </section>
@@ -983,11 +988,11 @@
 
       <section id="sec-pipeline" class="manual-sec">
         <h3>十四、每周 10 分钟整理流水线</h3>
-        <p>进入「🗂️ 卢曼卡片笔记盒」，顶部常驻一条 5 步状态条：<code>🌱 雏形卡 → 📝 闪念草稿 → ⏳ 待转化书摘 → 🏝️ 孤立卡 → 📂 未归主题</code>。每周只需固定挑 10 分钟从左往右逐项清零：</p>
+        <p>进入「🗂️ 卢曼卡片笔记盒」，顶部是一排可横向滑动的<strong>看板统计卡片</strong>（<code>全部卡片</code> / <code>🌱 雏形待完善</code> / <code>⏳ 待转化书摘</code> / <code>🏝️ 孤立未连</code> / <code>📂 未归主题</code> / <code>🌳 主干父卡</code>），右上角常驻 <code>📝 草稿箱</code>。每周只需固定挑 10 分钟按顺序逐项清零：</p>
         <ol style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
-          <li><strong>📝 闪念草稿</strong>：把平时随手记的半成品想法整理成正式永久卡，或果断删掉过时的杂念。</li>
+          <li><strong>🌱 雏形待完善 &amp; 📝 草稿箱</strong>：把之前随手记的半成品想法和衍生雏形卡补充成完整永久卡，或果断删掉过时的杂念。</li>
           <li><strong>⏳ 待转化书摘</strong>：集中查看已打用途标签但未关联永久卡的书摘，逐条挂入或提炼。</li>
-          <li><strong>🏝️ 孤立卡</strong>：为 0 连线的孤立永久卡补上 1~2 条双链，或挂到合适父卡下融入网络。</li>
+          <li><strong>🏝️ 孤立未连</strong>：为 0 连线的孤立永久卡补上 1~2 条双链，或挂到合适父卡下融入网络。</li>
           <li><strong>📂 未归主题</strong>：把还没进任何主题索引 (MOC) 的成熟卡片归入对应脉络。</li>
         </ol>
       </section>
@@ -1006,8 +1011,8 @@
         <h3>十六、存储安全、无损回收站与备份建议</h3>
         <ul style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
           <li><strong>IndexedDB 大容量存储</strong>：成千上万条书摘与书单数据自动持久化在浏览器 IndexedDB 中，不再受 localStorage 5 MB 上限困扰；永久卡、主题索引与草稿采用分键轻量写入，输入流畅且超限时会自动弹窗提醒备份。</li>
-          <li><strong>永久卡/主题索引无损回收站</strong>：误删永久卡或主题索引不会直接丢失，它们会连同删前的双链、所属主题索引位置与直属子卡快照一起进入 <code>⚙️ 设置 → 回收站</code>；点击恢复可一键无损还原全部关系。</li>
-          <li><strong>本地备份与微信读书增量同步</strong>：在 <code>⚙️ 设置</code> 中导出的全量备份会自动带时间戳命名（如 <code>weread-notes-backup_2026-12-19_07-30-00.json</code>），且不包含同步口令；电脑 Chrome/Edge 还支持绑定固定备份文件夹一键写入与按时间列表还原；导入不含永久卡的旧版 JSON 备份时会自动弹窗保护本地永久卡；平时新读的书可直接点 <code>🔄 微信读书 Skills 一键增量同步</code> 自动补全。</li>
+          <li><strong>永久卡/主题索引无损回收站</strong>：误删永久卡或主题索引不会直接丢失，它们会连同删前的双链、所属主题索引位置与直属子卡快照一起进入 <code>⚙️ 设置 → 🛠️ 偏好工具 → 🗑️ 回收站</code>；点击恢复可一键无损还原全部关系。</li>
+          <li><strong>本地备份与微信读书增量同步</strong>：在 <code>⚙️ 设置 → 💾 备份恢复</code> 中导出的全量备份会自动带时间戳命名（如 <code>weread-notes-backup_2026-12-19_07-30-00.json</code>），且不包含同步口令；电脑 Chrome/Edge 还支持绑定固定备份文件夹一键写入与按时间列表还原；导入不含永久卡的旧版 JSON 备份时会自动弹窗保护本地永久卡；平时新读的书可在 <code>⚙️ 设置 → 📥 同步导入</code> 中一键增量同步自动补全。</li>
         </ul>
       </section>
     </div>
