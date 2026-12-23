@@ -98,7 +98,7 @@
       right: 0;
       z-index: 120;
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
       padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
       background: rgba(255, 255, 255, 0.96);
@@ -3190,6 +3190,213 @@
       color: #92400e;
       margin-bottom: 8px;
     }
+
+    /* === v2.2 书架·书单·年度 三合一（方案 B） === */
+    .shelf-mode-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .shelf-mode-pills {
+      display: inline-flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .shelf-mode-pill {
+      padding: 7px 13px;
+      min-height: 36px;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .shelf-mode-pill.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+    .annual-year-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      margin: 0 0 12px;
+      padding-bottom: 2px;
+    }
+    .annual-year-strip::-webkit-scrollbar { display: none; }
+    .annual-year-pill {
+      flex: 0 0 auto;
+      padding: 6px 13px;
+      min-height: 34px;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #475569;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .annual-year-pill.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
+    }
+    .annual-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    @media (min-width: 560px) {
+      .annual-summary-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+    .annual-stat-card {
+      padding: 11px 12px;
+      border-radius: 13px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+    }
+    .annual-stat-card.blue { background: #eff6ff; border-color: #bfdbfe; }
+    .annual-stat-card.indigo { background: #eef2ff; border-color: #c7d2fe; }
+    .annual-stat-card.green { background: #ecfdf5; border-color: #a7f3d0; }
+    .annual-stat-card.amber { background: #fffbeb; border-color: #fde68a; }
+    .annual-stat-k {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #475569;
+    }
+    .annual-stat-card.blue .annual-stat-k { color: #1d4ed8; }
+    .annual-stat-card.indigo .annual-stat-k { color: #4338ca; }
+    .annual-stat-card.green .annual-stat-k { color: #047857; }
+    .annual-stat-card.amber .annual-stat-k { color: #b45309; }
+    .annual-stat-v {
+      margin-top: 4px;
+      font-size: 18px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+    .annual-stat-sub {
+      margin-top: 3px;
+      font-size: 11px;
+      color: #64748b;
+    }
+    .annual-books-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 14px 0 8px;
+      padding-top: 12px;
+      border-top: 1px solid #f1f5f9;
+    }
+    .book-score-row {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .book-score-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .book-my-score-btn {
+      min-height: 28px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .book-my-score-btn.empty {
+      border-style: dashed;
+      border-color: #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+    }
+    .book-douban-chip {
+      min-height: 28px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid #fde68a;
+      background: #fffbeb;
+      color: #92400e;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .book-douban-lookup-btn {
+      min-height: 28px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: none;
+      background: #059669;
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 1px 4px rgba(5, 150, 105, 0.25);
+    }
+    .book-douban-lookup-btn:hover {
+      background: #047857;
+    }
+    .book-card-actions {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .book-weread-btn {
+      min-height: 32px;
+      padding: 4px 11px;
+      border-radius: 9px;
+      border: 1px solid #bae6fd;
+      background: #f0f9ff;
+      color: #0369a1;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .book-weread-btn:hover {
+      background: #e0f2fe;
+    }
+    @keyframes fieldFocusPulse {
+      0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.55); border-color: #4f46e5; }
+      50% { box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.25); border-color: #4f46e5; }
+      100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+    }
+    .field-focus-flash {
+      animation: fieldFocusPulse 1.6s ease;
+    }
   </style>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.svg" />
@@ -3295,94 +3502,18 @@
     </div>
   </div>
 
-  <!-- 页面 2：书架与搜索 -->
+  <!-- 页面 2：书架、书单与年度统计（三合一） -->
   <div id="tabShelf" class="hidden">
     <div id="shelfListView" class="card shelf-shell-card">
-      <div class="shelf-overview-row">
-        <span id="shelfCount"></span>
-        <span class="muted" style="font-size: 11.5px;">点任意书籍看详情与全部划线</span>
-      </div>
-
-      <!-- 与卡片盒/随机回顾统一的横向滑动状态看板 -->
-      <div id="shelfKpiStrip" class="shelf-kpi-wrap"></div>
-
-      <select id="shelfStatusFilter" class="hidden" onchange="renderShelf()" aria-hidden="true">
-        <option value="ALL">全部(不含弃读)</option>
-        <option value="读完">已读完</option>
-        <option value="在读">在读</option>
-        <option value="弃读">🚫 已弃读</option>
-      </select>
-
-      <div class="shelf-toolbar">
-        <div class="review-search-wrap">
-          <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
-          <input type="text" id="shelfSearch" placeholder="搜索书名、作者或分类..." oninput="onShelfSearchInput()" />
-          <button type="button" class="review-search-clear hidden" id="shelfSearchClear" onclick="clearShelfSearch()" aria-label="清除搜索">✕</button>
+      <div class="shelf-mode-bar">
+        <div class="shelf-mode-pills" role="tablist" aria-label="书架与年度视图切换">
+          <button type="button" class="shelf-mode-pill active" id="shelfModeListBtn" onclick="switchShelfSubMode('list')">📚 书架书单</button>
+          <button type="button" class="shelf-mode-pill" id="shelfModeAnnualBtn" onclick="switchShelfSubMode('annual')">📊 年度统计</button>
         </div>
-        <button type="button" class="vault-c-tool-btn" id="shelfSortToggleBtn" onclick="toggleShelfSortDrawer()" aria-expanded="false" aria-controls="shelfSortDrawer">默认 ▾</button>
+        <button type="button" class="vault-subtle-btn" onclick="toggleAiHelper()" title="使用 AI 批量补全缺失字数与豆瓣评分">🤖 AI补全</button>
       </div>
 
-      <div id="shelfSortDrawer" class="shelf-sort-drawer hidden">
-        <div id="shelfSortBar" class="sort-bar" style="margin: 0;"></div>
-      </div>
-
-      <div class="shelf-grid" id="shelfGrid"></div>
-    </div>
-
-    <!-- 单本书详情页 -->
-    <div id="shelfDetailView" class="hidden">
-      <div class="card shelf-shell-card">
-        <div class="detail-topbar">
-          <button type="button" id="bookDetailBackBtn" class="detail-back-btn" onclick="closeBookDetail()">◀ 返回书架</button>
-          <div class="row" style="gap: 6px; flex-shrink: 0;">
-            <button type="button" class="secondary detail-action-btn" id="detailEditBookBtn">✏️ 编辑</button>
-            <button type="button" class="ghost detail-action-btn" id="detailDropBookBtn">🚫 弃读</button>
-            <button type="button" class="danger-ghost detail-action-btn" id="detailDeleteBookBtn" title="删除本书" aria-label="删除本书">🗑️</button>
-          </div>
-        </div>
-        <div id="detailBookHeader"></div>
-      </div>
-      <div class="card shelf-shell-card">
-        <h2 style="margin: 0 0 12px; font-size: 16px;">📝 书评与本书划线</h2>
-        <div id="detailBookNotes"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 页面 3：书单统计 & 年度统计 -->
-  <div id="tabBooks" class="hidden">
-    <div class="card">
-      <div class="between">
-        <div>
-          <h2 style="margin: 0;">总览与年度阅读统计</h2>
-        </div>
-        <div class="row" style="gap: 6px;">
-          <button class="secondary" style="padding: 6px 10px; font-size: 13px;" onclick="toggleAiHelper()">🤖 AI 批量补全</button>
-        </div>
-      </div>
-      <div id="booksSortBar" class="sort-bar"></div>
-      <div class="row" style="margin-top: 10px; gap: 8px;">
-        <select id="bookYearFilter" onchange="onYearFilterChange()" style="padding: 6px 10px; font-size: 13px;">
-          <option value="ALL">全部年份</option>
-        </select>
-        <select id="bookMonthFilter" onchange="onMonthFilterChange()" style="padding: 6px 10px; font-size: 13px;">
-          <option value="ALL">全部月份</option>
-          <option value="01">1 月</option>
-          <option value="02">2 月</option>
-          <option value="03">3 月</option>
-          <option value="04">4 月</option>
-          <option value="05">5 月</option>
-          <option value="06">6 月</option>
-          <option value="07">7 月</option>
-          <option value="08">8 月</option>
-          <option value="09">9 月</option>
-          <option value="10">10 月</option>
-          <option value="11">11 月</option>
-          <option value="12">12 月</option>
-        </select>
-        <button class="ghost" style="padding: 6px 10px; font-size: 12px;" onclick="resetDateFilters()">重置时间</button>
-      </div>
-      <div id="aiHelperBox" class="guide-box hidden" style="margin-top: 12px;">
+      <div id="aiHelperBox" class="guide-box hidden" style="margin: 0 0 12px;">
         <div class="between">
           <b>🤖 手机端 AI 批量补全缺失数据</b>
           <span class="muted" id="aiMissingCount"></span>
@@ -3411,36 +3542,126 @@
         </div>
       </div>
 
-      <div class="summary-bar">
-        <div class="stat-box">
-          <div class="stat-val" id="statBooksCount">0</div>
-          <div class="stat-lbl">读完 / 书架(本)</div>
+      <!-- 子视图 1：书架书单 -->
+      <div id="shelfSubListPanel">
+        <div class="shelf-overview-row">
+          <span id="shelfCount"></span>
+          <span class="muted" style="font-size: 11.5px;">点书籍看详情 · 读完即可打我的评分</span>
         </div>
-        <div class="stat-box">
-          <div class="stat-val" id="statTotalWords">0.0</div>
-          <div class="stat-lbl">累计已读(万字)</div>
+
+        <div id="shelfKpiStrip" class="shelf-kpi-wrap"></div>
+
+        <select id="shelfStatusFilter" class="hidden" onchange="renderShelf()" aria-hidden="true">
+          <option value="ALL">全部(不含弃读)</option>
+          <option value="读完">已读完</option>
+          <option value="在读">在读</option>
+          <option value="弃读">🚫 已弃读</option>
+        </select>
+
+        <div class="shelf-toolbar">
+          <div class="review-search-wrap">
+            <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
+            <input type="text" id="shelfSearch" placeholder="搜索书名、作者或分类..." oninput="onShelfSearchInput()" />
+            <button type="button" class="review-search-clear hidden" id="shelfSearchClear" onclick="clearShelfSearch()" aria-label="清除搜索">✕</button>
+          </div>
+          <button type="button" class="vault-c-tool-btn" id="shelfSortToggleBtn" onclick="toggleShelfSortDrawer()" aria-expanded="false" aria-controls="shelfSortDrawer">默认 ▾</button>
         </div>
-        <div class="stat-box">
-          <div class="stat-val" id="statTotalHours">0.0</div>
-          <div class="stat-lbl">累计时长(小时)</div>
+
+        <div id="shelfSortDrawer" class="shelf-sort-drawer hidden">
+          <div id="shelfSortBar" class="sort-bar" style="margin: 0;"></div>
         </div>
-        <div class="stat-box">
-          <div class="stat-val" id="statDailyMins">0</div>
-          <div class="stat-lbl" id="statDailyLbl">日均时长(分)</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="statAvgScore">-</div>
-          <div class="stat-lbl">我的均分</div>
-        </div>
+
+        <div class="shelf-grid" id="shelfGrid"></div>
       </div>
 
-      <div style="margin-top: 16px;">
-        <div id="periodChartTitle" style="font-size: 14px; font-weight: 600;">📅 年度阅读分布（点击可筛选）</div>
-        <div id="yearlyStats"></div>
+      <!-- 子视图 2：年度统计（滑动年份胶囊 + 4格年度统计 + 原有按月分布 + 下方直显对应书单） -->
+      <div id="shelfSubAnnualPanel" class="hidden">
+        <!-- 横向滑动年份胶囊 -->
+        <div id="annualYearPillsStrip" class="annual-year-strip" role="region" aria-label="年份筛选胶囊" tabindex="0"></div>
+
+        <!-- 隐藏同步的原生年份/月份选择器，保持原有统计与月份筛选逻辑完整兼容 -->
+        <select id="bookYearFilter" class="hidden" onchange="onYearFilterChange()" aria-hidden="true">
+          <option value="ALL">全部年份</option>
+        </select>
+        <select id="bookMonthFilter" class="hidden" onchange="onMonthFilterChange()" aria-hidden="true">
+          <option value="ALL">全部月份</option>
+          <option value="01">1 月</option>
+          <option value="02">2 月</option>
+          <option value="03">3 月</option>
+          <option value="04">4 月</option>
+          <option value="05">5 月</option>
+          <option value="06">6 月</option>
+          <option value="07">7 月</option>
+          <option value="08">8 月</option>
+          <option value="09">9 月</option>
+          <option value="10">10 月</option>
+          <option value="11">11 月</option>
+          <option value="12">12 月</option>
+        </select>
+
+        <!-- 4 格年度统计显示 -->
+        <div class="annual-summary-grid">
+          <div class="annual-stat-card blue">
+            <div class="annual-stat-k">读完 / 书架</div>
+            <div class="annual-stat-v"><span id="statBooksCount">0 / 0</span> <span style="font-size: 12px; font-weight: 600;">本</span></div>
+            <div class="annual-stat-sub" id="statPeriodLabel">全部年份</div>
+          </div>
+          <div class="annual-stat-card indigo">
+            <div class="annual-stat-k">累计已读</div>
+            <div class="annual-stat-v"><span id="statTotalWords">0.0</span> <span style="font-size: 12px; font-weight: 600;">万字</span></div>
+            <div class="annual-stat-sub">按字数与进度折算</div>
+          </div>
+          <div class="annual-stat-card green">
+            <div class="annual-stat-k">累计时长</div>
+            <div class="annual-stat-v"><span id="statTotalHours">0.0</span> <span style="font-size: 12px; font-weight: 600;">小时</span></div>
+            <div class="annual-stat-sub"><span id="statDailyLbl">日均</span> <b id="statDailyMins">0m</b></div>
+          </div>
+          <div class="annual-stat-card amber">
+            <div class="annual-stat-k">我的均分</div>
+            <div class="annual-stat-v">★ <span id="statAvgScore">-</span></div>
+            <div class="annual-stat-sub">仅统计已读完评分</div>
+          </div>
+        </div>
+
+        <!-- 保留原有的年度 / 12 个月折叠分布统计 -->
+        <div>
+          <div class="between" style="gap: 8px;">
+            <div id="periodChartTitle" style="font-size: 13.5px; font-weight: 700; color: #0f172a;">📅 年度阅读分布（点击可筛选）</div>
+            <button type="button" id="annualResetDateBtn" class="vault-outline-link-btn hidden" onclick="resetDateFilters()">重置时间</button>
+          </div>
+          <div id="yearlyStats"></div>
+        </div>
+
+        <!-- 直接在下方显示对应年份或月份的书单 -->
+        <div class="annual-books-head">
+          <span id="annualBooksTitle" style="font-size: 14px; font-weight: 700; color: #0f172a;">📚 对应书单</span>
+          <button type="button" class="vault-c-tool-btn" style="min-height: 34px; padding: 0 10px; font-size: 12px;" id="booksSortToggleBtn" onclick="toggleBooksSortDrawer()" aria-expanded="false" aria-controls="booksSortDrawer">时间 ↓ ▾</button>
+        </div>
+        <div id="booksSortDrawer" class="shelf-sort-drawer hidden">
+          <div id="booksSortBar" class="sort-bar" style="margin: 0;"></div>
+        </div>
+        <div id="booksList" class="shelf-grid"></div>
       </div>
     </div>
 
-    <div id="booksList"></div>
+    <!-- 单本书详情页 -->
+    <div id="shelfDetailView" class="hidden">
+      <div class="card shelf-shell-card">
+        <div class="detail-topbar">
+          <button type="button" id="bookDetailBackBtn" class="detail-back-btn" onclick="closeBookDetail()">◀ 返回书架</button>
+          <div class="row" style="gap: 6px; flex-shrink: 0;">
+            <button type="button" class="secondary detail-action-btn" id="detailEditBookBtn">✏️ 编辑</button>
+            <button type="button" class="ghost detail-action-btn" id="detailDropBookBtn">🚫 弃读</button>
+            <button type="button" class="danger-ghost detail-action-btn" id="detailDeleteBookBtn" title="删除本书" aria-label="删除本书">🗑️</button>
+          </div>
+        </div>
+        <div id="detailBookHeader"></div>
+      </div>
+      <div class="card shelf-shell-card">
+        <h2 style="margin: 0 0 12px; font-size: 16px;">📝 书评与本书划线</h2>
+        <div id="detailBookNotes"></div>
+      </div>
+    </div>
   </div>
 
   <!-- 页面 4：卡片笔记库与整理本 -->
@@ -3611,12 +3832,11 @@
   </div>
   <button type="button" id="backToTopBtn" class="back-top-btn hidden" onclick="scrollToTopSmooth()">↑ 回顶部</button>
   <button type="button" id="quickCaptureFab" class="quick-fab" onclick="openQuickCaptureModal()">＋ 闪念</button>
-  <!-- 底部主功能导航 -->
+  <!-- 底部主功能导航（精简为 3 大主栏） -->
   <div class="tabs">
     <button class="tab active" data-tab="review" onclick="switchTab('review')"><span class="tab-ico">🎲</span><span>随机回顾</span></button>
-    <button class="tab" data-tab="shelf" onclick="switchTab('shelf')"><span class="tab-ico">📚</span><span>书架</span></button>
-    <button class="tab" data-tab="books" onclick="switchTab('books')"><span class="tab-ico">📊</span><span>书单与年度</span></button>
-    <button class="tab" data-tab="vault" onclick="switchTab('vault')"><span class="tab-ico">🗂️</span><span style="font-size:11px;letter-spacing:-0.3px;">卢曼卡片笔记盒</span></button>
+    <button class="tab" data-tab="shelf" onclick="switchTab('shelf')"><span class="tab-ico">📚</span><span>书架与年度</span></button>
+    <button class="tab" data-tab="vault" onclick="switchTab('vault')"><span class="tab-ico">🗂️</span><span>卢曼卡片笔记盒</span></button>
   </div>
   <input type="file" id="coverUploadInput" accept="image/*" style="display:none;" onchange="handleCoverUpload(event)" />
 
@@ -4247,6 +4467,16 @@
         <div class="form-group" style="flex: 1;">
           <label class="field-label">出版时间</label>
           <input type="text" id="editBookPublishTime" placeholder="例如：2021-08" />
+        </div>
+      </div>
+      <div class="row" style="gap: 10px;">
+        <div class="form-group" style="flex: 1;">
+          <label class="field-label">全书字数（万字）</label>
+          <input type="number" id="editBookWords" min="0" step="0.1" placeholder="例如 15.1" />
+        </div>
+        <div class="form-group" id="editBookMyScoreWrap" style="flex: 1;">
+          <label class="field-label">我的评分（0~10，仅读完可评）</label>
+          <input type="number" id="editBookMyScore" min="0" max="10" step="0.1" placeholder="读完后打分" />
         </div>
       </div>
       <div class="row" style="gap: 10px;">
@@ -5668,8 +5898,6 @@
       if (b && b.bookId) {
         const scheme = `weread://book/detail?bookId=${encodeURIComponent(String(b.bookId))}`;
         openExternalAppWithFallback(scheme, webFallback);
-      } else if (b && b.wereadUrl) {
-        window.open(b.wereadUrl, "_blank", "noopener");
       } else {
         const scheme = `weread://search?keyword=${encodeURIComponent(cleanTitle)}`;
         openExternalAppWithFallback(scheme, webFallback);
@@ -5690,6 +5918,79 @@
       const mobileWeb = `https://m.douban.com/search/?query=${encodeURIComponent(webSearchKey)}&type=book`;
       openExternalAppWithFallback(scheme, mobileWeb);
     }
+
+    const PENDING_DOUBAN_KEY = "weread_pending_douban_score_v1";
+    let pendingDoubanLookup = null;
+
+    function _savePendingDouban(obj) {
+      pendingDoubanLookup = obj;
+      try {
+        if (obj) sessionStorage.setItem(PENDING_DOUBAN_KEY, JSON.stringify(obj));
+        else sessionStorage.removeItem(PENDING_DOUBAN_KEY);
+      } catch {}
+    }
+
+    function _loadPendingDouban() {
+      if (pendingDoubanLookup) return pendingDoubanLookup;
+      try {
+        const raw = sessionStorage.getItem(PENDING_DOUBAN_KEY);
+        if (raw) {
+          pendingDoubanLookup = JSON.parse(raw);
+          return pendingDoubanLookup;
+        }
+      } catch {}
+      return null;
+    }
+
+    function _consumePendingDoubanReturn(forceAllowShort = false) {
+      const p = _loadPendingDouban();
+      if (!p || !p.title) return;
+      const elapsed = Date.now() - (p.ts || 0);
+      if (elapsed > 10 * 60 * 1000) {
+        _savePendingDouban(null);
+        return;
+      }
+      if (!p.left && !forceAllowShort && elapsed < 1200) return;
+      const targetTitle = p.title;
+      _savePendingDouban(null);
+      setTimeout(() => {
+        if (typeof openBookEditModal === "function") {
+          openBookEditModal(encodeURIComponent(targetTitle), "douban");
+          showToast("已返回，可直接输入豆瓣评分");
+        }
+      }, 120);
+    }
+
+    function openDoubanAndAutoEdit(encodedTitle) {
+      const title = decodeURIComponent(encodedTitle || "");
+      if (!title) return;
+      _savePendingDouban({ title, ts: Date.now(), left: false });
+      openBookInDouban(encodedTitle);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      const p = _loadPendingDouban();
+      if (!p) return;
+      if (document.visibilityState === "hidden") {
+        p.left = true;
+        _savePendingDouban(p);
+      } else if (document.visibilityState === "visible") {
+        _consumePendingDoubanReturn(false);
+      }
+    });
+    window.addEventListener("blur", () => {
+      const p = _loadPendingDouban();
+      if (p) {
+        p.left = true;
+        _savePendingDouban(p);
+      }
+    });
+    window.addEventListener("focus", () => {
+      _consumePendingDoubanReturn(false);
+    });
+    window.addEventListener("pageshow", () => {
+      _consumePendingDoubanReturn(true);
+    });
 
     function openBookFromAnywhere(encodedTitle) {
       const title = decodeURIComponent(encodedTitle);
@@ -5812,7 +6113,7 @@
 
     // 不同板块之间左右滑切换（避开卡片轮播、输入框、弹窗、左侧边缘返回手势）
     (function initTabSwipe() {
-      const TAB_ORDER = ["review", "shelf", "books", "vault"];
+      const TAB_ORDER = ["review", "shelf", "vault"];
       let sx = 0, sy = 0, blocked = false;
       document.addEventListener("touchstart", (e) => {
         if (!e.touches || e.touches.length !== 1) { blocked = true; return; }
@@ -6049,16 +6350,39 @@
       if (el) el.classList.toggle("hidden", books.length > 0 || notes.length > 0);
     }
 
+    let currentShelfSubMode = "list";
+    function switchShelfSubMode(mode) {
+      currentShelfSubMode = mode === "annual" ? "annual" : "list";
+      const listBtn = document.getElementById("shelfModeListBtn");
+      const annualBtn = document.getElementById("shelfModeAnnualBtn");
+      const listPanel = document.getElementById("shelfSubListPanel");
+      const annualPanel = document.getElementById("shelfSubAnnualPanel");
+      if (listBtn) listBtn.classList.toggle("active", currentShelfSubMode === "list");
+      if (annualBtn) annualBtn.classList.toggle("active", currentShelfSubMode === "annual");
+      if (listPanel) listPanel.classList.toggle("hidden", currentShelfSubMode !== "list");
+      if (annualPanel) annualPanel.classList.toggle("hidden", currentShelfSubMode !== "annual");
+      if (currentShelfSubMode === "annual") {
+        renderBooks();
+      } else {
+        renderShelf();
+      }
+    }
+
     function switchTab(name, fromPop = false) {
-      const topTitleMap = { review: "🎲 随机回顾", shelf: "📚 书架", books: "📊 书单与年度", vault: "🗂️ 卢曼卡片笔记盒" };
+      let requestedAnnual = false;
+      if (name === "books") {
+        name = "shelf";
+        requestedAnnual = true;
+      }
+      const topTitleMap = { review: "🎲 随机回顾", shelf: "📚 书架与年度", vault: "🗂️ 卢曼卡片笔记盒" };
       const topEl = document.getElementById("appTopTitle");
       if (topEl && topTitleMap[name]) topEl.textContent = topTitleMap[name];
-      const tabOrder = ["review", "shelf", "books", "vault"];
+      const tabOrder = ["review", "shelf", "vault"];
       const oldIdx = tabOrder.indexOf(currentTabName);
       const newIdx = tabOrder.indexOf(name);
       const nowMs = Date.now();
       const changed = name !== currentTabName;
-      if (!changed && !fromPop) {
+      if (!changed && !fromPop && !requestedAnnual) {
         if (window._lastTabTapName === name && nowMs - (window._lastTabTapTime || 0) < 380) {
           scrollToTopSmooth();
           window._lastTabTapTime = 0;
@@ -6084,10 +6408,10 @@
       const panelMap = {
         review: document.getElementById("tabReview"),
         shelf: document.getElementById("tabShelf"),
-        books: document.getElementById("tabBooks"),
         vault: document.getElementById("tabVault")
       };
       Object.entries(panelMap).forEach(([key, el]) => {
+        if (!el) return;
         el.classList.remove("tab-anim-right", "tab-anim-left");
         const isTarget = key === name;
         el.classList.toggle("hidden", !isTarget);
@@ -6103,9 +6427,10 @@
 
       if (name === "shelf") {
         closeBookDetail();
-        renderShelf();
+        if (requestedAnnual) switchShelfSubMode("annual");
+        else if (currentShelfSubMode === "annual") renderBooks();
+        else renderShelf();
       }
-      if (name === "books") renderBooks();
       if (name === "vault") renderVault();
       if (changed) {
         requestAnimationFrame(() => {
@@ -8106,7 +8431,7 @@
     }
 
     // --- 书籍编辑弹窗 ---
-    function openBookEditModal(encodedTitle) {
+    function openBookEditModal(encodedTitle, focusField = "") {
       const title = decodeURIComponent(encodedTitle);
       const b = books.find((x) => x.title === title);
       if (!b) return;
@@ -8121,6 +8446,10 @@
       document.getElementById("editBookPublisher").value = b.publisher || "";
       document.getElementById("editBookPublishTime").value = b.publishTime || "";
       document.getElementById("editBookIsbn").value = b.isbn || "";
+      const wordsEl = document.getElementById("editBookWords");
+      if (wordsEl) wordsEl.value = bookEdits[b.title]?.words ?? "";
+      const myScoreEl = document.getElementById("editBookMyScore");
+      if (myScoreEl) myScoreEl.value = bookEdits[b.title]?.myScore ?? "";
       document.getElementById("editBookDouban").value = bookEdits[b.title]?.douban ?? "";
       document.getElementById("editBookCoverUrl").value = b.coverUrl || "";
 
@@ -8141,6 +8470,21 @@
       bookEditInitialSnap = getBookEditModalSnapshot();
       document.getElementById("bookEditModal").classList.remove("hidden");
       pushNavState({ tab: currentTabName, view: "modal-book-edit" });
+
+      if (focusField === "douban" || focusField === "myScore") {
+        const targetId = focusField === "douban" ? "editBookDouban" : "editBookMyScore";
+        const targetEl = document.getElementById(targetId);
+        if (targetEl && !targetEl.closest(".hidden")) {
+          setTimeout(() => {
+            try { targetEl.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {}
+            targetEl.focus();
+            try { targetEl.select(); } catch {}
+            targetEl.classList.remove("field-focus-flash");
+            void targetEl.offsetWidth;
+            targetEl.classList.add("field-focus-flash");
+          }, 80);
+        }
+      }
     }
 
     let bookEditInitialSnap = "";
@@ -8154,6 +8498,8 @@
         pub: document.getElementById("editBookPublisher")?.value || "",
         pubT: document.getElementById("editBookPublishTime")?.value || "",
         i: document.getElementById("editBookIsbn")?.value || "",
+        w: document.getElementById("editBookWords")?.value || "",
+        ms: document.getElementById("editBookMyScore")?.value || "",
         db: document.getElementById("editBookDouban")?.value || "",
         cu: document.getElementById("editBookCoverUrl")?.value || "",
         dt: document.getElementById("editBookDate")?.value || "",
@@ -8165,6 +8511,10 @@
     function updateEditDateLabel() {
       const st = document.getElementById("editBookStatus").value;
       document.getElementById("editBookDateLabel").textContent = st === "读完" ? "读完时间" : "开始读的时间";
+      const myScoreWrap = document.getElementById("editBookMyScoreWrap");
+      if (myScoreWrap) {
+        myScoreWrap.classList.toggle("hidden", st !== "读完");
+      }
       const progInput = document.getElementById("editBookProgress");
       if (progInput) {
         if (st === "读完") {
@@ -8254,6 +8604,22 @@
       }
 
       bookEdits[newTitle] = bookEdits[newTitle] || { words: "", douban: "", myScore: "" };
+      const rawWords = (document.getElementById("editBookWords")?.value || "").trim();
+      if (rawWords === "") {
+        bookEdits[newTitle].words = "";
+      } else {
+        const wNum = Math.max(0, Number(rawWords));
+        bookEdits[newTitle].words = isNaN(wNum) ? "" : String(wNum);
+      }
+      if (newStatus === "读完") {
+        const rawMyScore = (document.getElementById("editBookMyScore")?.value || "").trim();
+        if (rawMyScore === "") {
+          bookEdits[newTitle].myScore = "";
+        } else {
+          const mNum = Math.min(10, Math.max(0, Number(rawMyScore)));
+          bookEdits[newTitle].myScore = isNaN(mNum) ? "" : mNum.toFixed(1);
+        }
+      }
       const rawDouban = document.getElementById("editBookDouban").value.trim();
       if (rawDouban === "") {
         bookEdits[newTitle].douban = "";
@@ -8586,6 +8952,59 @@
       `;
     }
 
+    function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
+      const noteCount = noteCountMap[b.title] || 0;
+      const thoughtCount = thoughtCountMap[b.title] || 0;
+      const { progress, readWordsWan } = calcBookProgress(b);
+      const edit = bookEdits[b.title] || {};
+      const isDone = !isDropped(b) && b.status === "读完";
+      const pctNum = progress !== "" ? Math.max(0, Math.min(100, Number(progress))) : (isDone ? 100 : null);
+
+      const badge = isDropped(b)
+        ? `<span class="status-badge dropped">弃读</span>`
+        : isDone
+          ? `<span class="status-badge done">读完</span>`
+          : `<span class="status-badge reading">在读</span>`;
+
+      const hasMyScore = isDone && edit.myScore !== "" && edit.myScore !== undefined;
+      const myScoreBtn = isDone
+        ? (hasMyScore
+          ? `<button type="button" class="book-my-score-btn" onclick="event.stopPropagation(); openBookEditModal('${escAttr(b.title)}', 'myScore')" title="修改我的评分">★ 我的 ${Number(edit.myScore).toFixed(1)}</button>`
+          : `<button type="button" class="book-my-score-btn empty" onclick="event.stopPropagation(); openBookEditModal('${escAttr(b.title)}', 'myScore')" title="已读完，点击打分">＋ 评我的分</button>`)
+        : "";
+
+      const doubanBtn = edit.douban
+        ? `<button type="button" class="book-douban-chip" onclick="event.stopPropagation(); openBookEditModal('${escAttr(b.title)}', 'douban')" title="点击修改豆瓣评分">豆瓣 ${escapeHtml(edit.douban)}</button>`
+        : `<button type="button" class="book-douban-lookup-btn" onclick="event.stopPropagation(); openDoubanAndAutoEdit('${escAttr(b.title)}')" title="跳转豆瓣自动搜索，返回后自动填写评分">📱 查豆瓣评分</button>`;
+
+      return `
+        <div class="book-flex">
+          ${renderCoverHtml(b, false)}
+          <div style="flex: 1; min-width: 0;">
+            <div class="shelf-book-title">${badge}${escapeHtml(b.title)}</div>
+            <div class="shelf-book-meta">${escapeHtml(b.author || "未知作者")} · ${b.duration || "-"} · ${getBookDateDisplay(b)}</div>
+            ${pctNum !== null ? `
+              <div class="shelf-mini-prog">
+                <div class="shelf-mini-track"><div class="shelf-mini-fill ${isDone ? "done" : ""}" style="width: ${pctNum}%;"></div></div>
+                <span style="font-size: 11px; font-weight: 700; color: ${isDone ? "#059669" : "#2563eb"}; white-space: nowrap;">${pctNum}%</span>
+              </div>
+            ` : `<div class="muted" style="margin-top: 6px; font-size: 11.5px;">已读约 ${readWordsWan.toFixed(1)} 万字</div>`}
+          </div>
+        </div>
+        <div class="book-score-row">
+          <div class="book-score-group">
+            ${myScoreBtn}
+            ${doubanBtn}
+          </div>
+          <span class="muted" style="font-size: 11.5px; white-space: nowrap;">✏️ ${noteCount} 划线 · 💭 ${thoughtCount} 想法</span>
+        </div>
+        <div class="book-card-actions">
+          <button type="button" class="book-weread-btn" onclick="event.stopPropagation(); openBookInWeRead('${escAttr(b.title)}')">📱 微信读书</button>
+          <span class="muted" style="font-size: 11.5px;">查看详情 ›</span>
+        </div>
+      `;
+    }
+
     function renderShelf() {
       const kw = (document.getElementById("shelfSearch")?.value || "").trim().toLowerCase();
       const st = document.getElementById("shelfStatusFilter")?.value || "ALL";
@@ -8643,8 +9062,8 @@
       } else if (sortBy === "douban") {
         filtered.sort((a, b) => sortMul * ((parseFloat(bookEdits[a.title]?.douban) || 0) - (parseFloat(bookEdits[b.title]?.douban) || 0)));
       } else if (sortBy === "myScore") {
-        const sVal = (t) => (bookEdits[t]?.myScore !== "" && bookEdits[t]?.myScore !== undefined) ? Number(bookEdits[t].myScore) : -1;
-        filtered.sort((a, b) => sortMul * (sVal(a.title) - sVal(b.title)));
+        const sVal = (bk) => (!isDropped(bk) && bk.status === "读完" && bookEdits[bk.title]?.myScore !== "" && bookEdits[bk.title]?.myScore !== undefined) ? Number(bookEdits[bk.title].myScore) : -1;
+        filtered.sort((a, b) => sortMul * (sVal(a) - sVal(b)));
       } else if (sortBy === "title") {
         filtered.sort((a, b) => sortMul * a.title.localeCompare(b.title, "zh-CN"));
       } else if (sortBy === "default" && sortMul === 1) {
@@ -8661,46 +9080,10 @@
       }
 
       filtered.forEach((b) => {
-        const noteCount = noteCountMap[b.title] || 0;
-        const thoughtCount = thoughtCountMap[b.title] || 0;
-        const { progress, readWordsWan } = calcBookProgress(b);
-        const edit = bookEdits[b.title] || {};
-        const isDone = !isDropped(b) && b.status === "读完";
-        const pctNum = progress !== "" ? Math.max(0, Math.min(100, Number(progress))) : (isDone ? 100 : null);
-
         const card = document.createElement("div");
         card.className = "shelf-card";
         card.onclick = () => openBookDetail(b.title);
-
-        const badge = isDropped(b)
-          ? `<span class="status-badge dropped">弃读</span>`
-          : isDone
-            ? `<span class="status-badge done">读完</span>`
-            : `<span class="status-badge reading">在读</span>`;
-
-        const ratingBadge = edit.myScore !== "" && edit.myScore !== undefined
-          ? `<span class="shelf-rating-chip">★ 我的 ${Number(edit.myScore).toFixed(1)}</span>`
-          : (edit.douban ? `<span class="shelf-rating-chip">★ 豆瓣 ${escapeHtml(edit.douban)}</span>` : "");
-
-        card.innerHTML = `
-          <div class="book-flex">
-            ${renderCoverHtml(b, false)}
-            <div style="flex: 1; min-width: 0;">
-              <div class="shelf-book-title">${badge}${escapeHtml(b.title)}</div>
-              <div class="shelf-book-meta">${escapeHtml(b.author || "未知作者")} · ${b.duration || "-"} · ${getBookDateDisplay(b)}</div>
-              ${pctNum !== null ? `
-                <div class="shelf-mini-prog">
-                  <div class="shelf-mini-track"><div class="shelf-mini-fill ${isDone ? "done" : ""}" style="width: ${pctNum}%;"></div></div>
-                  <span style="font-size: 11px; font-weight: 700; color: ${isDone ? "#059669" : "#2563eb"}; white-space: nowrap;">${pctNum}%</span>
-                </div>
-              ` : `<div class="muted" style="margin-top: 6px; font-size: 11.5px;">已读约 ${readWordsWan.toFixed(1)} 万字</div>`}
-              <div class="shelf-book-foot">
-                <span>✏️ ${noteCount} 划线 · 💭 ${thoughtCount} 想法</span>
-                ${ratingBadge}
-              </div>
-            </div>
-          </div>
-        `;
+        card.innerHTML = renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap);
         grid.appendChild(card);
       });
     }
@@ -8708,7 +9091,11 @@
     function openBookDetail(title, returnCtx = null) {
       bookDetailReturnContext = returnCtx || null;
       const backBtn = document.getElementById("bookDetailBackBtn");
-      if (backBtn) backBtn.textContent = bookDetailReturnContext ? "◀ 返回上一步" : "◀ 返回书架";
+      if (backBtn) {
+        backBtn.textContent = bookDetailReturnContext
+          ? "◀ 返回上一步"
+          : (currentShelfSubMode === "annual" ? "◀ 返回年度统计" : "◀ 返回书架");
+      }
       const b = books.find((x) => x.title === title);
       if (!b) return;
       if (currentTabName === "shelf" && !document.getElementById("shelfListView").classList.contains("hidden")) {
@@ -8753,12 +9140,29 @@
       if (b.lastReadDate && b.lastReadDate !== b.finishDate) dateDetailParts.push(`最近 ${escapeHtml(b.lastReadDate)}`);
       if (!dateDetailParts.length) dateDetailParts.push(getBookDateDisplay(b));
 
-      const scoreMain = (edit.myScore !== "" && edit.myScore !== undefined)
-        ? `我的 ${Number(edit.myScore).toFixed(1)}`
-        : (edit.douban ? `豆瓣 ${escapeHtml(edit.douban)}` : "未评分");
-      const scoreSub = (edit.myScore !== "" && edit.myScore !== undefined && edit.douban)
-        ? `豆瓣 ${escapeHtml(edit.douban)}`
-        : (b.wereadRating ? `微信推荐 ${escapeHtml(b.wereadRating)}` : "点右上编辑可评分");
+      const hasMyScore = isDone && edit.myScore !== "" && edit.myScore !== undefined;
+      let scoreMain = "";
+      let scoreSub = "";
+      let scoreTileClick = "";
+      if (isDone) {
+        scoreMain = hasMyScore ? `★ 我的 ${Number(edit.myScore).toFixed(1)}` : "未打我的分";
+        scoreSub = edit.douban ? `豆瓣 ${escapeHtml(edit.douban)} · 点此评分` : "读完可点此打我的分";
+        scoreTileClick = `onclick="openBookEditModal('${escAttr(b.title)}', 'myScore')" style="cursor:pointer;"`;
+      } else {
+        scoreMain = edit.douban ? `豆瓣 ${escapeHtml(edit.douban)}` : "未查豆瓣";
+        scoreSub = edit.douban
+          ? (b.wereadRating ? `微信推荐 ${escapeHtml(b.wereadRating)}` : "读完后可打我的分")
+          : "点此去豆瓣查分";
+        if (!edit.douban) {
+          scoreTileClick = `onclick="openDoubanAndAutoEdit('${escAttr(b.title)}')" style="cursor:pointer;"`;
+        } else {
+          scoreTileClick = `onclick="openBookEditModal('${escAttr(b.title)}', 'douban')" style="cursor:pointer;"`;
+        }
+      }
+
+      const detailDoubanBtnHtml = edit.douban
+        ? `<button type="button" class="link-pill" style="border:none; cursor:pointer; min-height: 32px; padding: 5px 11px; font-weight: 600;" onclick="openBookInDouban('${escAttr(b.title)}')">${isMobileClient() ? "📱 豆瓣评分" : "豆瓣 ↗"}</button>`
+        : `<button type="button" class="book-douban-lookup-btn" style="min-height: 32px; padding: 5px 12px;" onclick="openDoubanAndAutoEdit('${escAttr(b.title)}')">📱 查豆瓣评分</button>`;
 
       headerEl.innerHTML = `
         <div class="book-flex">
@@ -8768,8 +9172,8 @@
             <div class="muted" style="margin-top: 5px; line-height: 1.5; font-size: 12.5px;">${metaLine1Parts.join(" · ") || "未知作者"}</div>
             <div class="muted" style="margin-top: 3px; font-size: 12px;">${dateDetailParts.join(" · ")}</div>
             <div class="row" style="gap: 6px; margin-top: 10px;">
-              <button type="button" class="link-pill" style="border:none; cursor:pointer; min-height: 32px; padding: 5px 11px; font-weight: 600;" onclick="openBookInWeRead('${escAttr(b.title)}')">${isMobileClient() ? "📱 微信读书" : "微信读书 ↗"}</button>
-              <button type="button" class="link-pill" style="border:none; cursor:pointer; min-height: 32px; padding: 5px 11px; font-weight: 600;" onclick="openBookInDouban('${escAttr(b.title)}')">${isMobileClient() ? "📱 豆瓣评分" : "豆瓣 ↗"}</button>
+              <button type="button" class="book-weread-btn" style="min-height: 32px;" onclick="openBookInWeRead('${escAttr(b.title)}')">📱 微信读书</button>
+              ${detailDoubanBtnHtml}
             </div>
           </div>
         </div>
@@ -8789,8 +9193,8 @@
             <div class="detail-stat-v">${hCount} 条划线</div>
             <div class="detail-stat-sub">${tCount} 条个人想法</div>
           </div>
-          <div class="detail-stat-tile">
-            <div class="detail-stat-k">评价参考</div>
+          <div class="detail-stat-tile" ${scoreTileClick}>
+            <div class="detail-stat-k">${isDone ? "我的评分与豆瓣" : "豆瓣评分"}</div>
             <div class="detail-stat-v">${scoreMain}</div>
             <div class="detail-stat-sub">${scoreSub}</div>
           </div>
@@ -8868,7 +9272,7 @@
       const ctx = bookDetailReturnContext;
       bookDetailReturnContext = null;
       const backBtn = document.getElementById("bookDetailBackBtn");
-      if (backBtn) backBtn.textContent = "◀ 返回书架";
+      if (backBtn) backBtn.textContent = currentShelfSubMode === "annual" ? "◀ 返回年度统计" : "◀ 返回书架";
       if (ctx && ctx.tab && ctx.tab !== "shelf") {
         switchTab(ctx.tab);
         if (ctx.tab === "vault" && ctx.vaultMode && typeof switchVaultMode === "function") {
@@ -8904,12 +9308,15 @@
     function syncYearFilterOptions() {
       const sel = document.getElementById("bookYearFilter");
       if (!sel) return;
-      const prev = sel.value;
+      const prev = sel.value || "ALL";
       const years = new Set();
+      let hasUndatedReading = false;
       getActiveBooks().forEach((b) => {
         const d = getBookDate(b);
         if (d && /^\d{4}/.test(d)) {
           years.add(d.slice(0, 4));
+        } else if (b.status !== "读完") {
+          hasUndatedReading = true;
         }
       });
       const sortedYears = Array.from(years).sort((a, b) => b.localeCompare(a));
@@ -8919,6 +9326,41 @@
         <option value="READING">在读中（无开读日期）</option>
       `;
       if (Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
+
+      const strip = document.getElementById("annualYearPillsStrip");
+      if (strip) {
+        const curVal = sel.value || "ALL";
+        const pills = [
+          { val: "ALL", label: "全部年份" },
+          ...sortedYears.map((y) => ({ val: y, label: `${y} 年` }))
+        ];
+        if (hasUndatedReading || curVal === "READING") {
+          pills.push({ val: "READING", label: "在读中" });
+        }
+        strip.innerHTML = pills.map((p) => `
+          <button type="button" class="annual-year-pill ${curVal === p.val ? "active" : ""}" onclick="selectAnnualYear('${p.val}')" aria-pressed="${curVal === p.val ? "true" : "false"}">${p.label}</button>
+        `).join("");
+      }
+    }
+
+    function selectAnnualYear(y) {
+      const sel = document.getElementById("bookYearFilter");
+      const mSel = document.getElementById("bookMonthFilter");
+      if (sel) sel.value = y || "ALL";
+      if (mSel) {
+        mSel.value = "ALL";
+        mSel.disabled = y === "READING";
+      }
+      onYearFilterChange();
+    }
+
+    function toggleBooksSortDrawer() {
+      const drawer = document.getElementById("booksSortDrawer");
+      const btn = document.getElementById("booksSortToggleBtn");
+      if (!drawer) return;
+      const opening = drawer.classList.contains("hidden");
+      drawer.classList.toggle("hidden", !opening);
+      if (btn) btn.setAttribute("aria-expanded", opening ? "true" : "false");
     }
 
     function onYearFilterChange() {
@@ -9033,7 +9475,7 @@
           yearTotal.mins += mins;
         });
 
-        titleEl.textContent = `📅 ${selectedYear} 年月度阅读分布（${isPeriodExpanded ? "点击月份切换并折叠" : "点击展开 12 个月"}）`;
+        titleEl.textContent = `📅 ${selectedYear} 年月度阅读分布（${isPeriodExpanded ? "点击月份筛选下方书单" : "点击展开 12 个月"}）`;
 
         if (!isPeriodExpanded) {
           const row = document.createElement("div");
@@ -9064,7 +9506,7 @@
           return;
         }
 
-        // 展开状态：显示全年选项 + 1~12 月完整分布，点选后自动折叠
+        // 展开状态：显示全年选项 + 1~12 月完整分布，点选后自动折叠并刷新下方书单
         const allRow = document.createElement("div");
         allRow.className = "year-row clickable";
         if (selectedMonth === "ALL") allRow.style.borderColor = "#2563eb";
@@ -9110,7 +9552,7 @@
 
       // 全部年份模式：读完按读完年份、在读按开读年份合并统计；仅无开读日期的在读归入“在读中”
       const groups = {};
-      titleEl.textContent = "📅 年度阅读分布（点击年份可切换按月查看）";
+      titleEl.textContent = "📅 年度阅读分布（点击年份查看月度与下方书单）";
       getActiveBooks().forEach((b) => {
         const d = getBookDate(b);
         const key = b.status === "读完"
@@ -9169,6 +9611,8 @@
     }
 
     function updateBookStats() {
+      const y = document.getElementById("bookYearFilter")?.value || "ALL";
+      const m = document.getElementById("bookMonthFilter")?.value || "ALL";
       const list = getFilteredBooksForTab();
       const finishedCount = list.filter((b) => b.status === "读完").length;
       let totalReadWords = 0;
@@ -9181,7 +9625,7 @@
         const { readWordsWan } = calcBookProgress(b);
         totalReadWords += readWordsWan;
         totalMins += (b.durationMins ?? parseDurationMins(b.duration));
-        if (edit.myScore !== undefined && edit.myScore !== "") {
+        if (!isDropped(b) && b.status === "读完" && edit.myScore !== undefined && edit.myScore !== "") {
           scoreSum += Number(edit.myScore);
           scoreCount++;
         }
@@ -9196,8 +9640,21 @@
       document.getElementById("statDailyMins").textContent = dailyMins >= 60
         ? `${(dailyMins / 60).toFixed(1)}h`
         : `${Math.round(dailyMins)}m`;
-      document.getElementById("statDailyLbl").textContent = `日均时长(按${days}天)`;
+      document.getElementById("statDailyLbl").textContent = `日均(按${days}天)`;
       document.getElementById("statAvgScore").textContent = scoreCount > 0 ? (scoreSum / scoreCount).toFixed(1) : "-";
+
+      const periodLabelEl = document.getElementById("statPeriodLabel");
+      if (periodLabelEl) {
+        if (y === "READING") periodLabelEl.textContent = "在读中";
+        else if (/^\d{4}$/.test(y) && m !== "ALL") periodLabelEl.textContent = `${y} 年 ${Number(m)} 月`;
+        else if (/^\d{4}$/.test(y)) periodLabelEl.textContent = `${y} 年全年`;
+        else periodLabelEl.textContent = "全部年份";
+      }
+      const resetBtn = document.getElementById("annualResetDateBtn");
+      if (resetBtn) {
+        resetBtn.classList.toggle("hidden", y === "ALL" && m === "ALL");
+      }
+
       renderYearlyStats();
     }
 
@@ -9214,13 +9671,20 @@
       const bSort = (appPrefs.sorts && appPrefs.sorts.books) || { field: "finishDate", dir: "desc" };
       const sortBy = bSort.field;
       const sortMul = bSort.dir === "asc" ? 1 : -1;
+      const sortBtn = document.getElementById("booksSortToggleBtn");
+      if (sortBtn) {
+        const labelMap = { finishDate: "时间", myScore: "我的评分", douban: "豆瓣", words: "字数", duration: "时长", title: "书名" };
+        const arrow = bSort.dir === "asc" ? "↑" : "↓";
+        sortBtn.textContent = `${labelMap[sortBy] || "排序"} ${arrow} ▾`;
+      }
+
       const list = [...getFilteredBooksForTab()];
 
       if (sortBy === "finishDate" || sortBy === "dateDesc" || sortBy === "dateAsc") {
         list.sort((a, b) => sortMul * ((getBookDate(a) || "").localeCompare(getBookDate(b) || "")));
       } else if (sortBy === "myScore") {
-        const sVal = (t) => (bookEdits[t]?.myScore !== "" && bookEdits[t]?.myScore !== undefined) ? Number(bookEdits[t].myScore) : -1;
-        list.sort((a, b) => sortMul * (sVal(a.title) - sVal(b.title)));
+        const sVal = (bk) => (!isDropped(bk) && bk.status === "读完" && bookEdits[bk.title]?.myScore !== "" && bookEdits[bk.title]?.myScore !== undefined) ? Number(bookEdits[bk.title].myScore) : -1;
+        list.sort((a, b) => sortMul * (sVal(a) - sVal(b)));
       } else if (sortBy === "douban") {
         list.sort((a, b) => sortMul * ((parseFloat(bookEdits[a.title]?.douban) || 0) - (parseFloat(bookEdits[b.title]?.douban) || 0)));
       } else if (sortBy === "words") {
@@ -9231,83 +9695,41 @@
         list.sort((a, b) => sortMul * a.title.localeCompare(b.title, "zh-CN"));
       }
 
-      const container = document.getElementById("booksList");
-      container.innerHTML = "";
       updateBookStats();
 
-      list.forEach((book, idx) => {
-        const edit = bookEdits[book.title] || { words: "", douban: "", myScore: "" };
-        const { progress, readWordsWan } = calcBookProgress(book);
-        const { highlights: hCount, thoughts: tCount } = getBookNoteCounts(book.title);
-        const starPct = getStarPct(edit.douban);
-        const myStarPct = (edit.myScore !== "" && edit.myScore !== undefined) ? getStarPct(edit.myScore) : 0;
-        const div = document.createElement("div");
-        div.className = "book-item";
-        div.dataset.dblAction = "book-edit";
-        div.dataset.dblId = escAttr(book.title);
-        const doubanUrl = `https://search.douban.com/book/subject_search?search_text=${encodeURIComponent(book.isbn || book.title)}`;
-        const wereadLink = "";
-        const statusBadge = book.status === "读完"
-          ? `<span class="status-badge done">读完</span>`
-          : `<span class="status-badge reading">在读</span>`;
+      const y = document.getElementById("bookYearFilter")?.value || "ALL";
+      const m = document.getElementById("bookMonthFilter")?.value || "ALL";
+      const booksTitleEl = document.getElementById("annualBooksTitle");
+      if (booksTitleEl) {
+        let scopeTxt = "全部年份";
+        if (y === "READING") scopeTxt = "在读中";
+        else if (/^\d{4}$/.test(y) && m !== "ALL") scopeTxt = `${y} 年 ${Number(m)} 月`;
+        else if (/^\d{4}$/.test(y)) scopeTxt = `${y} 年`;
+        booksTitleEl.textContent = `📚 ${scopeTxt}书单（${list.length} 本）`;
+      }
 
-        div.innerHTML = `
-          <div class="book-flex">
-            ${renderCoverHtml(book, false, true)}
-            <div style="flex: 1; min-width: 0;">
-              <div class="between">
-                <div class="book-title clickable-title" onclick=\"openBookFromAnywhere('${escAttr(book.title)}')\">${statusBadge}${escapeHtml(book.title)}</div>
-                <div class="row" style="gap: 6px;">
-                  <button type="button" class="link-pill" style="border:none;cursor:pointer;" onclick="openBookInWeRead('${escAttr(book.title)}')">${isMobileClient() ? "📱 微信读书" : "微信读书 ↗"}</button>
-                  <button type="button" class="link-pill" style="border:none;cursor:pointer;" onclick="openBookInDouban('${escAttr(book.title)}')">${isMobileClient() ? "📱 豆瓣评分" : "豆瓣 ↗"}</button>
-                  <button class="secondary" style="padding: 4px 8px; font-size: 12px;" onclick=\"openBookEditModal('${escAttr(book.title)}')\">✏️ 编辑</button>
-                  <button class="ghost" style="padding: 4px 8px; font-size: 12px;" onclick=\"toggleDropBook('${escAttr(book.title)}')\">弃读</button>
-                  <button class="danger-ghost" onclick=\"deleteBook('${escAttr(book.title)}')\">🗑️</button>
-                </div>
-              </div>
-              <div class="row" style="margin-top: 4px; gap: 6px;">
-                <span class="muted" style="font-size: 12px;">豆瓣 ${edit.douban ? `<b>${escapeHtml(edit.douban)}</b>` : "未填"}</span>
-                <span class="star-rating" style="font-size: 13px;" title="豆瓣评分（只读，在「编辑」中修改）">★★★★★<span class="star-fill" style="width: ${starPct}%;">★★★★★</span></span>
-              </div>
-              <div class="muted" id="metaLine-${idx}" style="margin-top: 4px;">
-                ${escapeHtml(book.author || "未知作者")} · ${escapeHtml(book.category || "未分类")} · ${getBookDateDisplay(book)} · 时长 ${book.duration || "-"} · 已读约 ${readWordsWan.toFixed(1)} 万字 · 划线 ${hCount} · 想法 ${tCount}
-              </div>
-            </div>
-          </div>
-          <div class="meta-grid">
-            <div>
-              <label class="field-label">全书字数</label>
-              <div class="unit-wrap">
-                <input type="number" step="0.1" min="0" value="${edit.words !== undefined ? edit.words : ""}" placeholder="例如 15.1"
-                  oninput="onWordsInput('${encodeURIComponent(book.title)}', this.value, ${idx})" />
-                <span class="unit-tag">万字</span>
-              </div>
-            </div>
-            <div>
-              <label class="field-label">我的评分</label>
-              <div class="douban-wrap">
-                <input type="number" id="scoreInput-${idx}" min="0" max="10" step="0.1"
-                  value="${(edit.myScore !== "" && edit.myScore !== undefined) ? escapeHtml(String(edit.myScore)) : ""}"
-                  placeholder="请输入"
-                  oninput="updateScoreInput('${encodeURIComponent(book.title)}', this, ${idx})" />
-                <div class="star-rating" title="我的五星评分（0~10分）">
-                  ★★★★★
-                  <div class="star-fill" id="myStar-${idx}" style="width: ${myStarPct}%;">★★★★★</div>
-                </div>
-              </div>
-            </div>
-            <div>
-              <label class="field-label">阅读进度</label>
-              <div class="prog-bar-wrap" title="可在「编辑」中调整进度">
-                <div class="prog-bar-track">
-                  <div class="prog-bar-fill${book.status === "读完" ? " done" : ""}" id="progFill-${idx}" style="width: ${progress !== "" ? Math.min(100, Math.max(0, Number(progress))) : 0}%;"></div>
-                </div>
-                <span class="prog-pct-label" id="progTxt-${idx}">${progress !== "" ? `${Math.round(Number(progress))}%` : "-"}</span>
-              </div>
-            </div>
-          </div>
-        `;
-        container.appendChild(div);
+      const noteCountMap = {};
+      const thoughtCountMap = {};
+      notes.forEach((n) => {
+        noteCountMap[n.book] = (noteCountMap[n.book] || 0) + 1;
+        if ((n.thought || "").trim() !== "") thoughtCountMap[n.book] = (thoughtCountMap[n.book] || 0) + 1;
+      });
+
+      const container = document.getElementById("booksList");
+      container.innerHTML = "";
+      if (!list.length) {
+        container.innerHTML = `<div class="muted" style="grid-column: 1 / -1; text-align: center; padding: 24px 8px;">该时间段暂无阅读记录，可点击上方年份胶囊或月份切换查看。</div>`;
+        return;
+      }
+
+      list.forEach((book) => {
+        const card = document.createElement("div");
+        card.className = "shelf-card";
+        card.dataset.dblAction = "book-edit";
+        card.dataset.dblId = escAttr(book.title);
+        card.onclick = () => openBookDetail(book.title);
+        card.innerHTML = renderUnifiedBookCardHtml(book, noteCountMap, thoughtCountMap);
+        container.appendChild(card);
       });
     }
 
