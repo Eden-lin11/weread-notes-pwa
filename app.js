@@ -494,6 +494,9 @@ function countPendingConvertNotes() {
 function renderWeeklyPipeline() {
   const box = document.getElementById("weeklyPipelineBar");
   if (!box) return;
+  const hideForMode = typeof currentVaultMode !== "undefined" && (currentVaultMode === "moc" || currentVaultMode === "graph");
+  box.classList.toggle("hidden", hideForMode);
+  if (hideForMode) return;
   const totalCnt = (zettelCards || []).length;
   const seedCnt = (zettelCards || []).filter((c) => !!c.isSeed).length;
   const draftCnt = (zettelDrafts || []).length;
@@ -1224,9 +1227,44 @@ function getBookNoteCounts(title) {
   return { highlights, thoughts };
 }
 
-// 不同板块之间左右滑切换（避开卡片轮播、输入框、弹窗、左侧边缘返回手势）
+// 不同板块之间左右滑切换（避开横向滑动胶囊、卡片轮播、输入框、弹窗、边缘返回手势）
 (function initTabSwipe() {
   const TAB_ORDER = ["review", "shelf", "vault"];
+  const EXCLUDED_SELECTOR = [
+    "#noteCarousel",
+    ".graph-canvas-wrap",
+    ".vault-kpi-strip",
+    ".annual-year-strip",
+    ".lit-chip-strip",
+    ".vault-mode-tabs",
+    ".review-mode-pills",
+    ".shelf-mode-pills",
+    ".sort-bar",
+    ".graph-legend-strip",
+    "[role='region']",
+    "[role='tablist']",
+    "input",
+    "textarea",
+    "select",
+    ".modal-backdrop",
+    "dialog[open]",
+    ".manual-overlay",
+    ".score-grad-track",
+    ".year-bar-track"
+  ].join(", ");
+
+  function isInsideHorizontalScroller(node) {
+    let el = node && node.nodeType === 1 ? node : node?.parentElement;
+    while (el && el !== document.body && el !== document.documentElement) {
+      if (el.scrollWidth > el.clientWidth + 2) {
+        const ox = window.getComputedStyle(el).overflowX;
+        if (ox === "auto" || ox === "scroll" || ox === "overlay") return true;
+      }
+      el = el.parentElement;
+    }
+    return false;
+  }
+
   let sx = 0, sy = 0, blocked = false;
   document.addEventListener("touchstart", (e) => {
     if (!e.touches || e.touches.length !== 1) { blocked = true; return; }
@@ -1234,16 +1272,17 @@ function getBookNoteCounts(title) {
     sx = t.clientX;
     sy = t.clientY;
     const target = e.target;
-    const hasOpenModal = !!getTopOpenModalId();
+    const hasOpenModal = !!getTopOpenModalId() || !!document.querySelector("dialog[open]");
     const detailEl = document.getElementById("shelfDetailView");
     const inDetail = detailEl && !detailEl.classList.contains("hidden");
     const inGraphFs = typeof graphFullscreen !== "undefined" && graphFullscreen;
     const inPageFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
-    const inExcluded = target && target.closest && target.closest("#noteCarousel, .graph-canvas-wrap, input, textarea, select, .modal-backdrop, .manual-overlay, .score-grad-track, .year-bar-track");
-    // 避开屏幕左右两侧 64px 边缘（适配 0.6 视口缩放下的安卓系统边缘左/右滑返回），且全屏状态下不拦截横向滑动
-    const edgeZone = 64;
+    const inExcluded = Boolean(target && target.closest && target.closest(EXCLUDED_SELECTOR));
+    const inHorizScroll = isInsideHorizontalScroller(target);
+    // 避开屏幕左右两侧 36px 系统边缘返回手势区
+    const edgeZone = 36;
     const nearEdge = sx < edgeZone || sx > (window.innerWidth - edgeZone);
-    blocked = hasOpenModal || inDetail || inGraphFs || inPageFs || !!inExcluded || nearEdge;
+    blocked = hasOpenModal || inDetail || inGraphFs || inPageFs || inExcluded || inHorizScroll || nearEdge;
   }, { passive: true });
   document.addEventListener("touchend", (e) => {
     if (blocked || !e.changedTouches || !e.changedTouches.length) return;
@@ -5776,6 +5815,10 @@ function switchVaultMode(mode) {
   document.getElementById("vaultZettelSection").classList.toggle("hidden", mode !== "zettel");
   document.getElementById("vaultMocSection").classList.toggle("hidden", mode !== "moc");
   document.getElementById("vaultGraphSection").classList.toggle("hidden", mode !== "graph");
+  const pipeBar = document.getElementById("weeklyPipelineBar");
+  if (pipeBar) {
+    pipeBar.classList.toggle("hidden", mode === "moc" || mode === "graph");
+  }
   if (mode === "zettel") renderZettelBox();
   else if (typeof renderWeeklyPipeline === "function") renderWeeklyPipeline();
   if (mode === "moc") renderMocBox();
@@ -8374,7 +8417,8 @@ function drawZettelGraph() {
     ctx.font = "14px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("暂无可显示的节点，去永久卡片盒新建或载入预制框架吧", w / 2, h / 2);
+    ctx.fillText("暂无可显示的节点", w / 2, h / 2 - 11);
+    ctx.fillText("去永久卡新建卡片后即可生成关系网", w / 2, h / 2 + 13);
     ctx.restore();
     return;
   }

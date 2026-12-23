@@ -54,8 +54,8 @@
   <div id="tabReview" class="card review-shell-card">
     <div class="review-mode-bar">
       <div class="review-mode-pills" role="tablist" aria-label="回顾模式切换">
-        <button type="button" class="review-mode-pill active" id="reviewModeDigestBtn" onclick="switchReviewMode('digest')">消化新书摘</button>
-        <button type="button" class="review-mode-pill" id="reviewModeZettelBtn" onclick="switchReviewMode('zettel')">重温永久卡</button>
+        <button type="button" class="review-mode-pill active" id="reviewModeDigestBtn" onclick="switchReviewMode('digest')">🎲 消化新书摘</button>
+        <button type="button" class="review-mode-pill" id="reviewModeZettelBtn" onclick="switchReviewMode('zettel')">🧠 重温永久卡</button>
       </div>
       <button type="button" class="review-habit-pill" id="reviewHabitMiniPill" onclick="toggleReviewHabitDetail()" aria-expanded="false" aria-controls="habitProgressBar" title="查看今日与本周整理进度">🌱 今日 0/5 ▾</button>
     </div>
@@ -297,10 +297,10 @@
     </div>
 
     <div class="vault-mode-tabs" role="tablist" aria-label="卡片笔记盒视图切换">
-      <button type="button" class="vault-mode-btn active" id="vaultModeZetBtn" onclick="switchVaultMode('zettel')">永久卡 <span id="zettelCountBadge"></span></button>
-      <button type="button" class="vault-mode-btn" id="vaultModeMocBtn" onclick="switchVaultMode('moc')">主题索引 <span id="mocCountBadge"></span></button>
-      <button type="button" class="vault-mode-btn" id="vaultModeGraphBtn" onclick="switchVaultMode('graph')">关系图谱</button>
-      <button type="button" class="vault-mode-btn" id="vaultModeLitBtn" onclick="switchVaultMode('lit')">书摘整理</button>
+      <button type="button" class="vault-mode-btn active" id="vaultModeZetBtn" onclick="switchVaultMode('zettel')"><span class="vault-mode-ico" aria-hidden="true">🃏</span><span class="vault-mode-lbl">永久卡<span id="zettelCountBadge" class="vault-mode-cnt"></span></span></button>
+      <button type="button" class="vault-mode-btn" id="vaultModeMocBtn" onclick="switchVaultMode('moc')"><span class="vault-mode-ico" aria-hidden="true">🗺️</span><span class="vault-mode-lbl">主题索引<span id="mocCountBadge" class="vault-mode-cnt"></span></span></button>
+      <button type="button" class="vault-mode-btn" id="vaultModeGraphBtn" onclick="switchVaultMode('graph')"><span class="vault-mode-ico" aria-hidden="true">🕸️</span><span class="vault-mode-lbl">关系图谱</span></button>
+      <button type="button" class="vault-mode-btn" id="vaultModeLitBtn" onclick="switchVaultMode('lit')"><span class="vault-mode-ico" aria-hidden="true">📑</span><span class="vault-mode-lbl">书摘整理</span></button>
     </div>
 
     <div id="weeklyPipelineBar" class="pipeline-bar"></div>

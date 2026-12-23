@@ -2156,42 +2156,82 @@ mark.hl-match {
   color: #3730a3;
 }
 
-/* 方案 C 横向胶囊子标签 */
+/* 卡片笔记盒一级板块导航（4 等分带图标分段栏，视觉层级高于下方筛选看板） */
 #tabVault .vault-mode-tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 12px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  padding-bottom: 2px;
-}
-#tabVault .vault-mode-tabs::-webkit-scrollbar { display: none; }
-#tabVault .vault-mode-btn {
-  flex: 0 0 auto;
-  padding: 7px 13px;
-  min-height: 36px;
-  border-radius: 999px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin: 0 0 13px;
+  padding: 5px;
+  border-radius: 14px;
+  background: #eef2f7;
   border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #475569;
-  font-weight: 600;
-  font-size: 13px;
+}
+#tabVault .vault-mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 4px;
+  min-height: 54px;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334155;
+  font-weight: 700;
+  font-size: 12.5px;
+  line-height: 1.2;
   white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+#tabVault .vault-mode-btn:hover {
+  background: rgba(255, 255, 255, 0.7);
+  color: #0f172a;
+}
+#tabVault .vault-mode-ico {
+  font-size: 18px;
+  line-height: 1;
+}
+#tabVault .vault-mode-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tabVault .vault-mode-cnt {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
 }
 #tabVault .vault-mode-btn.active {
-  background: #0f172a;
-  border-color: #0f172a;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  border-color: #1d4ed8;
   color: #ffffff;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.28);
+}
+#tabVault .vault-mode-btn.active .vault-mode-ico {
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.72));
+}
+@media (min-width: 560px) {
+  #tabVault .vault-mode-btn {
+    flex-direction: row;
+    gap: 6px;
+    min-height: 42px;
+    font-size: 13.5px;
+    padding: 8px 10px;
+  }
 }
 
-/* 方案 B 横向滑动整理看板胶囊 */
+/* 次级横向滑动整理看板胶囊（轻巧紧凑，不喧宾夺主） */
 #weeklyPipelineBar.pipeline-bar {
   display: block;
   padding: 0;
-  margin: 0 0 12px;
+  margin: 0 0 11px;
   background: transparent;
   border: none;
   border-radius: 0;
@@ -2201,21 +2241,21 @@ mark.hl-match {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 7px;
+  margin-bottom: 6px;
 }
 .vault-kpi-title {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #64748b;
 }
 .vault-kpi-draft-btn {
   padding: 3px 9px;
-  min-height: 28px;
+  min-height: 26px;
   border-radius: 999px;
   border: 1px solid #fde68a;
   background: #fffbeb;
   color: #92400e;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -2227,7 +2267,7 @@ mark.hl-match {
 }
 .vault-kpi-strip {
   display: flex;
-  gap: 8px;
+  gap: 7px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
@@ -2236,66 +2276,67 @@ mark.hl-match {
 .vault-kpi-strip::-webkit-scrollbar { display: none; }
 .vault-kpi-card {
   flex: 0 0 auto;
-  min-width: 94px;
-  padding: 9px 11px;
-  border-radius: 12px;
+  min-width: 84px;
+  padding: 7px 10px;
+  border-radius: 11px;
   border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #0f172a;
+  background: #f8fafc;
+  color: #334155;
   text-align: left;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  gap: 2px;
   transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .vault-kpi-card:hover {
   border-color: #93c5fd;
+  background: #ffffff;
 }
 .vault-kpi-card:active {
   transform: scale(0.98);
 }
 .vault-kpi-card.active {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
+  background: #eff6ff;
+  border: 1.5px solid #2563eb;
+  color: #1e40af;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.12);
 }
 .vault-kpi-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 .vault-kpi-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
 }
-.vault-kpi-card.active .vault-kpi-dot {
-  background: #ffffff !important;
-}
 .vault-kpi-num {
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 800;
   line-height: 1;
+  color: #0f172a;
   font-variant-numeric: tabular-nums;
 }
+.vault-kpi-card.active .vault-kpi-num {
+  color: #1d4ed8;
+}
 .vault-kpi-label {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
-  margin-top: 2px;
+  margin-top: 1px;
   white-space: nowrap;
 }
 .vault-kpi-sub {
-  font-size: 11px;
+  font-size: 10.5px;
   color: #94a3b8;
   white-space: nowrap;
 }
 .vault-kpi-card.active .vault-kpi-sub {
-  color: #dbeafe;
+  color: #3b82f6;
 }
 .vault-kpi-done-pill {
   display: inline-flex;
@@ -2632,10 +2673,11 @@ mark.hl-match {
 }
 #tabReview .review-mode-pills {
   display: inline-flex;
-  background: transparent;
-  padding: 0;
-  border-radius: 0;
-  gap: 6px;
+  background: #eef2f7;
+  padding: 4px;
+  border-radius: 13px;
+  border: 1px solid #e2e8f0;
+  gap: 4px;
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
@@ -2644,21 +2686,21 @@ mark.hl-match {
 #tabReview .review-mode-pill {
   padding: 7px 13px;
   min-height: 36px;
-  border-radius: 999px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #475569;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334155;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 #tabReview .review-mode-pill.active {
-  background: #0f172a;
-  border-color: #0f172a;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  border-color: #1d4ed8;
   color: #ffffff;
-  box-shadow: none;
+  box-shadow: 0 3px 9px rgba(37, 99, 235, 0.25);
 }
 .review-habit-pill {
   padding: 5px 10px;
@@ -3186,26 +3228,31 @@ mark.hl-match {
 }
 .shelf-mode-pills {
   display: inline-flex;
-  gap: 6px;
+  background: #eef2f7;
+  padding: 4px;
+  border-radius: 13px;
+  border: 1px solid #e2e8f0;
+  gap: 4px;
   flex-shrink: 0;
 }
 .shelf-mode-pill {
   padding: 7px 13px;
   min-height: 36px;
-  border-radius: 999px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #475569;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334155;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 .shelf-mode-pill.active {
-  background: #0f172a;
-  border-color: #0f172a;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  border-color: #1d4ed8;
   color: #ffffff;
+  box-shadow: 0 3px 9px rgba(37, 99, 235, 0.25);
 }
 .annual-year-strip {
   display: flex;
