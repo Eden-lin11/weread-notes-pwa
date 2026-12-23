@@ -3397,6 +3397,186 @@
     .field-focus-flash {
       animation: fieldFocusPulse 1.6s ease;
     }
+
+    /* === v2.2.1 卢曼卡片盒其余 3 个子视图（1b 主题索引大纲 / 2a 沉浸图谱 / 3a 书摘胶囊卡片） === */
+    .moc-outline-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 13px;
+      background: #ffffff;
+      margin-bottom: 8px;
+      overflow: hidden;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .moc-outline-item.open {
+      border-color: #93c5fd;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
+    }
+    .moc-outline-head-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 12px;
+      border: none;
+      background: transparent;
+      color: #0f172a;
+      text-align: left;
+      cursor: pointer;
+    }
+    .moc-outline-head-btn:hover {
+      background: #f8fafc;
+    }
+    .moc-outline-chev {
+      font-size: 12px;
+      color: #64748b;
+      flex-shrink: 0;
+      width: 12px;
+      text-align: center;
+    }
+    .moc-outline-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.4;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .moc-outline-item.open .moc-outline-title {
+      white-space: normal;
+      overflow: visible;
+    }
+    .moc-outline-count {
+      flex-shrink: 0;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #ecfeff;
+      border: 1px solid #a5f3fc;
+      color: #0e7490;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .moc-outline-body {
+      padding: 10px 12px 12px;
+      border-top: 1px solid #f1f5f9;
+      background: #fafcff;
+    }
+    .moc-outline-desc {
+      font-size: 12.5px;
+      color: #475569;
+      line-height: 1.55;
+      margin-bottom: 8px;
+    }
+
+    #vaultGraphSection .graph-canvas-wrap {
+      height: 510px;
+    }
+    #vaultGraphSection .graph-canvas-wrap.graph-fullscreen {
+      height: 100dvh;
+    }
+    .graph-legend-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 9px;
+    }
+    .graph-legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 30px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .graph-legend-pill:hover {
+      border-color: #94a3b8;
+    }
+    .graph-legend-pill.off {
+      opacity: 0.45;
+      text-decoration: line-through;
+      background: #f1f5f9;
+      border-color: #e2e8f0;
+    }
+
+    .lit-chip-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      margin: 2px 0 10px;
+      padding-bottom: 2px;
+    }
+    .lit-chip-strip::-webkit-scrollbar { display: none; }
+    .lit-chip {
+      flex: 0 0 auto;
+      min-height: 33px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .lit-chip.pending-hl {
+      background: #eef2ff;
+      border-color: #c7d2fe;
+      color: #3730a3;
+    }
+    .lit-chip.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.22);
+    }
+    #tabVault .organized-item {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 13px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .lit-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .lit-card-source {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.45;
+    }
+    .lit-card-badges {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      flex-shrink: 0;
+    }
+    #tabVault .organized-item .tag-btn.active {
+      padding: 2px 8px;
+      font-size: 11px;
+      min-height: auto;
+    }
   </style>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.svg" />
@@ -3683,23 +3863,32 @@
     <div id="weeklyPipelineBar" class="pipeline-bar"></div>
 
     <div id="vaultLitSection" class="hidden">
-      <div id="vaultPendingBanner" class="hidden" style="margin: 10px 0 6px; padding: 9px 11px; border-radius: 10px; background: #eef2ff; border: 1px solid #c7d2fe; font-size: 12.5px; color: #312e81;"></div>
-      <div class="row" style="margin: 10px 0 10px;">
-        <select id="vaultTagFilter" onchange="renderVault()" style="max-width: 168px;">
-          <option value="ALL">全部已整理</option>
-          <option value="PENDING_CONVERT">⏳ 待转化为永久卡</option>
-          <option value="ZETTEL_LINKED">🧬 已关联永久卡</option>
-          <option value="洞察/观点">💡 洞察/观点</option>
-          <option value="方法/实践">🚀 方法/实践</option>
-          <option value="知识/事实">📚 知识/事实</option>
-          <option value="金句/文采">✨ 金句/文采</option>
-          <option value="NOTE_ONLY">仅含新备注</option>
-        </select>
-        <input type="text" id="vaultSearch" placeholder="按书名或关键词筛选..." oninput="renderVault()" style="flex: 1;" />
-        <button type="button" class="secondary" onclick="exportOrganizedMarkdown()" style="padding: 6px 9px; font-size: 12px;">📤 导出书摘</button>
-        <button type="button" class="help-chip-btn" onclick="openHelpGuide('lit')">ⓘ 说明</button>
+      <div id="vaultPendingBanner" class="hidden" style="margin: 0 0 8px; padding: 9px 11px; border-radius: 10px; background: #eef2ff; border: 1px solid #c7d2fe; font-size: 12.5px; color: #312e81;"></div>
+      <div id="litFilterStrip" class="lit-chip-strip" role="region" aria-label="书摘筛选胶囊" tabindex="0"></div>
+      <select id="vaultTagFilter" class="hidden" onchange="renderVault()" aria-hidden="true">
+        <option value="ALL">全部已整理</option>
+        <option value="PENDING_CONVERT">⏳ 待转化为永久卡</option>
+        <option value="ZETTEL_LINKED">🧬 已关联永久卡</option>
+        <option value="洞察/观点">💡 洞察/观点</option>
+        <option value="方法/实践">🚀 方法/实践</option>
+        <option value="知识/事实">📚 知识/事实</option>
+        <option value="金句/文采">✨ 金句/文采</option>
+        <option value="NOTE_ONLY">仅含新备注</option>
+      </select>
+      <div class="vault-c-toolbar">
+        <div class="vault-c-search-wrap">
+          <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
+          <input type="text" id="vaultSearch" placeholder="按书名、划线或备注筛选..." oninput="renderVault()" />
+        </div>
+        <button type="button" class="vault-c-tool-btn" id="litSortToggleBtn" onclick="toggleLitSortDrawer()" aria-expanded="false" aria-controls="litSortDrawer">编辑 ↓ ▾</button>
+        <button type="button" class="vault-c-tool-btn" onclick="exportOrganizedMarkdown()" title="导出当前已整理书摘 (.md)">📤 导出</button>
       </div>
-      <div id="litSortBar" class="sort-bar"></div>
+      <div id="litSortDrawer" class="vault-c-drawer hidden">
+        <div class="between" style="gap: 8px; flex-wrap: wrap;">
+          <div id="litSortBar" class="sort-bar" style="margin: 0;"></div>
+          <button type="button" class="help-chip-btn" onclick="openHelpGuide('lit')">ⓘ 书摘说明</button>
+        </div>
+      </div>
       <div id="vaultList"></div>
     </div>
 
@@ -3743,29 +3932,30 @@
     </div>
 
     <div id="vaultMocSection" class="hidden">
-      <div class="row" style="margin: 10px 0 12px; gap: 8px;">
-        <input type="text" id="mocSearch" placeholder="搜索主题索引标题、说明或已收录卡片..." oninput="renderMocBox()" style="flex: 1;" />
-        <button type="button" onclick="openMocModal()" style="padding: 8px 12px; font-size: 13px;">＋ 新建索引</button>
+      <div class="vault-c-toolbar">
+        <div class="vault-c-search-wrap">
+          <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
+          <input type="text" id="mocSearch" placeholder="搜索主题索引标题、说明或收录卡片..." oninput="renderMocBox()" />
+        </div>
+        <button type="button" class="vault-c-tool-btn" id="mocSortToggleBtn" onclick="toggleMocSortDrawer()" aria-expanded="false" aria-controls="mocSortDrawer">编辑 ↓ ▾</button>
+        <button type="button" class="vault-c-add-btn" onclick="openMocModal()" aria-label="新建主题索引">＋ 新建</button>
       </div>
-      <div id="mocSortBar" class="sort-bar"></div>
-      <div class="between" style="margin-bottom: 10px; gap: 8px;">
-        <span class="muted" style="font-size: 12px;">主题索引是“目录/文章大纲”，点父卡可展开子卡，双击卡片可编辑</span>
-        <div class="row" style="gap: 5px; flex-shrink: 0;">
-          <button type="button" class="ghost" id="mocFoldAllBtn" style="padding: 3px 8px; font-size: 11px;" onclick="toggleFoldAllMocs()">展开全部</button>
+      <div id="mocSortDrawer" class="vault-c-drawer hidden">
+        <div class="between" style="gap: 8px; flex-wrap: wrap;">
+          <div id="mocSortBar" class="sort-bar" style="margin: 0;"></div>
           <button type="button" class="help-chip-btn" onclick="openHelpGuide('moc')">ⓘ 索引怎么用</button>
+        </div>
+      </div>
+      <div class="vault-outline-head">
+        <span>点主题展开脉络 · 双击直达编排</span>
+        <div class="row" style="gap: 4px; flex-shrink: 0;">
+          <button type="button" class="vault-outline-link-btn" id="mocFoldAllBtn" onclick="toggleFoldAllMocs()">展开全部</button>
         </div>
       </div>
       <div id="mocList"></div>
     </div>
 
     <div id="vaultGraphSection" class="hidden">
-      <div class="between" style="margin: 4px 0 8px; gap: 8px;">
-        <span class="muted" style="font-size: 12px;">单指拖画布/节点 · 双指缩放 · 点选预览 · 双击查看详情（全程不离开图谱）</span>
-        <div class="row" style="gap: 6px; flex-shrink: 0;">
-          <button type="button" class="help-chip-btn" onclick="openHelpGuide('graph')">ⓘ 说明</button>
-          <button type="button" class="secondary" style="padding: 4px 10px; font-size: 12px;" onclick="toggleGraphFullscreen()">⛶ 全屏图谱</button>
-        </div>
-      </div>
       <div id="graphCanvasWrap" class="graph-canvas-wrap">
         <div class="graph-top-bar">
           <div class="graph-search-box">
@@ -3800,7 +3990,7 @@
             <label><input type="checkbox" id="graphOptOrphan" checked onchange="onGraphOptionChange()" /> 显示孤立节点</label>
           </div>
           <div class="graph-setting-row">
-            <label><input type="checkbox" id="graphOptArrows" checked onchange="drawZettelGraph()" /> 显示连线方向箭头</label>
+            <label><input type="checkbox" id="graphOptArrows" checked onchange="onGraphArrowsOptionChange()" /> 显示连线方向箭头</label>
           </div>
           <div style="border-top: 1px solid rgba(148,163,184,0.25); margin: 8px 0;"></div>
           <div class="graph-setting-slider">
@@ -3825,7 +4015,7 @@
 
         <div id="graphNodeCard" class="graph-node-card hidden"></div>
       </div>
-      <div class="graph-legend-bar" id="graphStatsText"></div>
+      <div class="graph-legend-pills" id="graphStatsText"></div>
     </div>
   </div>
 
@@ -12029,10 +12219,9 @@
 
     function toggleFoldAllMocs() {
       const allKeys = getAllMocSubtreeKeys();
-      const hasLongMoc = mocCards.some((m) => (m.cardIds || []).length > 3);
-      const allExpanded =
-        (!allKeys.length || allKeys.every((k) => expandedMocSubtreeKeys.has(k))) &&
-        (!hasLongMoc || mocCards.every((m) => expandedMocIds.has(m.id)));
+      const allExpanded = mocCards.length > 0 &&
+        mocCards.every((m) => expandedMocIds.has(m.id)) &&
+        (!allKeys.length || allKeys.every((k) => expandedMocSubtreeKeys.has(k)));
       if (allExpanded) {
         expandedMocSubtreeKeys.clear();
         expandedMocIds.clear();
@@ -12041,6 +12230,15 @@
         mocCards.forEach((m) => expandedMocIds.add(m.id));
       }
       renderMocBox();
+    }
+
+    function toggleMocSortDrawer() {
+      const drawer = document.getElementById("mocSortDrawer");
+      const btn = document.getElementById("mocSortToggleBtn");
+      if (!drawer) return;
+      const opening = drawer.classList.contains("hidden");
+      drawer.classList.toggle("hidden", !opening);
+      if (btn) btn.setAttribute("aria-expanded", opening ? "true" : "false");
     }
 
     function renderMocCardSearch() {
@@ -12155,6 +12353,13 @@
       ]);
       const mSort = (appPrefs.sorts && appPrefs.sorts.moc) || { field: "updatedAt", dir: "desc" };
       const sortMul = mSort.dir === "asc" ? 1 : -1;
+      const sortBtn = document.getElementById("mocSortToggleBtn");
+      if (sortBtn) {
+        const labelMap = { updatedAt: "编辑", createdAt: "创建", count: "卡片数", title: "标题" };
+        const arrow = mSort.dir === "asc" ? "↑" : "↓";
+        sortBtn.textContent = `${labelMap[mSort.field] || "排序"} ${arrow} ▾`;
+      }
+
       const kw = (document.getElementById("mocSearch")?.value || "").trim().toLowerCase();
       const tokens = kw ? kw.split(/\s+/).filter(Boolean) : [];
       const list = mocCards.filter((m) => {
@@ -12171,7 +12376,7 @@
       const box = document.getElementById("mocList");
       if (!box) return;
       if (!list.length) {
-        box.innerHTML = `<div class="muted" style="padding: 8px 0;">还没有主题索引卡。点右上角「＋ 新建索引」，把跨书的永久卡和书摘串成一条可复用的知识脉络。</div>`;
+        box.innerHTML = `<div class="muted" style="text-align: center; padding: 20px 8px;">还没有主题索引卡。点右上角「＋ 新建」，把跨书的永久卡和书摘串成一条可复用的知识脉络。</div>`;
         return;
       }
       const codeToZettel = new Map(zettelCards.map((z) => [z.code, z]));
@@ -12188,6 +12393,7 @@
         }
         return res.sort((a, b) => compareZettelCodes(a.code, b.code));
       };
+
       box.innerHTML = list.map((m) => {
         const validIds = (m.cardIds || []).filter((cid) => zettelCards.some((z) => z.id === cid) || notes.some((n) => n.id === cid));
         const inMocIdSet = new Set(validIds);
@@ -12220,89 +12426,93 @@
           topLevelIds.push(cid);
         });
 
-        const topLevelHtml = topLevelIds.map((cid, idx) => {
-          const z = zettelCards.find((x) => x.id === cid);
-          if (z) {
-            const inMocKids = childrenByParentId.get(z.id) || [];
-            const derivedKids = getAllDescendantsOfCode(z.code);
-            const seenKidIds = new Set();
-            const kids = [...inMocKids, ...derivedKids].filter((k) => {
-              if (k.id === z.id || seenKidIds.has(k.id)) return false;
-              seenKidIds.add(k.id);
-              return true;
-            }).sort((a, b) => compareZettelCodes(a.code, b.code));
-            const subKey = `${m.id}::${z.id}`;
-            const subOpen = expandedMocSubtreeKeys.has(subKey) || tokens.length > 0;
-            const foldBtn = kids.length
-              ? `<button type="button" class="tree-fold-btn" style="flex-shrink:0;" onclick="event.stopPropagation();toggleMocSubtree('${escAttr(subKey)}')">${subOpen ? `▼ ${kids.length}子卡` : `▶ ${kids.length}子卡`}</button>`
-              : "";
-            const kidsHtml = (kids.length && subOpen)
-              ? `<div style="display:flex; flex-direction:column; gap:4px; margin-left:22px; margin-top:4px; border-left:2px solid #e0e7ff; padding-left:8px;">` +
-                kids.map((kz) => `
-                  <div class="moc-seq-item" style="background:#f8fafc; padding:5px 8px;" onclick="openCardPreview('zettel', '${escAttr(kz.id)}', true)">
-                    <span class="muted" style="font-size:11px; flex-shrink:0;">↳</span>
-                    <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px;">🧬 <b>${escapeHtml(kz.code)}</b> ${highlightText(kz.title || kz.body || "", tokens)}</span>
-                  </div>
-                `).join("") + `</div>`
-              : "";
-            return `<div>
-              <div class="moc-seq-item" onclick="openCardPreview('zettel', '${escAttr(z.id)}', true)">
+        const isOpen = expandedMocIds.has(m.id) || tokens.length > 0;
+        let bodyHtml = "";
+        if (isOpen) {
+          const topLevelHtml = topLevelIds.map((cid, idx) => {
+            const z = zettelCards.find((x) => x.id === cid);
+            if (z) {
+              const inMocKids = childrenByParentId.get(z.id) || [];
+              const derivedKids = getAllDescendantsOfCode(z.code);
+              const seenKidIds = new Set();
+              const kids = [...inMocKids, ...derivedKids].filter((k) => {
+                if (k.id === z.id || seenKidIds.has(k.id)) return false;
+                seenKidIds.add(k.id);
+                return true;
+              }).sort((a, b) => compareZettelCodes(a.code, b.code));
+              const subKey = `${m.id}::${z.id}`;
+              const subOpen = expandedMocSubtreeKeys.has(subKey) || tokens.length > 0;
+              const foldBtn = kids.length
+                ? `<button type="button" class="tree-fold-btn" style="flex-shrink:0;" onclick="event.stopPropagation();toggleMocSubtree('${escAttr(subKey)}')">${subOpen ? `▼ ${kids.length}子卡` : `▶ ${kids.length}子卡`}</button>`
+                : "";
+              const kidsHtml = (kids.length && subOpen)
+                ? `<div style="display:flex; flex-direction:column; gap:4px; margin-left:20px; margin-top:4px; border-left:2px solid #c7d2fe; padding-left:8px;">` +
+                  kids.map((kz) => `
+                    <div class="moc-seq-item" style="background:#ffffff; padding:5px 8px;" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(kz.id)}', true)">
+                      <span class="muted" style="font-size:11px; flex-shrink:0;">↳</span>
+                      <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px;">🧬 <b>${escapeHtml(kz.code)}</b> ${highlightText(kz.title || kz.body || "", tokens)}</span>
+                    </div>
+                  `).join("") + `</div>`
+                : "";
+              return `<div>
+                <div class="moc-seq-item" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(z.id)}', true)">
+                  <span class="moc-seq-num">${idx + 1}</span>
+                  <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">🧬 <b>${escapeHtml(z.code)}</b> ${highlightText(z.title || z.body || "", tokens)}</span>
+                  ${foldBtn}
+                </div>
+                ${kidsHtml}
+              </div>`;
+            }
+            const n = notes.find((x) => x.id === cid);
+            if (n) {
+              return `<div class="moc-seq-item" onclick="event.stopPropagation(); openCardPreview('note', '${escAttr(n.id)}', true)">
                 <span class="moc-seq-num">${idx + 1}</span>
-                <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">🧬 <b>${escapeHtml(z.code)}</b> ${highlightText(z.title || z.body || "", tokens)}</span>
-                ${foldBtn}
+                <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📖 《${highlightText(n.book, tokens)}》${highlightText(n.quote.slice(0, 26), tokens)}</span>
+              </div>`;
+            }
+            return "";
+          }).filter(Boolean);
+
+          const bloatHint = validIds.length > 12
+            ? `<div class="muted" style="font-size:11px; color:#b45309; margin-top:7px;">💡 已超过 12 张，按卢曼原则可拆成 2 张更聚焦的子主题索引。</div>`
+            : "";
+
+          bodyHtml = `
+            <div class="moc-outline-body">
+              ${m.desc ? `<div class="moc-outline-desc" data-dbl-field="desc">${highlightText(m.desc, tokens)}</div>` : ""}
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                ${topLevelHtml.join("") || `<div class="muted" style="font-size:12px;">暂未添加卡片，点击下方「✏️ 编排顺序」即可收录卡片。</div>`}
               </div>
-              ${kidsHtml}
-            </div>`;
-          }
-          const n = notes.find((x) => x.id === cid);
-          if (n) {
-            return `<div class="moc-seq-item" onclick="openCardPreview('note', '${escAttr(n.id)}', true)">
-              <span class="moc-seq-num">${idx + 1}</span>
-              <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📖 《${highlightText(n.book, tokens)}》${highlightText(n.quote.slice(0, 26), tokens)}</span>
-            </div>`;
-          }
-          return "";
-        }).filter(Boolean);
-
-        const isExpanded = expandedMocIds.has(m.id) || tokens.length > 0;
-        const previewLimit = 3;
-        const shownItems = isExpanded ? topLevelHtml : topLevelHtml.slice(0, previewLimit);
-        const hiddenCount = topLevelHtml.length - shownItems.length;
-        const expandBtnHtml = topLevelHtml.length > previewLimit && !tokens.length
-          ? `<button type="button" class="moc-expand-btn" onclick="toggleMocExpand('${escapeHtml(m.id)}')">${isExpanded ? "▲ 收起脉络列表" : `▼ 展开其余 ${hiddenCount} 条主干（共 ${validIds.length} 张）`}</button>`
-          : "";
-        const bloatHint = validIds.length > 12
-          ? `<div class="muted" style="font-size:11px; color:#b45309; margin-top:6px;">💡 这张索引已超过 12 张，按卢曼原则可拆分成 2 张更聚焦的子主题索引。</div>`
-          : "";
-
-        return `<div class="moc-card" data-dbl-action="moc" data-dbl-id="${escapeHtml(m.id)}">
-          <div class="card-meta-bar">
-            <div class="card-meta-left">
-              <span class="moc-count-badge">🗺️ 主题索引 · ${topLevelIds.length} 主干 / ${validIds.length} 张</span>
+              ${bloatHint}
+              <div class="card-time-meta" style="margin-top:8px;">
+                <span>${topLevelIds.length} 主干 / 共 ${validIds.length} 张</span>
+                ${m.updatedAt ? `<span>编辑 ${escapeHtml(m.updatedAt)}</span>` : ""}
+              </div>
+              <div class="review-slide-footer" style="margin-top:9px; padding-top:9px;">
+                <button type="button" class="review-act-primary" onclick="event.stopPropagation(); openMocModal('${escAttr(m.id)}')">✏️ 编排顺序</button>
+                <button type="button" class="review-act-secondary" onclick="event.stopPropagation(); exportMocMarkdown('${escAttr(m.id)}')">📤 导出大纲</button>
+                <button type="button" class="review-act-danger" onclick="event.stopPropagation(); deleteMocCard('${escAttr(m.id)}')" title="删除主题索引" aria-label="删除主题索引">🗑️</button>
+              </div>
             </div>
-            <div class="row" style="gap:4px; flex-shrink:0;">
-              <button type="button" class="ghost" style="padding:3px 7px; font-size:12px;" onclick="exportMocMarkdown('${escapeHtml(m.id)}')" title="导出为 Markdown 大纲">📤</button>
-              <button type="button" class="danger-ghost" style="padding:3px 7px; font-size:12px;" onclick="deleteMocCard('${escapeHtml(m.id)}')" title="删除主题索引">🗑️</button>
-            </div>
-          </div>
-          <div class="card-full-title" data-dbl-field="title">${highlightText(m.title, tokens)}</div>
-          ${m.desc ? `<div class="muted" data-dbl-field="desc" style="margin-top:5px; line-height:1.55; font-size:13px;">${highlightText(m.desc, tokens)}</div>` : ""}
-          <div style="display:flex; flex-direction:column; gap:6px; margin-top:10px;">${shownItems.join("") || `<div class="muted" style="font-size:12px;">暂未添加卡片，双击本索引卡片即可编排顺序。</div>`}</div>
-          ${expandBtnHtml}
-          ${bloatHint}
-          <div class="card-time-meta">
-            ${m.createdAt ? `<span>创建 ${escapeHtml(m.createdAt)}</span>` : ""}
-            ${m.updatedAt ? `<span>编辑 ${escapeHtml(m.updatedAt)}</span>` : ""}
-          </div>
+          `;
+        }
+
+        return `<div class="moc-outline-item ${isOpen ? "open" : ""}" data-dbl-action="moc" data-dbl-id="${escapeHtml(m.id)}">
+          <button type="button" class="moc-outline-head-btn" onclick="toggleMocExpand('${escAttr(m.id)}')" aria-expanded="${isOpen ? "true" : "false"}">
+            <span class="moc-outline-chev">${isOpen ? "▾" : "▸"}</span>
+            <span class="moc-outline-title" data-dbl-field="title">🗺️ ${highlightText(m.title, tokens)}</span>
+            <span class="moc-outline-count">${validIds.length} 张</span>
+          </button>
+          ${bodyHtml}
         </div>`;
       }).join("");
+
       const foldBtn = document.getElementById("mocFoldAllBtn");
       if (foldBtn) {
         const allKeys = getAllMocSubtreeKeys();
-        const hasLongMoc = mocCards.some((m) => (m.cardIds || []).length > 3);
-        const allExpanded = (allKeys.length > 0 || hasLongMoc) &&
-          allKeys.every((k) => expandedMocSubtreeKeys.has(k)) &&
-          (!hasLongMoc || mocCards.every((m) => expandedMocIds.has(m.id)));
+        const allExpanded = mocCards.length > 0 &&
+          mocCards.every((m) => expandedMocIds.has(m.id)) &&
+          (!allKeys.length || allKeys.every((k) => expandedMocSubtreeKeys.has(k)));
         foldBtn.textContent = allExpanded ? "折叠全部" : "展开全部";
       }
     }
@@ -13533,6 +13743,40 @@
       renderZettelGraph(true);
     }
 
+    function onGraphArrowsOptionChange() {
+      drawZettelGraph();
+      renderGraphLegendPills();
+    }
+
+    function toggleGraphFilterPill(optId) {
+      const chk = document.getElementById(optId);
+      if (!chk) return;
+      chk.checked = !chk.checked;
+      if (optId === "graphOptArrows") {
+        onGraphArrowsOptionChange();
+      } else {
+        onGraphOptionChange();
+      }
+    }
+
+    function renderGraphLegendPills() {
+      const stat = document.getElementById("graphStatsText");
+      if (!stat) return;
+      const showMoc = document.getElementById("graphOptMoc")?.checked !== false;
+      const showLit = document.getElementById("graphOptLit")?.checked !== false;
+      const showOrphan = document.getElementById("graphOptOrphan")?.checked !== false;
+      const showArrows = document.getElementById("graphOptArrows")?.checked !== false;
+
+      stat.innerHTML = `
+        <span class="muted" style="font-size:11.5px; font-weight:700; margin-right:2px;">${graphNodes.length} 点 · ${graphEdges.length} 线</span>
+        <button type="button" class="graph-legend-pill ${showMoc ? "" : "off"}" onclick="toggleGraphFilterPill('graphOptMoc')" aria-pressed="${showMoc}"><span class="graph-legend-dot" style="background:#14b8a6;"></span>主题索引</button>
+        <button type="button" class="graph-legend-pill ${showLit ? "" : "off"}" onclick="toggleGraphFilterPill('graphOptLit')" aria-pressed="${showLit}"><span class="graph-legend-dot" style="background:#f59e0b;"></span>书摘</button>
+        <button type="button" class="graph-legend-pill ${showOrphan ? "" : "off"}" onclick="toggleGraphFilterPill('graphOptOrphan')" aria-pressed="${showOrphan}"><span class="graph-legend-dot" style="background:#94a3b8;"></span>孤立点</button>
+        <button type="button" class="graph-legend-pill ${showArrows ? "" : "off"}" onclick="toggleGraphFilterPill('graphOptArrows')" aria-pressed="${showArrows}">→ 箭头</button>
+        <button type="button" class="help-chip-btn" style="margin-left:auto;" onclick="openHelpGuide('graph')">ⓘ 说明</button>
+      `;
+    }
+
     function onGraphForceChange() {
       const rEl = document.getElementById("graphRepelVal");
       const dEl = document.getElementById("graphLinkDistVal");
@@ -13594,17 +13838,7 @@
       }
       updateGraphLocalBanner();
       renderGraphNodeCard();
-
-      const stat = document.getElementById("graphStatsText");
-      if (stat) {
-        stat.innerHTML = `
-          <span>节点 <b>${graphNodes.length}</b> · 连线 <b>${graphEdges.length}</b></span>
-          <span><span class="graph-legend-dot" style="background:#818cf8;"></span>父卡</span>
-          <span><span class="graph-legend-dot" style="background:#60a5fa;"></span>子卡</span>
-          <span><span class="graph-legend-dot" style="background:#14b8a6;"></span>主题索引</span>
-          <span><span class="graph-legend-dot" style="background:#f59e0b;"></span>书摘</span>
-        `;
-      }
+      renderGraphLegendPills();
 
       if (!graphResizeBound) {
         graphResizeBound = true;
@@ -14665,6 +14899,60 @@
       el.textContent = `永久卡 ${zettelCards.length} · 主题索引 ${mocCards.length} · 已整理书摘 ${orgCount}`;
     }
 
+    function selectLitTagFilter(val) {
+      const sel = document.getElementById("vaultTagFilter");
+      if (sel) sel.value = val || "ALL";
+      renderVault();
+    }
+
+    function toggleLitSortDrawer() {
+      const drawer = document.getElementById("litSortDrawer");
+      const btn = document.getElementById("litSortToggleBtn");
+      if (!drawer) return;
+      const opening = drawer.classList.contains("hidden");
+      drawer.classList.toggle("hidden", !opening);
+      if (btn) btn.setAttribute("aria-expanded", opening ? "true" : "false");
+    }
+
+    function renderLitFilterStrip(allOrg, tagFilter) {
+      const strip = document.getElementById("litFilterStrip");
+      const sel = document.getElementById("vaultTagFilter");
+      if (!strip || !sel) return;
+      const pendingCount = allOrg.filter(isNotePendingConvert).length;
+      const linkedCount = allOrg.filter((n) => getLinkedZettelsForNote(n.id).length > 0).length;
+      const noteOnlyCount = allOrg.filter((n) => !!(noteEdits[n.id]?.extra)).length;
+
+      const options = Array.from(sel.options).map((o) => {
+        const val = o.value;
+        let label = o.textContent.trim();
+        let cnt = null;
+        let extraCls = "";
+        if (val === "ALL") {
+          label = "全部";
+          cnt = allOrg.length;
+        } else if (val === "PENDING_CONVERT") {
+          label = "⏳ 待转化";
+          cnt = pendingCount;
+          if (pendingCount > 0 && tagFilter !== val) extraCls = "pending-hl";
+        } else if (val === "ZETTEL_LINKED") {
+          label = "🧬 已关联";
+          cnt = linkedCount;
+        } else if (val === "NOTE_ONLY") {
+          label = "✍️ 仅备注";
+          cnt = noteOnlyCount;
+        } else {
+          cnt = allOrg.filter((n) => ((noteEdits[n.id]?.tags) || []).includes(val)).length;
+        }
+        return { val, label, cnt, extraCls };
+      });
+
+      strip.innerHTML = options.map((it) => {
+        const active = tagFilter === it.val;
+        const countTxt = it.cnt !== null ? ` ${it.cnt}` : "";
+        return `<button type="button" class="lit-chip ${active ? "active" : it.extraCls}" onclick="selectLitTagFilter('${escAttr(it.val)}')" aria-pressed="${active ? "true" : "false"}">${escapeHtml(it.label)}${countTxt}</button>`;
+      }).join("");
+    }
+
     function renderVault() {
       updateZettelBadge();
       updateMocBadge();
@@ -14676,6 +14964,7 @@
       const keyword = document.getElementById("vaultSearch").value.trim().toLowerCase();
       const allOrg = getOrganizedNotes();
 
+      renderLitFilterStrip(allOrg, tagFilter);
       renderSortBar("litSortBar", "lit", [
         { field: "updatedAt", label: "编辑时间", defaultDir: "desc" },
         { field: "createdAt", label: "创建时间", defaultDir: "desc" },
@@ -14683,22 +14972,18 @@
       ]);
       const lSort = (appPrefs.sorts && appPrefs.sorts.lit) || { field: "updatedAt", dir: "desc" };
       const lMul = lSort.dir === "asc" ? 1 : -1;
+      const litSortBtn = document.getElementById("litSortToggleBtn");
+      if (litSortBtn) {
+        const labelMap = { updatedAt: "编辑", createdAt: "创建", book: "书名" };
+        const arrow = lSort.dir === "asc" ? "↑" : "↓";
+        litSortBtn.textContent = `${labelMap[lSort.field] || "排序"} ${arrow} ▾`;
+      }
 
       const isPendingConvert = isNotePendingConvert;
-      const pendingCount = allOrg.filter(isPendingConvert).length;
       const pendingBanner = document.getElementById("vaultPendingBanner");
       if (pendingBanner) {
-        if (pendingCount > 0) {
-          pendingBanner.classList.remove("hidden");
-          const isFilteringPending = tagFilter === "PENDING_CONVERT";
-          pendingBanner.innerHTML = `<div class="between" style="gap:8px;flex-wrap:wrap;">
-            <span>⏳ 你有 <b>${pendingCount}</b> 条已用标签分流（洞察/方法/知识/备注）但尚未转化为永久卡的书摘</span>
-            <button type="button" class="${isFilteringPending ? "ghost" : "secondary"}" style="padding:3px 9px;font-size:11.5px;" onclick="document.getElementById('vaultTagFilter').value='${isFilteringPending ? "ALL" : "PENDING_CONVERT"}';renderVault();">${isFilteringPending ? "查看全部书摘" : "一键筛出待转化 →"}</button>
-          </div>`;
-        } else {
-          pendingBanner.classList.add("hidden");
-          pendingBanner.innerHTML = "";
-        }
+        pendingBanner.classList.add("hidden");
+        pendingBanner.innerHTML = "";
       }
 
       const filtered = allOrg.filter((n) => {
@@ -14729,7 +15014,7 @@
       container.innerHTML = "";
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="muted">暂无匹配的已整理书摘，去「随机回顾」将书摘挂入永久卡、打标签或写备注后会自动归集到这里。</div>`;
+        container.innerHTML = `<div class="muted" style="text-align: center; padding: 20px 8px;">暂无匹配的已整理书摘，去「随机回顾」将书摘挂入永久卡、打标签或写备注后会自动归集到这里。</div>`;
         return;
       }
 
@@ -14739,26 +15024,28 @@
         div.className = "organized-item";
         div.dataset.dblAction = "note-edit";
         div.dataset.dblId = escAttr(n.id);
-        const tagsHtml = (e.tags || []).map((t) => `<span class="tag-btn active" style="font-size:12px;">${escapeHtml(t)}</span>`).join(" ");
+        const tagsHtml = (e.tags || []).map((t) => `<span class="tag-btn active">${escapeHtml(t)}</span>`).join(" ");
         const linkedBadge = renderNoteLinkedBadgeHtml(n.id);
         div.innerHTML = `
-          <div class="between" style="gap:6px;">
-            <span class="muted" style="font-weight:600;">${escapeHtml(formatNoteSource(n))}</span>
-            <div class="row" style="gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+          <div class="lit-card-head">
+            <span class="lit-card-source">📖 ${escapeHtml(formatNoteSource(n))}</span>
+            <div class="lit-card-badges">
               ${linkedBadge}
               ${tagsHtml}
-              <button type="button" class="ghost" style="padding:3px 7px; font-size:12px;" onclick="openAttachZettelModal('${escAttr(n.id)}')">📎 挂入</button>
-              <button type="button" class="ghost" style="padding:3px 7px; font-size:12px;" onclick="openZettelFromNote('${escAttr(n.id)}')">🧬 提炼</button>
-              <button class="danger-ghost" onclick="deleteNoteById('${escAttr(n.id)}')">🗑️</button>
             </div>
           </div>
           <div class="quote-box" style="margin:8px 0;">${escapeHtml(n.quote)}</div>
           ${n.thought ? `<div class="thought-box">💭 当时想法${n.thoughtCreatedAt ? `<span class="thought-time-badge">🕒 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}：${escapeHtml(n.thought)}</div>` : ""}
-          ${e.extra ? `<div class="muted" style="color:#1d4ed8;">✍️ 整理备注：${escapeHtml(e.extra)}</div>` : ""}
+          ${e.extra ? `<div class="muted" style="color:#1d4ed8; font-size:13px; margin-bottom:6px;">✍️ 整理备注：${escapeHtml(e.extra)}</div>` : ""}
           <div class="card-time-meta">
             ${n.createdAt ? `<span>🕒 划线 ${escapeHtml(n.createdAt)}</span>` : ""}
             ${n.thoughtCreatedAt && n.thoughtCreatedAt !== n.createdAt ? `<span>💭 想法 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}
             ${n.updatedAt && n.updatedAt !== n.createdAt && n.updatedAt !== n.thoughtCreatedAt ? `<span>编辑 ${escapeHtml(n.updatedAt)}</span>` : ""}
+          </div>
+          <div class="review-slide-footer">
+            <button type="button" class="review-act-primary" onclick="openZettelFromNote('${escAttr(n.id)}')">🧬 提炼永久卡</button>
+            <button type="button" class="review-act-secondary" onclick="openAttachZettelModal('${escAttr(n.id)}')">📎 挂入</button>
+            <button type="button" class="review-act-danger" onclick="deleteNoteById('${escAttr(n.id)}')" title="删除书摘" aria-label="删除书摘">🗑️</button>
           </div>
         `;
         container.appendChild(div);
