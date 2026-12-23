@@ -233,17 +233,12 @@ textarea {
   font-weight: 600;
 }
 
-/* 书架网格 */
+/* 书架单列卡片列表（保证手机与各屏宽下每张书卡完整显示） */
 .shelf-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: 1fr;
   gap: 10px;
   margin-top: 12px;
-}
-@media (max-width: 520px) {
-  .shelf-grid {
-    grid-template-columns: 1fr;
-  }
 }
 .shelf-card {
   border: 1px solid #e5e7eb;
@@ -251,6 +246,9 @@ textarea {
   padding: 14px;
   background: #fcfcfd;
   cursor: pointer;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   transition: border-color 0.15s;
 }
 .shelf-card:hover {
@@ -2984,14 +2982,9 @@ mark.hl-match {
 }
 #tabShelf .shelf-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: 1fr;
   gap: 10px;
   margin-top: 4px;
-}
-@media (max-width: 560px) {
-  #tabShelf .shelf-grid {
-    grid-template-columns: 1fr;
-  }
 }
 #tabShelf .shelf-card {
   border: 1px solid #e2e8f0;
@@ -3000,6 +2993,9 @@ mark.hl-match {
   background: #ffffff;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   cursor: pointer;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
 }
 #tabShelf .shelf-card:hover {
@@ -3311,13 +3307,16 @@ mark.hl-match {
   flex-wrap: wrap;
 }
 .book-my-score-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-height: 28px;
-  padding: 3px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
   border: 1px solid #bfdbfe;
   background: #eff6ff;
   color: #1d4ed8;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -3329,13 +3328,16 @@ mark.hl-match {
   color: #475569;
 }
 .book-douban-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-height: 28px;
-  padding: 3px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
   border: 1px solid #fde68a;
   background: #fffbeb;
   color: #92400e;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -3871,3 +3873,109 @@ mark.hl-match {
   background: #fffbeb;
   border: 1px solid #fde68a;
 }
+
+/* === v2.3 顶栏一键导入、每日更新弹窗与每日阅读时长热力日历 === */
+.app-top-pill-btn.sync-pill {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+.app-top-pill-btn.sync-pill:hover {
+  background: #d1fae5;
+  border-color: #6ee7b7;
+}
+.app-top-pill-btn.sync-pill.syncing {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+  opacity: 0.92;
+}
+.quick-sync-banner {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.08);
+}
+.quick-sync-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0369a1;
+  margin-bottom: 6px;
+}
+.quick-sync-banner-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  overflow: hidden;
+}
+.quick-sync-banner-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0ea5e9, #2563eb);
+  transition: width 0.25s ease;
+}
+
+/* 原生 <dialog> 每日新数据弹窗（遵循现代浏览器 Top Layer 与防穿透滚动规范） */
+dialog.daily-update-dialog {
+  width: min(92vw, 440px);
+  max-height: 82vh;
+  padding: 18px 18px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+  box-sizing: border-box;
+  margin: auto;
+}
+dialog.daily-update-dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog.daily-update-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.daily-update-title {
+  margin: 0 0 8px;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+.daily-update-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 12px;
+}
+.daily-update-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.daily-update-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+

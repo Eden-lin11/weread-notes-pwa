@@ -960,10 +960,10 @@ function openExternalAppWithFallback(schemeUrl, fallbackUrl) {
 
   const timer = setTimeout(() => {
     cleanup();
-    if (!fellBack && !document.hidden && Date.now() - startTs < 2500) {
+    if (!fellBack && !document.hidden && Date.now() - startTs < 3200) {
       window.open(fallbackUrl, "_blank", "noopener");
     }
-  }, 1200);
+  }, 1800);
 
   try {
     window.location.href = schemeUrl;
@@ -980,24 +980,41 @@ function _cleanBookSearchTitle(title) {
   return stripped || t;
 }
 
+function _safeDecodeTitle(encodedTitle) {
+  const raw = String(encodedTitle || "");
+  try {
+    return decodeURIComponent(raw);
+  } catch (_) {
+    return raw;
+  }
+}
+
 function openBookInWeRead(encodedTitle) {
-  const title = decodeURIComponent(encodedTitle || "");
+  const title = _safeDecodeTitle(encodedTitle);
   const b = books.find((x) => x && x.title === title);
   const cleanTitle = _cleanBookSearchTitle(title);
-  const webFallback = (b && b.wereadUrl)
-    ? b.wereadUrl
+  const rawUrl = String((b && b.wereadUrl) || "").trim();
+  const webFallback = /^https?:\/\//i.test(rawUrl)
+    ? rawUrl
     : `https://weread.qq.com/web/search/books?keyword=${encodeURIComponent(cleanTitle)}`;
   if (!isMobileClient()) {
     window.open(webFallback, "_blank", "noopener");
     return;
   }
-  if (b && b.bookId) {
-    const scheme = `weread://book/detail?bookId=${encodeURIComponent(String(b.bookId))}`;
-    openExternalAppWithFallback(scheme, webFallback);
-  } else {
-    const scheme = `weread://search?keyword=${encodeURIComponent(cleanTitle)}`;
-    openExternalAppWithFallback(scheme, webFallback);
+  // 1. 若接口直接返回了官方 weread:// 跳转链接，优先使用
+  if (/^weread:\/\//i.test(rawUrl)) {
+    openExternalAppWithFallback(rawUrl, webFallback);
+    return;
   }
+  // 2. 有 bookId 时使用官方阅读器 Scheme（bId 参数），直接打开该书阅读页
+  if (b && b.bookId) {
+    const scheme = `weread://reading?bId=${encodeURIComponent(String(b.bookId))}`;
+    openExternalAppWithFallback(scheme, webFallback);
+    return;
+  }
+  // 3. 无 bookId 时使用官方书城搜索 Scheme（参数名为 key，而非 keyword）
+  const scheme = `weread://search?key=${encodeURIComponent(cleanTitle)}`;
+  openExternalAppWithFallback(scheme, webFallback);
 }
 
 function openBookInDouban(encodedTitle) {
@@ -2618,7 +2635,8 @@ function exportFullBackup() {
     zettelCards,
     mocCards,
     zettelDrafts,
-    appPrefs
+    appPrefs,
+    readingStats: typeof getWeReadReadingStats === "function" ? getWeReadReadingStats() : null
   };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -4185,12 +4203,12 @@ function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
   const hasMyScore = isDone && edit.myScore !== "" && edit.myScore !== undefined;
   const myScoreBtn = isDone
     ? (hasMyScore
-      ? `<button type="button" class="book-my-score-btn" onclick="event.stopPropagation(); openBookEditModal('${escAttr(b.title)}', 'myScore')" title="修改我的评分">★ 我的 ${Number(edit.myScore).toFixed(1)}</button>`
+      ? `<button type="button" class="book-my-score-btn" onclick="event.stopPropagation(); openBookEditModal('${escAttr(b.title)}', 'myScore')" title="修改我的评分">我的 <b>${Number(edit.myScore).toFixed(1)}</b> ${renderStarsHtml(edit.myScore, 13)}</button>`
       : `<button type="button" class="book-my-score-btn empty" onclick="event.stopPropagation(); openBookEditModal('${escAttr(b.title)}', 'myScore')" title="已读完，点击打分">＋ 评我的分</button>`)
     : "";
 
   const doubanBtn = edit.douban
-    ? `<button type="button" class="book-douban-chip" onclick="event.stopPropagation(); openBookEditModal('${escAttr(b.title)}', 'douban')" title="点击修改豆瓣评分">豆瓣 ${escapeHtml(edit.douban)}</button>`
+    ? `<button type="button" class="book-douban-chip" onclick="event.stopPropagation(); openBookEditModal('${escAttr(b.title)}', 'douban')" title="点击修改豆瓣评分">豆瓣 <b>${escapeHtml(edit.douban)}</b> ${renderStarsHtml(edit.douban, 13)}</button>`
     : `<button type="button" class="book-douban-lookup-btn" onclick="event.stopPropagation(); openDoubanAndAutoEdit('${escAttr(b.title)}')" title="跳转豆瓣自动搜索，返回后自动填写评分">📱 查豆瓣评分</button>`;
 
   return `
@@ -4363,11 +4381,17 @@ function openBookDetail(title, returnCtx = null) {
   let scoreSub = "";
   let scoreTileClick = "";
   if (isDone) {
-    scoreMain = hasMyScore ? `★ 我的 ${Number(edit.myScore).toFixed(1)}` : "未打我的分";
-    scoreSub = edit.douban ? `豆瓣 ${escapeHtml(edit.douban)} · 点此评分` : "读完可点此打我的分";
+    scoreMain = hasMyScore
+      ? `我的 ${Number(edit.myScore).toFixed(1)} ${renderStarsHtml(edit.myScore, 13)}`
+      : "未打我的分";
+    scoreSub = edit.douban
+      ? `豆瓣 ${escapeHtml(edit.douban)} ${renderStarsHtml(edit.douban, 11)} · 点此评分`
+      : "读完可点此打我的分";
     scoreTileClick = `onclick="openBookEditModal('${escAttr(b.title)}', 'myScore')" style="cursor:pointer;"`;
   } else {
-    scoreMain = edit.douban ? `豆瓣 ${escapeHtml(edit.douban)}` : "未查豆瓣";
+    scoreMain = edit.douban
+      ? `豆瓣 ${escapeHtml(edit.douban)} ${renderStarsHtml(edit.douban, 13)}`
+      : "未查豆瓣";
     scoreSub = edit.douban
       ? (b.wereadRating ? `微信推荐 ${escapeHtml(b.wereadRating)}` : "读完后可打我的分")
       : "点此去豆瓣查分";
@@ -4523,6 +4547,11 @@ function getStarPct(scoreStr) {
   return Math.min(100, Math.max(0, (num / 10) * 100));
 }
 
+function renderStarsHtml(score, fontSize = 13) {
+  const pct = getStarPct(score);
+  return `<span class="star-rating" style="font-size:${fontSize}px;" aria-hidden="true">★★★★★<span class="star-fill" style="width:${pct}%;">★★★★★</span></span>`;
+}
+
 function syncYearFilterOptions() {
   const sel = document.getElementById("bookYearFilter");
   if (!sel) return;
@@ -4537,6 +4566,14 @@ function syncYearFilterOptions() {
       hasUndatedReading = true;
     }
   });
+  const officialStats = typeof getWeReadReadingStats === "function" ? getWeReadReadingStats() : null;
+  if (officialStats && officialStats.years) {
+    Object.keys(officialStats.years).forEach((yk) => {
+      if (/^\d{4}$/.test(yk) && Number(officialStats.years[yk]?.totalReadTime || 0) > 0) {
+        years.add(yk);
+      }
+    });
+  }
   const sortedYears = Array.from(years).sort((a, b) => b.localeCompare(a));
   sel.innerHTML = `
     <option value="ALL">全部年份</option>
@@ -4662,6 +4699,7 @@ function renderYearlyStats() {
   const container = document.getElementById("yearlyStats");
   container.innerHTML = "";
 
+  const officialStats = typeof getWeReadReadingStats === "function" ? getWeReadReadingStats() : null;
   const isMonthlyMode = /^\d{4}$/.test(selectedYear);
 
   if (isMonthlyMode) {
@@ -4693,6 +4731,25 @@ function renderYearlyStats() {
       yearTotal.mins += mins;
     });
 
+    const offYear = officialStats && officialStats.years && officialStats.years[selectedYear];
+    const getMonthHours = (mk) => {
+      if (offYear && offYear.monthly && Number(offYear.monthly[`${selectedYear}-${mk}`] || 0) > 0) {
+        return Number(offYear.monthly[`${selectedYear}-${mk}`]) / 3600;
+      }
+      if (offYear && offYear.daily) {
+        const prefix = `${selectedYear}-${mk}-`;
+        let secSum = 0;
+        Object.keys(offYear.daily).forEach((k) => {
+          if (k.startsWith(prefix)) secSum += Number(offYear.daily[k] || 0);
+        });
+        if (secSum > 0) return secSum / 3600;
+      }
+      return (monthMap[mk]?.mins || 0) / 60;
+    };
+    const yearTotalHours = (offYear && Number(offYear.totalReadTime || 0) > 0)
+      ? Number(offYear.totalReadTime) / 3600
+      : yearTotal.mins / 60;
+
     titleEl.textContent = `📅 ${selectedYear} 年月度阅读分布（${isPeriodExpanded ? "点击月份筛选下方书单" : "点击展开 12 个月"}）`;
 
     if (!isPeriodExpanded) {
@@ -4705,17 +4762,20 @@ function renderYearlyStats() {
         row.innerHTML = `
           <div class="between">
             <span style="font-weight: 600; font-size: 14px;">${selectedYear} 年全年（${fmtCountTag(yearTotal)}）</span>
-            <span class="muted">已读 ${yearTotal.words.toFixed(1)} 万字 · ${(yearTotal.mins / 60).toFixed(1)} 小时 · 展开 12 个月 ▼</span>
+            <span class="muted">已读 ${yearTotal.words.toFixed(1)} 万字 · ${yearTotalHours.toFixed(1)} 小时 · 展开 12 个月 ▼</span>
           </div>
           <div class="year-bar-track"><div class="year-bar-fill" style="width: 100%;"></div></div>
         `;
       } else {
         const g = monthMap[selectedMonth] || { count: 0, done: 0, reading: 0, words: 0, mins: 0 };
-        const pct = yearTotal.words > 0 ? Math.max(4, Math.round((g.words / yearTotal.words) * 100)) : 0;
+        const mHours = getMonthHours(selectedMonth);
+        const pct = yearTotal.words > 0
+          ? Math.max(4, Math.round((g.words / yearTotal.words) * 100))
+          : (yearTotalHours > 0 ? Math.max(4, Math.round((mHours / yearTotalHours) * 100)) : 0);
         row.innerHTML = `
           <div class="between">
             <span style="font-weight: 600; font-size: 14px;">${selectedYear} 年 ${Number(selectedMonth)} 月（${fmtCountTag(g)}）</span>
-            <span class="muted">已读 ${g.words.toFixed(1)} 万字 · ${(g.mins / 60).toFixed(1)} 小时 · 展开 12 个月 ▼</span>
+            <span class="muted">已读 ${g.words.toFixed(1)} 万字 · ${mHours.toFixed(1)} 小时 · 展开 12 个月 ▼</span>
           </div>
           <div class="year-bar-track"><div class="year-bar-fill" style="width: ${pct}%;"></div></div>
         `;
@@ -4736,16 +4796,20 @@ function renderYearlyStats() {
     allRow.innerHTML = `
       <div class="between">
         <span style="font-weight: 600; font-size: 14px;">📌 ${selectedYear} 年全部月份（${fmtCountTag(yearTotal)}）</span>
-        <span class="muted">${yearTotal.words.toFixed(1)} 万字 · ${(yearTotal.mins / 60).toFixed(1)} 小时 · 收起 ▲</span>
+        <span class="muted">${yearTotal.words.toFixed(1)} 万字 · ${yearTotalHours.toFixed(1)} 小时 · 收起 ▲</span>
       </div>
     `;
     container.appendChild(allRow);
 
     const maxWords = Math.max(1, ...Object.values(monthMap).map((x) => x.words));
+    const maxHours = Math.max(0.1, ...Object.keys(monthMap).map((mk) => getMonthHours(mk)));
     for (let i = 1; i <= 12; i++) {
       const mk = String(i).padStart(2, "0");
       const g = monthMap[mk];
-      const pct = g.words > 0 ? Math.max(3, Math.round((g.words / maxWords) * 100)) : 0;
+      const mHours = getMonthHours(mk);
+      const pct = g.words > 0
+        ? Math.max(3, Math.round((g.words / maxWords) * 100))
+        : (mHours > 0 ? Math.max(3, Math.round((mHours / maxHours) * 100)) : 0);
       const row = document.createElement("div");
       row.className = "year-row clickable";
       if (selectedMonth === mk) row.style.borderColor = "#2563eb";
@@ -4757,7 +4821,7 @@ function renderYearlyStats() {
       row.innerHTML = `
         <div class="between">
           <span style="font-weight: 600; font-size: 13px;">${selectedYear} 年 ${i} 月（${fmtCountTag(g)}）</span>
-          <span class="muted">已读 ${g.words.toFixed(1)} 万字 · ${(g.mins / 60).toFixed(1)} 小时</span>
+          <span class="muted">已读 ${g.words.toFixed(1)} 万字 · ${mHours.toFixed(1)} 小时</span>
         </div>
         <div class="year-bar-track">
           <div class="year-bar-fill" style="width: ${pct}%;"></div>
@@ -4784,6 +4848,14 @@ function renderYearlyStats() {
     groups[key].mins += (b.durationMins ?? parseDurationMins(b.duration));
   });
 
+  if (officialStats && officialStats.years) {
+    Object.keys(officialStats.years).forEach((yk) => {
+      if (/^\d{4}$/.test(yk) && Number(officialStats.years[yk]?.totalReadTime || 0) > 0 && !groups[yk]) {
+        groups[yk] = { count: 0, done: 0, reading: 0, words: 0, mins: 0 };
+      }
+    });
+  }
+
   const keys = Object.keys(groups).sort((a, b) => {
     if (a === "在读中") return 1;
     if (b === "在读中") return -1;
@@ -4798,7 +4870,11 @@ function renderYearlyStats() {
 
   keys.forEach((k) => {
     const g = groups[k];
-    const pct = Math.round((g.words / maxWords) * 100);
+    const offY = /^\d{4}$/.test(k) && officialStats && officialStats.years && officialStats.years[k];
+    const displayHours = (offY && Number(offY.totalReadTime || 0) > 0)
+      ? Number(offY.totalReadTime) / 3600
+      : g.mins / 60;
+    const pct = g.words > 0 ? Math.max(3, Math.round((g.words / maxWords) * 100)) : (displayHours > 0 ? 12 : 0);
     const label = /^\d{4}$/.test(k) ? `${k} 年` : (k === "在读中" ? "在读中（无开读日期）" : k);
     const row = document.createElement("div");
     row.className = "year-row clickable";
@@ -4818,7 +4894,7 @@ function renderYearlyStats() {
     row.innerHTML = `
       <div class="between">
         <span style="font-weight: 600; font-size: 14px;">${label}（${g.reading > 0 && /^\d{4}$/.test(k) ? `${g.count} 本 · 读完${g.done}/在读${g.reading}` : `${g.count} 本`}）</span>
-        <span class="muted">已读 ${g.words.toFixed(1)} 万字 · ${(g.mins / 60).toFixed(1)} 小时</span>
+        <span class="muted">已读 ${g.words.toFixed(1)} 万字 · ${displayHours.toFixed(1)} 小时</span>
       </div>
       <div class="year-bar-track">
         <div class="year-bar-fill" style="width: ${pct}%;"></div>
@@ -4850,16 +4926,67 @@ function updateBookStats() {
   });
 
   const days = calcPeriodDays(list);
-  const dailyMins = totalMins / days;
+  let displayHours = totalMins / 60;
+  let displayDailyMins = totalMins / days;
+  let dailyLabel = `日均(按${days}天)`;
+
+  const officialStats = typeof getWeReadReadingStats === "function" ? getWeReadReadingStats() : null;
+  if (officialStats) {
+    if (/^\d{4}$/.test(y) && officialStats.years && officialStats.years[y]) {
+      const yStat = officialStats.years[y];
+      if (m !== "ALL") {
+        const ymKey = `${y}-${m}`;
+        let monthSec = Number((yStat.monthly && yStat.monthly[ymKey]) || 0);
+        let monthReadDays = 0;
+        if (yStat.daily) {
+          let dailySum = 0;
+          Object.keys(yStat.daily).forEach((dk) => {
+            if (dk.startsWith(`${ymKey}-`)) {
+              const s = Number(yStat.daily[dk] || 0);
+              if (s >= 60) monthReadDays++;
+              dailySum += s;
+            }
+          });
+          if (!monthSec && dailySum > 0) monthSec = dailySum;
+        }
+        if (monthSec > 0) {
+          displayHours = monthSec / 3600;
+          displayDailyMins = (monthSec / 60) / days;
+          dailyLabel = monthReadDays > 0 ? `官方·读${monthReadDays}天 日均` : "官方统计 日均";
+        }
+      } else if (Number(yStat.totalReadTime || 0) > 0) {
+        displayHours = Number(yStat.totalReadTime) / 3600;
+        displayDailyMins = Number(yStat.dayAverageReadTime || 0) > 0
+          ? Number(yStat.dayAverageReadTime) / 60
+          : (Number(yStat.totalReadTime) / 60) / days;
+        dailyLabel = yStat.readDays ? `官方·读${yStat.readDays}天 日均` : "官方统计 日均";
+      }
+    } else if (y === "ALL" && officialStats.overall && Number(officialStats.overall.totalReadTime || 0) > 0) {
+      const ov = officialStats.overall;
+      displayHours = Number(ov.totalReadTime) / 3600;
+      const ovDays = Number(ov.readDays || 0);
+      if (Number(ov.dayAverageReadTime || 0) > 0) {
+        displayDailyMins = Number(ov.dayAverageReadTime) / 60;
+      } else if (ovDays > 0) {
+        displayDailyMins = (Number(ov.totalReadTime) / 60) / ovDays;
+      }
+      dailyLabel = ovDays > 0 ? `官方累计读${ovDays}天 日均` : "官方累计 日均";
+    }
+  }
 
   document.getElementById("statBooksCount").textContent = `${finishedCount} / ${list.length}`;
   document.getElementById("statTotalWords").textContent = totalReadWords.toFixed(1);
-  document.getElementById("statTotalHours").textContent = (totalMins / 60).toFixed(1);
-  document.getElementById("statDailyMins").textContent = dailyMins >= 60
-    ? `${(dailyMins / 60).toFixed(1)}h`
-    : `${Math.round(dailyMins)}m`;
-  document.getElementById("statDailyLbl").textContent = `日均(按${days}天)`;
-  document.getElementById("statAvgScore").textContent = scoreCount > 0 ? (scoreSum / scoreCount).toFixed(1) : "-";
+  document.getElementById("statTotalHours").textContent = displayHours.toFixed(1);
+  document.getElementById("statDailyMins").textContent = displayDailyMins >= 60
+    ? `${(displayDailyMins / 60).toFixed(1)}h`
+    : `${Math.round(displayDailyMins)}m`;
+  document.getElementById("statDailyLbl").textContent = dailyLabel;
+  const avgValStr = scoreCount > 0 ? (scoreSum / scoreCount).toFixed(1) : "-";
+  document.getElementById("statAvgScore").textContent = avgValStr;
+  const avgStarsEl = document.getElementById("statAvgStars");
+  if (avgStarsEl) {
+    avgStarsEl.innerHTML = scoreCount > 0 ? renderStarsHtml(avgValStr, 12) : "";
+  }
 
   const periodLabelEl = document.getElementById("statPeriodLabel");
   if (periodLabelEl) {
@@ -10944,12 +11071,12 @@ const HELP_POPOVERS = {
   },
   shelf: {
     title: "📚 书架书单功能说明",
-    html: `<p style="margin-top:0;"><b>定位</b>：集中管理你的在读书目、已读完书单与每本书的评分、进度和微信读书直达入口。</p>
+    html: `<p style="margin-top:0;"><b>定位</b>：集中管理你的在读书目、已读完书单与每本书的星级评分、进度和微信读书直达入口。</p>
       <ul style="padding-left:18px;margin:6px 0;">
-        <li><b>顶部状态看板胶囊</b>：左右滑动可一键切换 <code>全部在架</code> / <code>已读完</code> / <code>在读中</code> / <code>已弃读</code>。</li>
-        <li><b>我的评分（仅读完可评）</b>：为避免读到一半误打分，在读书目不会显示“我的评分”；读完后点卡片上的 <code>＋ 评我的分</code> 即可打分。</li>
+        <li><b>顶部状态看板胶囊</b>：左右滑动可一键切换 <code>全部在架</code> / <code>已读完</code> / <code>在读中</code> / <code>已弃读</code>；右上角点 <code>🔄 导入最新</code> 可一键拉取微信读书最新进度、时长与笔记。</li>
+        <li><b>我的评分（仅读完可评）</b>：为避免读到一半误打分，在读书目不会显示“我的评分”；读完后点卡片上的 <code>＋ 评我的分</code> 即可打分并显示五星图示。</li>
         <li><b>查豆瓣评分自动回填</b>：缺少豆瓣评分的书会显示绿色 <code>📱 查豆瓣评分</code>，点击自动跳转豆瓣搜索，切回本应用后自动弹出编辑框并定位到豆瓣评分输入框。</li>
-        <li><b>微信读书直达</b>：点 <code>📱 微信读书</code> 优先唤起微信读书 App 对应书页。</li>
+        <li><b>微信读书直达</b>：点 <code>📱 微信读书</code> 优先直接唤起微信读书 App 打开本书（未关联 bookId 时自动在 App 内按书名搜索）。</li>
       </ul>`
   },
   annual: {
@@ -10957,7 +11084,7 @@ const HELP_POPOVERS = {
     html: `<p style="margin-top:0;"><b>定位</b>：按年份与月份复盘你的阅读量、字数、时长和已读完均分，并在下方直接查看对应书单。</p>
       <ul style="padding-left:18px;margin:6px 0;">
         <li><b>顶部滑动年份胶囊</b>：一键切换「全部年份」「某一年」或「在读中」。</li>
-        <li><b>4 格年度核心指标</b>：实时统计该时间段的「读完/书架」「累计已读万字」「累计时长与日均」「我的均分（仅计已读完）」。</li>
+        <li><b>4 格年度核心指标</b>：实时统计该时间段的「读完/书架」「累计已读万字」「累计时长与日均（同步微信读书后自动采用官方累计阅读时长）」「我的均分（仅计已读完）」。</li>
         <li><b>点击年份/月份不跳页</b>：点击下方的年度条或展开 12 个月点选具体月份，统计数据与下方的书单卡片都会原地同步刷新，随时可点「重置时间」回到全部年份。</li>
       </ul>`
   },
@@ -10982,7 +11109,7 @@ const HELP_POPOVERS = {
     title: "⚙️ 设置与数据安全说明",
     html: `<p style="margin-top:0;"><b>定位</b>：统一管理微信读书同步、7 天自动快照、外部备份恢复与常用工具，分为 3 个标签页：</p>
       <ul style="padding-left:18px;margin:6px 0;">
-        <li><b>📥 同步导入</b>：支持微信读书密钥自动同步（仅存本机）或手机免密钥粘贴导入；导入真实数据或新建卡片后，未编辑过的示例书目和划线会自动清理。</li>
+        <li><b>📥 同步导入</b>：填写微信读书密钥（仅存本机）后，每天首次打开会自动检查是否有新数据并弹窗询问，也可随时点顶部 <code>🔄 导入最新</code> 一键同步书架进度、时长、笔记与官方累计时长；导入真实数据或新建卡片后，未编辑过的示例书目和划线会自动清理。</li>
         <li><b>💾 备份恢复</b>：内置每天自动保存的 7 天快照（防误删回滚），以及 <code>.json</code> 全量备份（换设备时推荐选「智能增量合并」无损汇总）。</li>
         <li><b>🛠️ 偏好工具</b>：开启编辑器自动保存、管理标签、进入回收站恢复误删内容，或查看完整使用手册。</li>
       </ul>`
@@ -11937,6 +12064,9 @@ async function initApp() {
   setTimeout(() => {
     if (typeof runDailyAutoSnapshotIfNeeded === "function") runDailyAutoSnapshotIfNeeded(false);
   }, 800);
+  setTimeout(() => {
+    if (typeof runDailyWeReadUpdateCheckIfNeeded === "function") runDailyWeReadUpdateCheckIfNeeded();
+  }, 1500);
 }
 initApp();
 

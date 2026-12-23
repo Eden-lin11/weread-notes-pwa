@@ -253,19 +253,20 @@ export async function onRequest(context) {
       });
     }
 
-    // Action 2: 同步单本书的完整元数据 + 划线 + 想法（严格遵循 weread-skills 接口规范）
+    // Action 2: 同步单本书的完整元数据 + 划线 + 想法（支持 lite:true 仅更新进度/时长/字数等书籍元数据）
     if (action === "book_sync") {
       const bookId = String(reqBody.bookId || "").trim();
       const nbMeta = reqBody.meta || {};
+      const liteMode = Boolean(reqBody.lite);
       if (!bookId) return jsonRes({ ok: false, error: "缺少 bookId" }, 400);
 
-      // 并发拉取单书的 5 个核心接口（共 5 次子请求，并行不增加额外耗时，远低于 50 次上限）
+      // 并发拉取单书核心接口（lite 模式仅拉取书籍信息/阅读明细/章节目录，省去划线和想法请求）
       const [bookInfo, readInfo, chapInfo, bmList, reviewRes] = await Promise.all([
         callWeReadGateway(auth.apiKey, { api_name: "/book/info", bookId }, auth.secrets).catch(() => null),
         callWeReadGateway(auth.apiKey, { api_name: "/book/readinfo", bookId }, auth.secrets).catch(() => null),
         callWeReadGateway(auth.apiKey, { api_name: "/book/chapterinfo", bookId }, auth.secrets).catch(() => null),
-        callWeReadGateway(auth.apiKey, { api_name: "/book/bookmarklist", bookId }, auth.secrets).catch(() => null),
-        callWeReadGateway(auth.apiKey, { api_name: "/review/list/mine", bookid: bookId, count: 500, synckey: 0 }, auth.secrets).catch(() => null)
+        liteMode ? Promise.resolve(null) : callWeReadGateway(auth.apiKey, { api_name: "/book/bookmarklist", bookId }, auth.secrets).catch(() => null),
+        liteMode ? Promise.resolve(null) : callWeReadGateway(auth.apiKey, { api_name: "/review/list/mine", bookid: bookId, count: 500, synckey: 0 }, auth.secrets).catch(() => null)
       ]);
 
       // 若 readinfo 缺失时长或进度，兜底补一次 /book/getprogress
@@ -278,7 +279,7 @@ export async function onRequest(context) {
 
       let revsAll = Array.isArray(reviewRes?.reviews) ? reviewRes.reviews : [];
       const totalRev = Number(reviewRes?.totalCount || revsAll.length);
-      if (totalRev > revsAll.length) {
+      if (!liteMode && totalRev > revsAll.length) {
         const rev2 = await callWeReadGateway(auth.apiKey, {
           api_name: "/review/list/mine",
           bookid: bookId,
@@ -327,11 +328,16 @@ export async function onRequest(context) {
       const startDate = formatUnixDateCn(readInfo?.readingBookDate)
         || formatUnixDateCn(readInfo?.readDetail?.beginReadingDate);
       const lastReadDate = formatUnixDateCn(readInfo?.readDetail?.lastReadingDate)
-        || formatUnixDateCn(progBook.updateTime);
+        || formatUnixDateCn(progBook.updateTime)
+        || formatUnixDateCn(nbMeta.readUpdateTime);
       const readDays = Number(readInfo?.readDetail?.totalReadDay || 0) || "";
       const progressRaw = readInfo?.readingProgress ?? progBook.progress ?? nbMeta.readingProgress ?? 0;
       const importedProgress = Number(progressRaw || 0);
-      const isFinished = Boolean(finishDate) || Number(readInfo?.markedStatus) === 4 || Number(nbMeta.markedStatus) === 4 || importedProgress >= 100;
+      const isFinished = Boolean(finishDate)
+        || Boolean(nbMeta.finishReading)
+        || Number(readInfo?.markedStatus) === 4
+        || Number(nbMeta.markedStatus) === 4
+        || importedProgress >= 100;
 
       const bmBook = bmList?.book || {};
       const title = cleanInline(nbMeta.title || bookInfo?.title || bmBook.title || bookId);
@@ -490,7 +496,198 @@ export async function onRequest(context) {
       });
     }
 
-    return jsonRes({ ok: false, error: "未知同步动作（支持 notebooks / book_sync）" }, 400);
+    // Action 3: 拉取微信读书书架（可发现无笔记但正在读/已读完的书籍以及最新阅读时间戳）
+    if (action === "shelf") {
+      const shelfRes = await callWeReadGateway(auth.apiKey, { api_name: "/shelf/sync" }, auth.secrets);
+      const rawBooks = Array.isArray(shelfRes?.books) ? shelfRes.books : [];
+      const booksOut = rawBooks
+        .filter((b) => b && b.bookId)
+        .map((b) => ({
+          bookId: String(b.bookId),
+          title: cleanInline(b.title || b.bookId),
+          author: cleanInline(b.author || ""),
+          category: cleanInline(b.category || ""),
+          coverUrl: String(b.cover || ""),
+          readUpdateTime: Number(b.readUpdateTime || 0),
+          lastReadDate: formatUnixDateCn(b.readUpdateTime),
+          finishReading: Number(b.finishReading) === 1 || b.finishReading === true,
+          wereadUrl: String(b.readerLink || b.deepLink || ""),
+          secret: Number(b.secret || 0)
+        }));
+      return jsonRes({
+        ok: true,
+        totalBooks: booksOut.length,
+        books: booksOut
+      });
+    }
+
+    // Action 4: 拉取官方阅读累计时长与按年/月汇总统计（用于年度统计的官方累计时长与日均）
+    if (action === "readdata") {
+      const includeOverall = reqBody.includeOverall !== false;
+      const includeCurrentMonth = Boolean(reqBody.includeCurrentMonth);
+      const nowCn = new Date(Date.now() + 8 * 3600 * 1000);
+      const curYear = nowCn.getUTCFullYear();
+      const curMonthKey = `${curYear}-${String(nowCn.getUTCMonth() + 1).padStart(2, "0")}`;
+
+      let reqYears = Array.isArray(reqBody.years)
+        ? reqBody.years.map((y) => Number(y)).filter((y) => Number.isInteger(y) && y >= 2015 && y <= curYear + 1)
+        : [curYear];
+      reqYears = Array.from(new Set(reqYears)).sort((a, b) => b - a).slice(0, 12);
+
+      const overallData = includeOverall
+        ? await callWeReadGateway(auth.apiKey, { api_name: "/readdata/detail", mode: "overall", baseTime: 0 }, auth.secrets).catch(() => null)
+        : null;
+
+      let overallOut = null;
+      if (overallData) {
+        const yearsSec = {};
+        if (overallData.readTimes && typeof overallData.readTimes === "object") {
+          for (const [tsKey, secVal] of Object.entries(overallData.readTimes)) {
+            const dStr = formatUnixDateCn(Number(tsKey));
+            const yStr = dStr ? dStr.slice(0, 4) : "";
+            const s = Number(secVal || 0);
+            if (yStr && s > 0) yearsSec[yStr] = (yearsSec[yStr] || 0) + s;
+          }
+        }
+        overallOut = {
+          totalReadTime: Number(overallData.totalReadTime || 0),
+          readDays: Number(overallData.readDays || 0),
+          dayAverageReadTime: Number(overallData.dayAverageReadTime || 0),
+          years: yearsSec
+        };
+        // 若客户端未显式指定历史年份，自动补齐总计里有记录的最近几年（最多 8 年）
+        if (reqBody.autoDiscoverYears) {
+          const discovered = Object.keys(yearsSec).map(Number).filter((y) => y >= 2015 && y <= curYear);
+          reqYears = Array.from(new Set([...reqYears, ...discovered])).sort((a, b) => b - a).slice(0, 8);
+        }
+      }
+
+      const yearResults = await Promise.all(
+        reqYears.map(async (y) => {
+          const baseTime = y === curYear ? 0 : Math.floor(Date.UTC(y, 6, 1, 4, 0, 0) / 1000);
+          const data = await callWeReadGateway(
+            auth.apiKey,
+            { api_name: "/readdata/detail", mode: "annually", baseTime },
+            auth.secrets
+          ).catch(() => null);
+          return { y, data };
+        })
+      );
+
+      const yearsOut = {};
+      for (const { y, data } of yearResults) {
+        if (!data) continue;
+        const monthly = {};
+        if (data.readTimes && typeof data.readTimes === "object") {
+          for (const [tsKey, secVal] of Object.entries(data.readTimes)) {
+            const dStr = formatUnixDateCn(Number(tsKey));
+            const ym = dStr ? dStr.slice(0, 7) : "";
+            const s = Number(secVal || 0);
+            if (ym && ym.startsWith(`${y}-`) && s > 0) {
+              monthly[ym] = (monthly[ym] || 0) + s;
+            }
+          }
+        }
+        const daily = {};
+        if (data.dailyReadTimes && typeof data.dailyReadTimes === "object") {
+          for (const [tsKey, secVal] of Object.entries(data.dailyReadTimes)) {
+            const dStr = formatUnixDateCn(Number(tsKey));
+            const s = Number(secVal || 0);
+            if (dStr && dStr.startsWith(`${y}-`) && s > 0) {
+              daily[dStr] = s;
+            }
+          }
+        }
+        yearsOut[String(y)] = {
+          year: String(y),
+          fetchedAt: Date.now(),
+          totalReadTime: Number(data.totalReadTime || 0),
+          readDays: Number(data.readDays || 0),
+          dayAverageReadTime: Number(data.dayAverageReadTime || 0),
+          monthly,
+          daily
+        };
+      }
+
+      // 若请求补拉当月，且当月明细未出现在年度回包中，补查一次 mode=monthly
+      if (includeCurrentMonth && yearsOut[String(curYear)] && !yearsOut[String(curYear)].monthly[curMonthKey]) {
+        const mData = await callWeReadGateway(
+          auth.apiKey,
+          { api_name: "/readdata/detail", mode: "monthly", baseTime: 0 },
+          auth.secrets
+        ).catch(() => null);
+        if (mData && Number(mData.totalReadTime || 0) > 0) {
+          yearsOut[String(curYear)].monthly[curMonthKey] = Number(mData.totalReadTime);
+        }
+      }
+
+      return jsonRes({
+        ok: true,
+        fetchedAt: Date.now(),
+        overall: overallOut,
+        years: yearsOut
+      });
+    }
+
+    // Action 5: 轻量检查微信读书是否有新进度或新笔记（仅 2 次子请求，用于每日首次打开自动检查）
+    if (action === "check") {
+      const sinceSec = Math.max(0, Number(reqBody.sinceSec || 0));
+      const [shelfRes, nbRes] = await Promise.all([
+        callWeReadGateway(auth.apiKey, { api_name: "/shelf/sync" }, auth.secrets).catch(() => null),
+        callWeReadGateway(auth.apiKey, { api_name: "/user/notebooks", count: 100 }, auth.secrets).catch(() => null)
+      ]);
+      if (!shelfRes && !nbRes) {
+        return jsonRes({ ok: false, error: "暂无法连接微信读书检查更新" }, 502);
+      }
+
+      const updatedMap = new Map();
+      let updatedNotesCount = 0;
+      let updatedShelfCount = 0;
+      let latestActivitySec = 0;
+
+      const nbList = Array.isArray(nbRes?.books) ? nbRes.books : [];
+      for (const nb of nbList) {
+        const sortTs = Number(nb?.sort || 0);
+        if (sortTs > latestActivitySec) latestActivitySec = sortTs;
+        if (sortTs > sinceSec) {
+          updatedNotesCount++;
+          const bid = String(nb.bookId || "");
+          const title = cleanInline(nb?.book?.title || bid);
+          if (bid) {
+            const prev = updatedMap.get(bid);
+            if (!prev || sortTs > prev.ts) updatedMap.set(bid, { title, ts: sortTs, kind: "note" });
+          }
+        }
+      }
+
+      const shelfBooks = Array.isArray(shelfRes?.books) ? shelfRes.books : [];
+      for (const sb of shelfBooks) {
+        const rTs = Number(sb?.readUpdateTime || 0);
+        if (rTs > latestActivitySec) latestActivitySec = rTs;
+        if (rTs > sinceSec) {
+          updatedShelfCount++;
+          const bid = String(sb.bookId || "");
+          const title = cleanInline(sb.title || bid);
+          if (bid) {
+            const prev = updatedMap.get(bid);
+            if (!prev || rTs > prev.ts) updatedMap.set(bid, { title, ts: rTs, kind: prev ? "both" : "shelf" });
+          }
+        }
+      }
+
+      const sortedUpdated = Array.from(updatedMap.values()).sort((a, b) => b.ts - a.ts);
+      return jsonRes({
+        ok: true,
+        hasNew: sortedUpdated.length > 0,
+        newCount: sortedUpdated.length,
+        updatedNotesCount,
+        updatedShelfCount,
+        sampleTitles: sortedUpdated.slice(0, 5).map((x) => x.title),
+        latestActivitySec
+      });
+    }
+
+    return jsonRes({ ok: false, error: "未知同步动作（支持 notebooks / book_sync / shelf / readdata / check）" }, 400);
   } catch (err) {
     const safeMsg = sanitizeSecretText(err && err.message ? err.message : String(err), auth.secrets);
     return jsonRes({ ok: false, error: safeMsg }, 500);
