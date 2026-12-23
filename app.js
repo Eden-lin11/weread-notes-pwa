@@ -774,7 +774,7 @@ const PRESET_TOPIC_TAGS = [
 ];
 const TAG_COLLAPSE_LIMIT = 8;
 
-const APP_VERSION = "v2.1.0";
+const APP_VERSION = "v2.3.0";
 window.APP_VERSION = APP_VERSION;
 
 function getAllPurposeTags() {
@@ -1509,7 +1509,7 @@ function switchTab(name, fromPop = false) {
     name = "shelf";
     requestedAnnual = true;
   }
-  const topTitleMap = { review: "🎲 随机回顾", shelf: "📚 书架与年度", vault: "🗂️ 卢曼卡片笔记盒" };
+  const topTitleMap = { review: "🎲 随机回顾", shelf: "📚 书架与年度", vault: "🗂️ 卡片笔记盒" };
   const topEl = document.getElementById("appTopTitle");
   if (topEl && topTitleMap[name]) topEl.textContent = topTitleMap[name];
   const tabOrder = ["review", "shelf", "vault"];

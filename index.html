@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=0.6, minimum-scale=0.6, maximum-scale=0.6, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#f5f6f8" />
@@ -480,7 +480,7 @@
         <div class="row" style="gap: 7px; align-items: center;">
           <h2 style="margin: 0;">⚙️ 设置与数据管理</h2>
           <button type="button" class="subtle-help-btn" onclick="openHelpPopover('settings')" title="查看设置与备份说明" aria-label="查看设置与备份说明">❓</button>
-          <button type="button" class="version-pill-btn" onclick="closeSettingsModal(); openChangelogModal()" title="查看更新日志">v2.2</button>
+          <button type="button" class="version-pill-btn" onclick="closeSettingsModal(); openChangelogModal()" title="查看更新日志">v2.3.0</button>
         </div>
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeSettingsModal()">关闭</button>
       </div>
@@ -683,28 +683,52 @@
     </div>
   </div>
 
-  <!-- v2.1.0 版本更新日志弹窗 -->
+  <!-- v2.3.0 版本更新日志弹窗 -->
   <div id="changelogModal" class="modal-backdrop hidden" style="z-index: 910;" onclick="if(event.target===this) closeChangelogModal()">
     <div class="modal-card" style="max-width: 580px; max-height: 82vh; overflow-y: auto;">
       <div class="between" style="margin-bottom: 10px;">
         <div class="row" style="gap: 8px; align-items: center;">
           <h2 style="margin: 0; font-size: 17px;">📋 更新日志</h2>
-          <span class="version-pill-btn" style="cursor: default;">v2.1.0</span>
+          <span class="version-pill-btn" style="cursor: default;">v2.3.0</span>
         </div>
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeChangelogModal()">关闭</button>
       </div>
 
-      <div style="font-size: 13.5px; font-weight: 700; color: #1e3a8a; margin: 4px 0 8px;">✨ v2.1.0（2026-12-21）多端智能合并 · 手机直达 App</div>
+      <div style="font-size: 13.5px; font-weight: 700; color: #1e3a8a; margin: 4px 0 8px;">✨ v2.3.0（2026-12-23）1:1 移动端重构 · 书架年度三合一 · 微信读书全量同步</div>
       <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.6; color: #334155; margin-bottom: 14px;">
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>1. 取消旧版 0.6 倍全局缩小，恢复 1:1 清晰移动端字号与单列书架</b><br/>
+          <span class="muted">目的：旧版为了压窄大卡片做过全局缩小，改版后反而显得字小拥挤。现在恢复正常 1:1 清晰比例，并把书架与年度书单统一为单列完整卡片，补回原来的灰底琥珀五颗星评分图示（在读书目不提前打分，读完后再评）。</span>
+        </div>
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>2. 顶栏「🔄 导入最新」一键同步 + 每日首次打开自动检查 + 官方累计时长</b><br/>
+          <span class="muted">目的：同步微信读书时会一并补齐无笔记但正在读/已读完书目的进度、阅读时长、开读与读完日期和全书字数，年度统计的累计时长与日均直接采用微信读书官方统计；每天首次进入自动检查新动态并弹窗询问是否导入，随时可点顶栏一键更新。</span>
+        </div>
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>3. 修复手机端「📱 微信读书」只打开 App 不跳书/不搜索的问题</b><br/>
+          <span class="muted">目的：修正了微信读书 App 的跳转协议格式，有 bookId 的书使用官方阅读直链直接打开对应书籍，无 bookId 的旧书自动跳入微信读书书城并按书名搜索。</span>
+        </div>
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>4. 书架·书单·年度统计三合一 + 卢曼卡片笔记盒 &amp; 永久卡编辑器全面重构</b><br/>
+          <span class="muted">目的：底部收拢为 3 大主栏；年度统计支持滑动年份胶囊与可折叠 12 个月分布，点选年份或月份原地刷新下方书单；卡片盒升级横向看板、主题索引大纲、沉浸式图谱开关与书摘整理胶囊；永久卡编辑器置顶可折叠书摘来源、支持输入来源书目自动推荐书架书名，并支持导入真实数据或新建卡片后自动清理未编辑的示例内容。</span>
+        </div>
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>5. 顶栏常驻「💬 反馈」「⚙️ 设置」三分组 + 每页左上角「❓」说明浮窗</b><br/>
+          <span class="muted">目的：反馈和设置放到顶栏随手可点；设置弹窗精简为「同步导入 / 备份恢复 / 偏好工具」三标签；每个界面左上角都有低调的「❓」按钮，随时弹出当前页专属使用说明。</span>
+        </div>
+      </div>
+
+      <div style="font-size: 13.5px; font-weight: 700; color: #475569; margin: 6px 0 8px;">📦 v2.1.0（2026-12-21）多端智能合并 · 手机直达 App</div>
+      <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.6; color: #334155; margin-bottom: 14px;">
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
           <b>1. 备份导入支持「🔀 智能增量合并」+「现有 vs 将导入」数据对比</b><br/>
           <span class="muted">目的：解决 iOS / 安卓 / 电脑三端通过网盘备份汇总的问题。导入 .json 或回滚 7 天快照前，弹窗会逐项对比「当前本地 vs 将导入备份」的书籍、书摘、永久卡、主题索引与草稿数量变化；外部备份默认推荐「智能增量合并」（按更新时间保留较新内容，无损汇总多端新增），同时保留「全量覆盖还原」用于回滚误操作或重置。</span>
         </div>
-        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
           <b>2. 严格修复手机端隐藏电脑备份文件夹入口</b><br/>
           <span class="muted">目的：解决部分安卓浏览器错误暴露目录选择接口导致手机上仍看到“电脑备份文件夹”的问题，现在手机端仅显示手机对应的「7 天自动快照 + 导出 .json」。</span>
         </div>
-        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;">
           <b>3. 手机端书籍一键直达「微信读书 App」与「豆瓣评分 App」</b><br/>
           <span class="muted">目的：在手机上复盘笔记或整理书单时，点「📱 微信读书」优先直接唤起微信读书 App 跳到本书页面，点「📱 豆瓣评分」直接唤起豆瓣 App 搜索本书评分（未安装或受限时自动回退到手机网页版）。</span>
         </div>
