@@ -498,7 +498,7 @@ function countPendingConvertNotes() {
 function renderWeeklyPipeline() {
   const box = document.getElementById("weeklyPipelineBar");
   if (!box) return;
-  const hideForMode = typeof currentVaultMode !== "undefined" && (currentVaultMode === "moc" || currentVaultMode === "graph");
+  const hideForMode = typeof currentVaultMode !== "undefined" && (currentVaultMode === "moc" || currentVaultMode === "graph" || currentVaultMode === "lit");
   box.classList.toggle("hidden", hideForMode);
   if (hideForMode) return;
   const totalCnt = (zettelCards || []).length;
@@ -517,10 +517,9 @@ function renderWeeklyPipeline() {
   const items = [
     { key: "all", label: "全部卡片", sub: `${trunkCnt} 主干`, count: totalCnt, dot: "#2563eb", active: isZettel && curFilter === "all" },
     { key: "seeds", label: "雏形待完善", sub: seedCnt > 0 ? "需补充" : "已清零", count: seedCnt, dot: "#f59e0b", active: isZettel && curFilter === "seed" },
-    { key: "pending", label: "待转化书摘", sub: pendingCnt > 0 ? "待提炼" : "已清零", count: pendingCnt, dot: "#6366f1", active: isLitPending },
     { key: "orphan", label: "孤立未连", sub: orphanCnt > 0 ? "补双链" : "已清零", count: orphanCnt, dot: "#e11d48", active: isZettel && curFilter === "orphan" },
     { key: "unindexed", label: "未归主题", sub: unindexedCnt > 0 ? "待归类" : "已清零", count: unindexedCnt, dot: "#0d9488", active: isZettel && curFilter === "unindexed" },
-    { key: "trunk", label: "主干父卡", sub: "知识脉络", count: trunkCnt, dot: "#7c3aed", active: isZettel && curFilter === "trunk" }
+    { key: "pending", label: "待转化书摘", sub: pendingCnt > 0 ? "待提炼" : "已清零", count: pendingCnt, dot: "#6366f1", active: isLitPending }
   ];
 
   box.innerHTML = `
@@ -710,15 +709,29 @@ function refreshAllCardViews() {
   }
 }
 
+function getRememberedSortDir(scope, field, defaultDir = "desc") {
+  const dirs = appPrefs.sortDirs && appPrefs.sortDirs[scope];
+  if (dirs && (dirs[field] === "asc" || dirs[field] === "desc")) return dirs[field];
+  const cur = appPrefs.sorts && appPrefs.sorts[scope];
+  if (cur && cur.field === field && (cur.dir === "asc" || cur.dir === "desc")) return cur.dir;
+  return defaultDir || "desc";
+}
+
 function toggleSortPref(scope, field, defaultDir = "desc") {
   if (!appPrefs.sorts) appPrefs.sorts = JSON.parse(JSON.stringify(DEFAULT_APP_PREFS.sorts));
+  if (!appPrefs.sortDirs) appPrefs.sortDirs = {};
+  if (!appPrefs.sortDirs[scope]) appPrefs.sortDirs[scope] = {};
   const cur = appPrefs.sorts[scope] || { field, dir: defaultDir };
   if (cur.field === field) {
+    // 再次点击当前排序项才切换升/降序
     cur.dir = cur.dir === "asc" ? "desc" : "asc";
   } else {
+    // 首次点击其他排序项，直接按该按键当前显示的方向排序
+    const nextDir = getRememberedSortDir(scope, field, defaultDir);
     cur.field = field;
-    cur.dir = defaultDir;
+    cur.dir = nextDir;
   }
+  appPrefs.sortDirs[scope][field] = cur.dir;
   appPrefs.sorts[scope] = cur;
   saveAll();
   if (scope === "zettel") renderZettelBox();
@@ -734,14 +747,15 @@ function renderSortBar(containerId, scope, options) {
   const cur = (appPrefs.sorts && appPrefs.sorts[scope]) || { field: options[0].field, dir: options[0].defaultDir || "desc" };
   box.innerHTML = `<span class="muted" style="font-size:11px; margin-right:2px;">排序：</span>` + options.map((opt) => {
     const active = cur.field === opt.field;
-    const arrow = active ? (cur.dir === "asc" ? " ↑" : " ↓") : "";
-    return `<button type="button" class="sort-chip ${active ? "active" : ""}" onclick="toggleSortPref('${scope}','${opt.field}','${opt.defaultDir || "desc"}')">${opt.label}${arrow}</button>`;
+    const shownDir = active ? cur.dir : getRememberedSortDir(scope, opt.field, opt.defaultDir || "desc");
+    const arrow = shownDir === "asc" ? " ↑" : " ↓";
+    return `<button type="button" class="sort-chip ${active ? "active" : ""}" onclick="toggleSortPref('${scope}','${opt.field}','${opt.defaultDir || "desc"}')" title="${active ? "再点一次切换升/降序" : `点击按${opt.label}${shownDir === "asc" ? "升序" : "降序"}排列`}">${opt.label}${arrow}</button>`;
   }).join("");
 }
 
 function renderSortTriggerHtml(label, dir, hasExtraFilter = false) {
   const arrow = dir === "asc" ? "↑" : "↓";
-  const sortSvg = `<svg class="sort-trigger-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v10M5 13l-2.2-2.2M5 13l2.2-2.2M11 13V3M11 3L8.8 5.2M11 3l2.2 2.2"/></svg>`;
+  const sortSvg = `<span class="sort-trigger-ico-wrap" aria-hidden="true"><svg class="sort-trigger-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5v11M5 13.5L2.5 11M5 13.5L7.5 11M11 13.5v-11M11 2.5L8.5 5M11 2.5L13.5 5"/></svg></span>`;
   const dot = hasExtraFilter ? `<span class="sort-filter-dot" aria-hidden="true"></span>` : "";
   return `${sortSvg}<span class="sort-trigger-lbl">${escapeHtml(label || "排序")}</span><span class="sort-trigger-dir">${arrow}</span>${dot}`;
 }
@@ -789,7 +803,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
-const APP_BUILD = "20261224-r12";
+const APP_BUILD = "20261224-r13";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -1175,6 +1189,7 @@ function _applyDoubanLookupToBook(book, res) {
 
   if (!bookEdits[book.title]) bookEdits[book.title] = { words: "", douban: "", myScore: "" };
   bookEdits[book.title].douban = isMatched ? parseFloat(res.rating).toFixed(1) : DOUBAN_NO_RATING;
+  bookEdits[book.title].doubanMatchType = isMatched ? (res.matchedBy === "isbn" ? "isbn" : "title") : "isbn";
 
   // 若本地书籍尚无出版社，顺手补全豆瓣返回的出版社
   const pub = String(res.matchedPublisher || "").trim();
@@ -1259,66 +1274,14 @@ function openDoubanResultExternal() {
   openBookInDouban(encodeURIComponent(ctx.bookTitle), { preferTitle: Boolean(ctx.autoResult?.isbnNotFound) });
 }
 
-async function openDoubanAndAutoEdit(encodedTitle) {
+function openDoubanAndAutoEdit(encodedTitle) {
   const title = decodeURIComponent(encodedTitle || "");
   if (!title) return;
   const b = books.find((x) => x && x.title === title);
   if (!b) return;
-  if (_doubanLookupInFlight || _batchDoubanRunning) {
-    if (_batchDoubanRunning) showToast("正在批量查询豆瓣中，请稍候或先点停止");
-    return;
-  }
-  _doubanLookupInFlight = true;
-
-  const hasIsbn = Boolean(_normalizeBookIsbn(b.isbn));
-  showToast(hasIsbn ? "🔍 正在按 ISBN 查询豆瓣评分..." : "🔍 正在按书名查询豆瓣评分...");
-
-  try {
-    const res = await fetchDoubanRatingFromServer(b);
-    const outcome = _applyDoubanLookupToBook(b, res);
-
-    if (outcome === "matched") {
-      const scoreStr = parseFloat(res.rating).toFixed(1);
-      _refreshViewsAfterDoubanFill(b.title);
-      showDoubanResultPopup({
-        title: `✅ 已自动填入豆瓣 ${scoreStr} 分`,
-        badge: res.matchedBy === "isbn" ? "ISBN 精准匹配" : "书名匹配",
-        meta: _formatDoubanMetaSummary(b, res),
-        variant: "match",
-        bookTitle: b.title,
-        autoResult: res,
-        durationMs: 7000
-      });
-      return;
-    }
-
-    if (outcome === "no_rating") {
-      _refreshViewsAfterDoubanFill(b.title);
-      showDoubanResultPopup({
-        title: "🚫 已自动标为豆瓣暂无评分",
-        badge: res.matchedBy === "isbn" ? "ISBN 精准匹配" : "书名匹配",
-        meta: _formatDoubanMetaSummary(b, res),
-        variant: "warn",
-        bookTitle: b.title,
-        autoResult: res,
-        durationMs: 7000
-      });
-      return;
-    }
-
-    // 云端查分受限或未匹配：按 ISBN 优先规则无缝回退跳转豆瓣（仅无 ISBN 或 ISBN 确认查无时才用书名）
-    const preferTitle = !hasIsbn || Boolean(res && res.isbnNotFound);
-    const fallbackTip = (res && res.isbnNotFound && hasIsbn)
-      ? "ISBN 在豆瓣查无结果，已改用书名打开豆瓣"
-      : (res && res.status === "blocked")
-        ? `豆瓣暂限制云端查分，已用${preferTitle ? "书名" : " ISBN "}打开豆瓣`
-        : `未自动匹配到豆瓣评分，已用${preferTitle ? "书名" : " ISBN "}打开豆瓣`;
-    showToast(fallbackTip);
-    _savePendingDouban({ title, ts: Date.now(), left: false });
-    openBookInDouban(encodeURIComponent(title), { preferTitle });
-  } finally {
-    _doubanLookupInFlight = false;
-  }
+  // 单本「📱 查豆瓣评分」直接按 ISBN 优先跳转豆瓣，切回本页后自动弹出豆瓣快捷打分窗
+  _savePendingDouban({ title, ts: Date.now(), left: false });
+  openBookInDouban(encodeURIComponent(title));
 }
 
 function stopBatchDoubanLookup() {
@@ -1360,6 +1323,8 @@ async function startBatchDoubanLookup() {
 
   let doneCount = 0;
   let matchedCount = 0;
+  let isbnExactCount = 0;
+  let nonExactCount = 0;
   let noRatingCount = 0;
   let skippedCount = 0;
   let consecutiveBlocked = 0;
@@ -1375,7 +1340,7 @@ async function startBatchDoubanLookup() {
         : `🔍 批量查豆瓣 (${doneCount}/${total})`;
     }
     if (statsEl) {
-      statsEl.textContent = `✅ 已填评分 ${matchedCount} · 🚫 暂无评分 ${noRatingCount} · ⏭️ 未匹配 ${skippedCount}`;
+      statsEl.textContent = `✅ 已填 ${matchedCount}（ISBN精准 ${isbnExactCount} · 书名匹配 ${nonExactCount}）· 🚫 暂无评分 ${noRatingCount} · ⏭️ 未匹配 ${skippedCount}`;
     }
   };
 
@@ -1391,9 +1356,13 @@ async function startBatchDoubanLookup() {
       const outcome = _applyDoubanLookupToBook(b, res);
       if (outcome === "matched") {
         matchedCount++;
+        const isIsbnExact = res.matchedBy === "isbn";
+        if (isIsbnExact) isbnExactCount++;
+        else nonExactCount++;
         consecutiveBlocked = 0;
         if (lastEl) {
-          lastEl.textContent = `最新填入：${parseFloat(res.rating).toFixed(1)} 分 · ${_formatDoubanMetaSummary(b, res)}`;
+          const matchBadge = isIsbnExact ? "[ISBN精准匹配]" : "[非精准·书名匹配（紫色标识）]";
+          lastEl.textContent = `最新填入：${parseFloat(res.rating).toFixed(1)} 分 ${matchBadge} · ${_formatDoubanMetaSummary(b, res)}`;
           lastEl.classList.remove("hidden");
         }
         renderShelf();
@@ -1401,7 +1370,8 @@ async function startBatchDoubanLookup() {
         noRatingCount++;
         consecutiveBlocked = 0;
         if (lastEl) {
-          lastEl.textContent = `最新标记：暂无评分 · ${_formatDoubanMetaSummary(b, res)}`;
+          const matchBadge = res.matchedBy === "isbn" ? "[ISBN精准]" : "[书名匹配]";
+          lastEl.textContent = `最新标记：暂无评分 ${matchBadge} · ${_formatDoubanMetaSummary(b, res)}`;
           lastEl.classList.remove("hidden");
         }
         renderShelf();
@@ -1426,7 +1396,7 @@ async function startBatchDoubanLookup() {
   } finally {
     _batchDoubanRunning = false;
     if (bar) bar.classList.add("hidden");
-    if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = "🔍 查豆瓣"; }
+    if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = "🔍 批量查豆瓣"; }
     if (stopBtn) { stopBtn.disabled = false; stopBtn.textContent = "停止"; }
     renderShelf();
     const aiBox = document.getElementById("aiHelperBox");
@@ -1437,7 +1407,7 @@ async function startBatchDoubanLookup() {
       : _batchDoubanStopRequested
         ? "⏹️ 已停止批量查豆瓣"
         : "✅ 批量查豆瓣完成";
-    const summaryMeta = `共处理 ${doneCount}/${total} 本：自动填入 ${matchedCount} 本评分 · 标为暂无评分 ${noRatingCount} 本 · 未匹配/跳过 ${skippedCount} 本${stoppedByBlock ? "（可稍后再点继续）" : ""}`;
+    const summaryMeta = `共处理 ${doneCount}/${total} 本：填入 ${matchedCount} 本（ISBN精准 ${isbnExactCount} · 非精准紫色标 ${nonExactCount}）· 暂无评分 ${noRatingCount} 本 · 未匹配 ${skippedCount} 本${stoppedByBlock ? "（可稍后再点继续）" : ""}`;
     showDoubanResultPopup({
       title: summaryTitle,
       badge: `${doneCount}/${total} 本`,
@@ -4501,11 +4471,14 @@ function saveBookEditModal() {
   const rawDouban = document.getElementById("editBookDouban").value.trim();
   if (isDbNoneChecked) {
     bookEdits[newTitle].douban = DOUBAN_NO_RATING;
+    bookEdits[newTitle].doubanMatchType = "manual";
   } else if (rawDouban === "") {
     bookEdits[newTitle].douban = "";
+    delete bookEdits[newTitle].doubanMatchType;
   } else {
     const dNum = Math.min(10, Math.max(0, Number(rawDouban)));
     bookEdits[newTitle].douban = isNaN(dNum) ? "" : dNum.toFixed(1);
+    bookEdits[newTitle].doubanMatchType = isNaN(dNum) ? "" : "manual";
   }
   const rawProg = document.getElementById("editBookProgress").value.trim();
   if (newStatus === "读完") {
@@ -4905,22 +4878,27 @@ function setShelfScoreFilter(val) {
 function renderShelfScoreFilterBar(statusBooks) {
   const box = document.getElementById("shelfScoreFilterBar");
   if (!box) return;
-  let manualCnt = 0;
   let autoCnt = 0;
   let unratedCnt = 0;
+  let missingDoubanCnt = 0;
   (statusBooks || []).forEach((b) => {
     const cat = getBookMyScoreCategory(b);
-    if (cat === "manual") manualCnt++;
-    else if (cat === "weread") autoCnt++;
+    if (cat === "weread") autoCnt++;
     else if (cat === "unrated") unratedCnt++;
+    if (isMissingDouban(bookEdits[b.title]?.douban)) missingDoubanCnt++;
   });
+  if (currentShelfScoreFilter === "manual" || (currentShelfScoreFilter === "weread" && autoCnt === 0)) {
+    currentShelfScoreFilter = "ALL";
+  }
   const items = [
-    { key: "ALL", label: "全部" },
-    { key: "manual", label: `✍️ 手动 (${manualCnt})` },
-    { key: "weread", label: `🤖 微信自动 (${autoCnt})` },
-    { key: "unrated", label: `☆ 未评分 (${unratedCnt})` }
+    { key: "ALL", label: "全部" }
   ];
-  box.innerHTML = `<span class="shelf-score-filter-lbl">评分：</span>` + items.map((it) => `
+  if (autoCnt > 0) {
+    items.push({ key: "weread", label: `🤖 导入自动评分 (${autoCnt})` });
+  }
+  items.push({ key: "unrated", label: `☆ 未评分 (${unratedCnt})` });
+  items.push({ key: "missingDouban", label: `☆ 缺豆瓣 (${missingDoubanCnt})` });
+  box.innerHTML = `<span class="shelf-score-filter-lbl">筛选：</span>` + items.map((it) => `
     <button type="button" class="shelf-score-filter-pill ${currentShelfScoreFilter === it.key ? "active" : ""}" onclick="setShelfScoreFilter('${it.key}')" aria-pressed="${currentShelfScoreFilter === it.key ? "true" : "false"}">${it.label}</button>
   `).join("");
 }
@@ -5121,8 +5099,9 @@ function openQuickScoreDialog(encodedTitle, field = "myScore", options = {}) {
     doubanAutoBtn.textContent = "🔍 自动查分";
   }
 
+  const isNonExactDouban = isDouban && hasValidDoubanScore(curVal) && edit.doubanMatchType === "title";
   const submitBtn = document.getElementById("quickScoreSubmitBtn");
-  if (submitBtn) submitBtn.textContent = isAutoWeRead ? "确认并保存" : "保存评分";
+  if (submitBtn) submitBtn.textContent = (isAutoWeRead || isNonExactDouban) ? "确认并保存" : "保存评分";
 
   const clrBtn = document.getElementById("quickScoreClearBtn");
   if (clrBtn) clrBtn.classList.toggle("hidden", !curVal);
@@ -5131,7 +5110,9 @@ function openQuickScoreDialog(encodedTitle, field = "myScore", options = {}) {
   if (section) section.classList.remove("is-dragging");
 
   if (isAutoWeRead) {
-    _setQuickScoreHint("🤖 微信自动换算分（推荐 8 / 一般 6 / 不行 4），微调或直接确认即转为手动评分");
+    _setQuickScoreHint("🤖 导入自动评分（推荐 8 / 一般 6 / 不行 4），微调或直接确认即转为手动评分");
+  } else if (isNonExactDouban && !options.autoResult) {
+    _setQuickScoreHint("🟣 非 ISBN 精准匹配（按书名查得），建议核对后点「确认并保存」转为精准状态", "douban-non-exact");
   } else if (isDbNone && !options.autoResult) {
     _setQuickScoreHint("🚫 当前已标为「豆瓣暂无评分」，可重新自动查分或滑动/输入新分值", "douban-warn");
   } else {
@@ -5237,6 +5218,9 @@ function _applyQuickScoreValue(valStr) {
   bookEdits[title][field] = valStr;
   if (field === "myScore") {
     bookEdits[title].myScoreSource = valStr === "" ? "cleared" : "manual";
+  } else if (field === "douban") {
+    if (valStr === "") delete bookEdits[title].doubanMatchType;
+    else bookEdits[title].doubanMatchType = "manual";
   }
   b.updatedAt = nowStamp();
   [b.title, b.origTitle].forEach((k) => {
@@ -5305,11 +5289,12 @@ function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
 
   const doubanIsNone = isDoubanNoRating(edit.douban);
   const doubanHasNum = hasValidDoubanScore(edit.douban);
+  const doubanNonExact = doubanHasNum && edit.doubanMatchType === "title";
   const doubanBtn = doubanHasNum
-    ? `<button type="button" class="book-douban-chip" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" title="点击快速修改豆瓣评分">豆瓣 <b>${escapeHtml(edit.douban)}</b> ${renderStarsHtml(edit.douban, 13)}</button>`
+    ? `<button type="button" class="book-douban-chip ${doubanNonExact ? "non-exact" : ""}" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" title="${doubanNonExact ? "非 ISBN 精准匹配（按书名查得），建议点击核对确认" : "点击快速修改豆瓣评分"}">豆瓣 <b>${escapeHtml(edit.douban)}</b> ${renderStarsHtml(edit.douban, 13)}</button>`
     : doubanIsNone
-      ? `<button type="button" class="book-douban-chip no-rating" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" title="已标为豆瓣暂无评分，点击可重新自动查分或修改">豆瓣 暂无评分</button>`
-      : `<button type="button" class="book-douban-lookup-btn" onclick="event.stopPropagation(); openDoubanAndAutoEdit('${escAttr(b.title)}')" title="优先按 ISBN 自动查豆瓣评分，失败则跳转豆瓣搜索">📱 查豆瓣评分</button>`;
+      ? `<button type="button" class="book-douban-chip no-rating" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" title="已标为豆瓣暂无评分，点击可重新查分或修改">豆瓣 暂无评分</button>`
+      : `<button type="button" class="book-douban-lookup-btn" onclick="event.stopPropagation(); openDoubanAndAutoEdit('${escAttr(b.title)}')" title="优先按 ISBN 直接跳转豆瓣查分，返回自动弹打分窗">📱 查豆瓣评分</button>`;
 
   return `
     <div class="book-flex">
@@ -5334,7 +5319,7 @@ function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
       <span class="muted" style="font-size: 11.5px; white-space: nowrap;">✏️ ${noteCount} 划线 · 💭 ${thoughtCount} 想法</span>
     </div>
     <div class="book-card-actions">
-      <button type="button" class="book-weread-btn" onclick="event.stopPropagation(); openBookInWeRead('${escAttr(b.title)}')">📱 微信读书</button>
+      <button type="button" class="book-weread-btn" onclick="event.stopPropagation(); openBookInWeRead('${escAttr(b.title)}')">📱 原文直达</button>
       <span class="muted" style="font-size: 11.5px;">查看详情 ›</span>
     </div>
   `;
@@ -5354,12 +5339,12 @@ function renderShelf() {
 
   const kw = (document.getElementById("shelfSearch")?.value || "").trim().toLowerCase();
   renderSortBar("shelfSortBar", "shelf", [
-    { field: "date", label: "时间", defaultDir: "desc" },
+    { field: "date", label: "阅读日期", defaultDir: "desc" },
     { field: "updatedAt", label: "编辑时间", defaultDir: "desc" },
-    { field: "duration", label: "时长", defaultDir: "desc" },
+    { field: "duration", label: "阅读时长", defaultDir: "desc" },
     { field: "notes", label: "笔记数", defaultDir: "desc" },
     { field: "words", label: "字数", defaultDir: "desc" },
-    { field: "douban", label: "豆瓣", defaultDir: "desc" },
+    { field: "douban", label: "豆瓣评分", defaultDir: "desc" },
     { field: "myScore", label: "我的评分", defaultDir: "desc" },
     { field: "title", label: "书名", defaultDir: "asc" }
   ]);
@@ -5368,8 +5353,8 @@ function renderShelf() {
   const sortMul = shelfSortPref.dir === "asc" ? 1 : -1;
   const sortBtn = document.getElementById("shelfSortToggleBtn");
   if (sortBtn) {
-    const labelMap = { date: "时间", updatedAt: "编辑时间", duration: "时长", notes: "笔记数", words: "字数", douban: "豆瓣", myScore: "评分", title: "书名" };
-    sortBtn.innerHTML = renderSortTriggerHtml(labelMap[sortBy] || "时间", shelfSortPref.dir, currentShelfScoreFilter !== "ALL");
+    const labelMap = { date: "阅读日期", updatedAt: "编辑时间", duration: "阅读时长", notes: "笔记数", words: "字数", douban: "豆瓣评分", myScore: "我的评分", title: "书名" };
+    sortBtn.innerHTML = renderSortTriggerHtml(labelMap[sortBy] || "阅读日期", shelfSortPref.dir, currentShelfScoreFilter !== "ALL");
   }
 
   const noteCountMap = {};
@@ -5394,7 +5379,9 @@ function renderShelf() {
   renderShelfScoreFilterBar(statusFiltered);
 
   const filtered = statusFiltered.filter((b) => {
-    if (currentShelfScoreFilter !== "ALL") {
+    if (currentShelfScoreFilter === "missingDouban") {
+      if (!isMissingDouban(bookEdits[b.title]?.douban)) return false;
+    } else if (currentShelfScoreFilter !== "ALL") {
       if (getBookMyScoreCategory(b) !== currentShelfScoreFilter) return false;
     }
     if (kw) {
@@ -5432,7 +5419,7 @@ function renderShelf() {
     if (/^\d{4}$/.test(y) && m !== "ALL") timeTxt = `${y}年${Number(m)}月`;
     else if (/^\d{4}$/.test(y)) timeTxt = `${y}年`;
     const stMap = { ALL: "", "读完": "已读完", "在读": "在读中", "弃读": "已弃读" };
-    const scMap = { ALL: "", manual: "手动已评", weread: "微信自动评", unrated: "未评分" };
+    const scMap = { ALL: "", weread: "导入自动评分", unrated: "未评分", missingDouban: "缺豆瓣评分" };
     const parts = [timeTxt, stMap[st], scMap[currentShelfScoreFilter], `${filtered.length} 本`].filter(Boolean);
     countEl.textContent = parts.join(" · ");
   }
@@ -5517,28 +5504,29 @@ function openBookDetail(title, returnCtx = null) {
   const isAutoScore = hasMyScore && edit.myScoreSource === "weread";
   const doubanHasNum = hasValidDoubanScore(edit.douban);
   const doubanIsNone = isDoubanNoRating(edit.douban);
+  const doubanNonExact = doubanHasNum && edit.doubanMatchType === "title";
   let scoreMain = "";
   let scoreSub = "";
   let scoreTileClick = "";
   if (rateable) {
     scoreMain = hasMyScore
-      ? `${isAutoScore ? "微信评" : "我的"} ${Number(edit.myScore).toFixed(1)} ${renderStarsHtml(edit.myScore, 13)}`
+      ? `${isAutoScore ? "导入评" : "我的"} ${Number(edit.myScore).toFixed(1)} ${renderStarsHtml(edit.myScore, 13)}`
       : "＋ 评我的分";
     scoreSub = doubanHasNum
-      ? `<span onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="text-decoration:underline;text-underline-offset:2px;cursor:pointer;" title="点击快速修改豆瓣评分">豆瓣 ${escapeHtml(edit.douban)} ${renderStarsHtml(edit.douban, 11)}</span>`
+      ? `<span class="${doubanNonExact ? "detail-douban-non-exact" : ""}" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="text-decoration:underline;text-underline-offset:2px;cursor:pointer;" title="${doubanNonExact ? "非 ISBN 精准匹配（按书名查得），点击核对确认" : "点击快速修改豆瓣评分"}">豆瓣 ${escapeHtml(edit.douban)}${doubanNonExact ? "(书名匹配)" : ""} ${renderStarsHtml(edit.douban, 11)}</span>`
       : doubanIsNone
         ? `<span onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="text-decoration:underline;text-underline-offset:2px;cursor:pointer;" title="已标为豆瓣暂无评分，点击可重新查分或修改">豆瓣 暂无评分</span>`
         : `<span onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="text-decoration:underline;text-underline-offset:2px;cursor:pointer;">点此填豆瓣分</span>`;
     scoreTileClick = `onclick="openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" style="cursor:pointer;"`;
   } else {
     scoreMain = doubanHasNum
-      ? `豆瓣 ${escapeHtml(edit.douban)} ${renderStarsHtml(edit.douban, 13)}`
+      ? `<span class="${doubanNonExact ? "detail-douban-non-exact" : ""}">豆瓣 ${escapeHtml(edit.douban)} ${renderStarsHtml(edit.douban, 13)}</span>`
       : doubanIsNone
         ? "豆瓣 暂无评分"
         : "未填豆瓣分";
     scoreSub = (doubanHasNum || doubanIsNone)
-      ? (b.wereadRating ? `微信推荐 ${escapeHtml(b.wereadRating)} · 点此改分` : "点此修改或重查 · 读完/弃读可评我的分")
-      : "点此自动查分或输入豆瓣分";
+      ? (doubanNonExact ? "非 ISBN 精准匹配 · 点此核对确认" : (b.wereadRating ? `微信推荐 ${escapeHtml(b.wereadRating)} · 点此改分` : "点此修改或重查 · 读完/弃读可评我的分"))
+      : "点此输入豆瓣分";
     scoreTileClick = `onclick="openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="cursor:pointer;"`;
   }
 
@@ -5559,7 +5547,7 @@ function openBookDetail(title, returnCtx = null) {
         <div class="muted" style="margin-top: 3px; font-size: 12px;">${dateDetailParts.join(" · ")}</div>
         <div class="row" style="gap: 6px; margin-top: 10px; flex-wrap: wrap;">
           ${detailFinishBtnHtml}
-          <button type="button" class="book-weread-btn" style="min-height: 32px;" onclick="openBookInWeRead('${escAttr(b.title)}')">📱 微信读书</button>
+          <button type="button" class="book-weread-btn" style="min-height: 32px;" onclick="openBookInWeRead('${escAttr(b.title)}')">📱 原文直达</button>
           ${detailDoubanBtnHtml}
         </div>
       </div>
@@ -6142,14 +6130,14 @@ function updateBookStats() {
         if (monthSec > 0) {
           displayHours = monthSec / 3600;
           displayDailyMins = (monthSec / 60) / days;
-          dailyLabel = monthReadDays > 0 ? `官方·读${monthReadDays}天 日均` : "官方统计 日均";
+          dailyLabel = monthReadDays > 0 ? `读${monthReadDays}天 日均` : "日均";
         }
       } else if (Number(yStat.totalReadTime || 0) > 0) {
         displayHours = Number(yStat.totalReadTime) / 3600;
         displayDailyMins = Number(yStat.dayAverageReadTime || 0) > 0
           ? Number(yStat.dayAverageReadTime) / 60
           : (Number(yStat.totalReadTime) / 60) / days;
-        dailyLabel = yStat.readDays ? `官方·读${yStat.readDays}天 日均` : "官方统计 日均";
+        dailyLabel = yStat.readDays ? `读${yStat.readDays}天 日均` : "日均";
       }
     } else if (y === "ALL" && officialStats.overall && Number(officialStats.overall.totalReadTime || 0) > 0) {
       const ov = officialStats.overall;
@@ -6160,7 +6148,7 @@ function updateBookStats() {
       } else if (ovDays > 0) {
         displayDailyMins = (Number(ov.totalReadTime) / 60) / ovDays;
       }
-      dailyLabel = ovDays > 0 ? `官方累计读${ovDays}天 日均` : "官方累计 日均";
+      dailyLabel = ovDays > 0 ? `累计读${ovDays}天 日均` : "日均";
     }
   }
 
@@ -8067,22 +8055,12 @@ function renderZettelBox() {
 
   lastFilteredZettelIds = sorted.map((c) => c.id);
   const activeFilterBanner = document.getElementById("zettelActiveFilterBanner");
-  const activeFilterText = document.getElementById("zettelActiveFilterText");
-  const hasActiveFilter = curFilter !== "all" || tokens.length > 0;
-  if (activeFilterBanner && activeFilterText) {
-    activeFilterBanner.classList.toggle("hidden", !hasActiveFilter);
-    if (hasActiveFilter) {
-      const parts = [];
-      if (curFilter !== "all") parts.push(filterMetaMap[curFilter] || curFilter);
-      if (tokens.length > 0) parts.push(`搜索“${kw}”`);
-      activeFilterText.textContent = `当前筛选：${parts.join(" · ")}（共 ${sorted.length} 张）`;
-    }
+  if (activeFilterBanner) {
+    activeFilterBanner.classList.add("hidden");
   }
   const batchMocBtn = document.getElementById("zettelBatchMocBtn");
   if (batchMocBtn) {
-    const showBatchMoc = hasActiveFilter && sorted.length >= 2;
-    batchMocBtn.classList.toggle("hidden", !showBatchMoc);
-    if (showBatchMoc) batchMocBtn.textContent = `🗺️ 归纳当前 ${sorted.length} 张为主题卡`;
+    batchMocBtn.classList.add("hidden");
   }
 
   const box = document.getElementById("zettelList");
@@ -9117,7 +9095,7 @@ let graphSelectedId = "";
 let graphLocalCenterId = "";
 let graphLocalDepth = 1;
 let graphSearchKw = "";
-let graphCam = { x: 0, y: 0, scale: 1 };
+let graphCam = { x: 0, y: 0, scale: 1, angle: 0 };
 let graphViewSize = { w: 660, h: 460 };
 let graphLastTapTime = 0;
 let graphLastTouchTime = 0;
@@ -9152,17 +9130,62 @@ function resizeGraphCanvas() {
 }
 
 function worldToScreen(wx, wy) {
+  const dx = (wx - graphCam.x) * graphCam.scale;
+  const dy = (wy - graphCam.y) * graphCam.scale;
+  const ang = graphCam.angle || 0;
+  if (!ang) {
+    return {
+      x: dx + graphViewSize.w / 2,
+      y: dy + graphViewSize.h / 2
+    };
+  }
+  const c = Math.cos(ang);
+  const s = Math.sin(ang);
   return {
-    x: (wx - graphCam.x) * graphCam.scale + graphViewSize.w / 2,
-    y: (wy - graphCam.y) * graphCam.scale + graphViewSize.h / 2
+    x: dx * c - dy * s + graphViewSize.w / 2,
+    y: dx * s + dy * c + graphViewSize.h / 2
   };
 }
 
 function screenToWorld(sx, sy) {
+  const vx = sx - graphViewSize.w / 2;
+  const vy = sy - graphViewSize.h / 2;
+  const ang = graphCam.angle || 0;
+  if (!ang) {
+    return {
+      x: vx / graphCam.scale + graphCam.x,
+      y: vy / graphCam.scale + graphCam.y
+    };
+  }
+  const c = Math.cos(-ang);
+  const s = Math.sin(-ang);
   return {
-    x: (sx - graphViewSize.w / 2) / graphCam.scale + graphCam.x,
-    y: (sy - graphViewSize.h / 2) / graphCam.scale + graphCam.y
+    x: (vx * c - vy * s) / graphCam.scale + graphCam.x,
+    y: (vx * s + vy * c) / graphCam.scale + graphCam.y
   };
+}
+
+function syncGraphAngleBtn() {
+  const btn = document.getElementById("graphResetAngleBtn");
+  if (!btn) return;
+  const rawDeg = ((Math.round(((graphCam.angle || 0) * 180) / Math.PI) % 360) + 360) % 360;
+  const isRotated = rawDeg !== 0 && rawDeg !== 360;
+  btn.classList.toggle("hidden", !isRotated);
+  if (isRotated) {
+    btn.textContent = `${rawDeg}°`;
+  }
+}
+
+function rotateGraphBy(deltaRad) {
+  graphCam.angle = (graphCam.angle || 0) + (deltaRad || 0);
+  syncGraphAngleBtn();
+  drawZettelGraph();
+}
+
+function resetGraphAngle() {
+  graphCam.angle = 0;
+  syncGraphAngleBtn();
+  drawZettelGraph();
 }
 
 function buildGraphData() {
@@ -9413,10 +9436,11 @@ function buildGraphData() {
   return { nodes, edges: finalEdges };
 }
 
-function fitGraphToView() {
+function fitGraphToView(resetAngle = false) {
   resizeGraphCanvas();
   if (!graphNodes.length) {
-    graphCam = { x: 0, y: 0, scale: 1 };
+    graphCam = { x: 0, y: 0, scale: 1, angle: resetAngle ? 0 : (graphCam.angle || 0) };
+    syncGraphAngleBtn();
     drawZettelGraph();
     return;
   }
@@ -9436,6 +9460,8 @@ function fitGraphToView() {
   graphCam.x = (minX + maxX) / 2;
   graphCam.y = (minY + maxY) / 2;
   graphCam.scale = Math.max(0.28, Math.min(1.45, Math.min(sx, sy)));
+  if (resetAngle) graphCam.angle = 0;
+  syncGraphAngleBtn();
   drawZettelGraph();
 }
 
@@ -9729,7 +9755,7 @@ function renderGraphNodeCard() {
     <div class="between" style="margin-top: 8px; gap: 6px;">
       <div class="row" style="gap: 6px;">
         <button type="button" style="padding: 5px 10px; font-size: 12px; background: #0f766e; color: #fff; border: none;" onclick="event.stopPropagation(); editGraphNodeInPlace('${escAttr(n.id)}')">✏️ 原地编辑</button>
-        <button type="button" style="padding: 5px 10px; font-size: 12px; background: ${isLocalThis ? "#d97706" : "rgba(148,163,184,0.22)"}; color: inherit; border: 1px solid rgba(148,163,184,0.35);" onclick="event.stopPropagation(); toggleGraphLocalForNode('${escAttr(n.id)}')">${isLocalThis ? "🌐 返回全局" : "🔍 局部图谱"}</button>
+        <button type="button" style="padding: 5px 10px; font-size: 12px; background: ${isLocalThis ? "#d97706" : "rgba(148,163,184,0.22)"}; color: inherit; border: 1px solid rgba(148,163,184,0.35);" onclick="event.stopPropagation(); toggleGraphLocalForNode('${escAttr(n.id)}')">${isLocalThis ? "🌐 返回全图" : "🎯 聚焦关联"}</button>
       </div>
       <span style="font-size: 11px; opacity: 0.7; flex-shrink: 0;">点此看详情 ›</span>
     </div>
@@ -10089,9 +10115,14 @@ function updateGraphLocalBanner() {
   const z = zettelCards.find((x) => x.id === graphLocalCenterId);
   const m = mocCards.find((x) => x.id === graphLocalCenterId);
   const n = notes.find((x) => x.id === graphLocalCenterId);
-  const label = z ? `${z.code} ${(z.title || "").slice(0, 8)}` : (m ? m.title.slice(0, 8) : (n ? `《${n.book.slice(0, 6)}》` : "局部"));
-  if (textEl) textEl.textContent = `局部：${label}`;
-  if (depthBtn) depthBtn.textContent = `${graphLocalDepth} 跳`;
+  const label = z ? `${z.code} ${(z.title || "").slice(0, 8)}` : (m ? m.title.slice(0, 8) : (n ? `《${n.book.slice(0, 6)}》` : "当前节点"));
+  if (textEl) textEl.textContent = `🎯 聚焦「${label}」`;
+  if (depthBtn) {
+    depthBtn.textContent = graphLocalDepth === 1 ? "仅看直接相连" : "扩大一层延伸";
+    depthBtn.title = graphLocalDepth === 1
+      ? "当前只显示与该卡直接相连的卡片；点击可再往外扩展一层间接关联"
+      : "当前已向外多扩展一层间接关联；点击切回仅看直接相连";
+  }
   banner.classList.remove("hidden");
 }
 
@@ -10108,7 +10139,9 @@ function toggleGraphTheme() {
   graphDarkTheme = !graphDarkTheme;
   const wrap = document.getElementById("graphCanvasWrap");
   const btn = document.getElementById("graphThemeBtn");
+  const stat = document.getElementById("graphStatsText");
   if (wrap) wrap.classList.toggle("graph-light", !graphDarkTheme);
+  if (stat) stat.classList.toggle("graph-light", !graphDarkTheme);
   if (btn) btn.textContent = graphDarkTheme ? "☀️" : "🌙";
   drawZettelGraph();
 }
@@ -10116,11 +10149,16 @@ function toggleGraphTheme() {
 function toggleGraphFullscreen(force) {
   const wrap = document.getElementById("graphCanvasWrap");
   const btn = document.getElementById("graphFsBtn");
+  const stat = document.getElementById("graphStatsText");
   if (!wrap) return;
   const next = force !== undefined ? force : !graphFullscreen;
   if (next === graphFullscreen) return;
   graphFullscreen = next;
   wrap.classList.toggle("graph-fullscreen", graphFullscreen);
+  if (stat) {
+    stat.classList.toggle("in-fullscreen", graphFullscreen);
+    stat.classList.toggle("graph-light", !graphDarkTheme);
+  }
   if (btn) btn.textContent = graphFullscreen ? "✕ 退出" : "⛶ 全屏";
   document.body.style.overflow = graphFullscreen ? "hidden" : "";
   if (graphFullscreen) {
@@ -10251,9 +10289,13 @@ function renderZettelGraph(relayout = false) {
       return { x: clientX - rect.left, y: clientY - rect.top };
     };
 
-    // 鼠标交互（滚轮缩放、拖拽节点、拖拽平移画布）
+    // 鼠标交互（滚轮缩放、Shift+滚轮旋转视图、拖拽节点、拖拽平移画布）
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
+      if (e.shiftKey) {
+        rotateGraphBy((e.deltaY > 0 ? 1 : -1) * 0.14);
+        return;
+      }
       const p = getLocalPos(e.clientX, e.clientY);
       const factor = e.deltaY < 0 ? 1.15 : 0.87;
       zoomGraphBy(factor, p.x, p.y);
@@ -10287,8 +10329,12 @@ function renderZettelGraph(relayout = false) {
         graphDraggingNode.y = wPos.y;
         drawZettelGraph();
       } else if (graphPanning && graphPanStart) {
-        graphCam.x = graphPanStart.camX - (p.x - graphPanStart.sx) / graphCam.scale;
-        graphCam.y = graphPanStart.camY - (p.y - graphPanStart.sy) / graphCam.scale;
+        const dsx = p.x - graphPanStart.sx;
+        const dsy = p.y - graphPanStart.sy;
+        const c = Math.cos(-(graphCam.angle || 0));
+        const s = Math.sin(-(graphCam.angle || 0));
+        graphCam.x = graphPanStart.camX - (dsx * c - dsy * s) / graphCam.scale;
+        graphCam.y = graphPanStart.camY - (dsx * s + dsy * c) / graphCam.scale;
         drawZettelGraph();
       }
     });
@@ -10318,7 +10364,7 @@ function renderZettelGraph(relayout = false) {
       graphPanStart = null;
     });
 
-    // 移动端触摸交互（单指点选/双击/拖节点/拖画布 + 双指捏合缩放）
+    // 移动端触摸交互（单指点选/双击/拖节点/拖画布 + 双指捏合缩放与无极旋转，文字始终为正）
     canvas.addEventListener("touchstart", (e) => {
       graphLastTouchTime = Date.now();
       if (e.touches.length === 2) {
@@ -10331,6 +10377,8 @@ function renderZettelGraph(relayout = false) {
         const midY = (p1.y + p2.y) / 2;
         graphPinchStart = {
           dist: Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y)),
+          angle: Math.atan2(p2.y - p1.y, p2.x - p1.x),
+          camAngle: graphCam.angle || 0,
           scale: graphCam.scale,
           midWorld: screenToWorld(midX, midY)
         };
@@ -10359,12 +10407,20 @@ function renderZettelGraph(relayout = false) {
         const p1 = getLocalPos(e.touches[0].clientX, e.touches[0].clientY);
         const p2 = getLocalPos(e.touches[1].clientX, e.touches[1].clientY);
         const dist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+        const curTouchAngle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
         const midX = (p1.x + p2.x) / 2;
         const midY = (p1.y + p2.y) / 2;
         const newScale = Math.max(0.22, Math.min(3.5, graphPinchStart.scale * (dist / graphPinchStart.dist)));
+        const newAngle = graphPinchStart.camAngle + (curTouchAngle - graphPinchStart.angle);
         graphCam.scale = newScale;
-        graphCam.x = graphPinchStart.midWorld.x - (midX - graphViewSize.w / 2) / newScale;
-        graphCam.y = graphPinchStart.midWorld.y - (midY - graphViewSize.h / 2) / newScale;
+        graphCam.angle = newAngle;
+        const vx = midX - graphViewSize.w / 2;
+        const vy = midY - graphViewSize.h / 2;
+        const c = Math.cos(-newAngle);
+        const s = Math.sin(-newAngle);
+        graphCam.x = graphPinchStart.midWorld.x - (vx * c - vy * s) / newScale;
+        graphCam.y = graphPinchStart.midWorld.y - (vx * s + vy * c) / newScale;
+        syncGraphAngleBtn();
         drawZettelGraph();
         return;
       }
@@ -10380,8 +10436,12 @@ function renderZettelGraph(relayout = false) {
           graphDraggingNode.y = wPos.y;
           drawZettelGraph();
         } else if (graphPanning && graphPanStart) {
-          graphCam.x = graphPanStart.camX - (p.x - graphPanStart.sx) / graphCam.scale;
-          graphCam.y = graphPanStart.camY - (p.y - graphPanStart.sy) / graphCam.scale;
+          const dsx = p.x - graphPanStart.sx;
+          const dsy = p.y - graphPanStart.sy;
+          const c = Math.cos(-(graphCam.angle || 0));
+          const s = Math.sin(-(graphCam.angle || 0));
+          graphCam.x = graphPanStart.camX - (dsx * c - dsy * s) / graphCam.scale;
+          graphCam.y = graphPanStart.camY - (dsx * s + dsy * c) / graphCam.scale;
           drawZettelGraph();
         }
       }
@@ -11264,8 +11324,10 @@ function updateVaultOverviewCount() {
 }
 
 function selectLitTagFilter(val) {
+  let decoded = val || "ALL";
+  try { decoded = decodeURIComponent(decoded); } catch (_) {}
   const sel = document.getElementById("vaultTagFilter");
-  if (sel) sel.value = val || "ALL";
+  if (sel) sel.value = decoded || "ALL";
   renderVault();
 }
 

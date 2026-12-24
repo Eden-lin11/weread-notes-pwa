@@ -134,7 +134,7 @@
         </div>
         <div class="row" style="gap: 6px; flex-shrink: 0;">
           <button type="button" id="annualResetDateBtn" class="vault-outline-link-btn hidden" onclick="resetDateFilters()">重置筛选</button>
-          <button type="button" id="batchDoubanBtn" class="vault-subtle-btn" onclick="startBatchDoubanLookup()" title="按 ISBN 优先批量自动查询缺失的豆瓣评分并填入">🔍 查豆瓣</button>
+          <button type="button" id="batchDoubanBtn" class="vault-subtle-btn" onclick="startBatchDoubanLookup()" title="按 ISBN 优先批量自动查询缺失的豆瓣评分并填入">🔍 批量查豆瓣</button>
           <button type="button" class="vault-subtle-btn" onclick="toggleAiHelper()" title="使用 AI 批量补全缺失字数与豆瓣评分">🤖 AI补全</button>
         </div>
       </div>
@@ -228,7 +228,6 @@
         <div class="annual-stat-card amber">
           <div class="annual-stat-k">我的均分</div>
           <div class="annual-stat-v" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span id="statAvgScore">-</span><span id="statAvgStars"></span></div>
-          <div class="annual-stat-sub">已读完 / 弃读均分</div>
         </div>
       </div>
 
@@ -405,9 +404,9 @@
         </div>
 
         <div id="graphLocalBanner" class="graph-local-banner hidden">
-          <span id="graphLocalBannerText">局部图谱</span>
-          <button type="button" onclick="toggleGraphLocalDepth()" id="graphLocalDepthBtn">1 跳</button>
-          <button type="button" onclick="exitGraphLocalMode()">✕ 全局</button>
+          <span id="graphLocalBannerText">🎯 聚焦关联</span>
+          <button type="button" onclick="toggleGraphLocalDepth()" id="graphLocalDepthBtn" title="切换仅看直接相连或再往外扩展一层">仅看直接相连</button>
+          <button type="button" onclick="exitGraphLocalMode()">✕ 返回全图</button>
         </div>
 
         <div id="graphSettingsPanel" class="graph-settings-panel hidden">
@@ -444,7 +443,9 @@
         <div class="graph-zoom-controls">
           <button type="button" class="graph-zoom-btn" onclick="zoomGraphBy(1.28)" title="放大">＋</button>
           <button type="button" class="graph-zoom-btn" onclick="zoomGraphBy(0.78)" title="缩小">－</button>
-          <button type="button" class="graph-zoom-btn" onclick="fitGraphToView()" title="自适应居中">⌖</button>
+          <button type="button" class="graph-zoom-btn" onclick="rotateGraphBy(Math.PI / 12)" title="顺时针旋转视图（手机支持双指无极旋转，文字始终为正）">⟳</button>
+          <button type="button" id="graphResetAngleBtn" class="graph-zoom-btn hidden" onclick="resetGraphAngle()" title="恢复正向 0°" style="font-size: 11px; font-weight: 800;">0°</button>
+          <button type="button" class="graph-zoom-btn" onclick="fitGraphToView(true)" title="自适应居中并归零角度">⌖</button>
           <button type="button" class="graph-zoom-btn" onclick="renderZettelGraph(true)" title="重新排布">↻</button>
         </div>
 
@@ -649,13 +650,6 @@
             <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openFeedbackModal()">💬 提建议 / 反馈</button>
             <button type="button" id="settingsCheckUpdateBtn" class="settings-tool-tile" onclick="checkForAppUpdate(true)">🔄 检查新版本</button>
           </div>
-          <details style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 12px; color: #64748b;">
-            <summary style="cursor: pointer; font-weight: 600;">🧪 示例数据与框架体验（导入真实数据后未编辑示例将自动清理）</summary>
-            <div class="row" style="gap: 8px; margin-top: 8px; flex-wrap: wrap;">
-              <button type="button" class="ghost" onclick="seedStarterZettelkasten(false)">🌱 载入预制框架</button>
-              <button type="button" class="ghost" onclick="closeSettingsModal(); loadSampleData()">🧪 载入示例书目</button>
-            </div>
-          </details>
           <details style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 12px; color: #475569;">
             <summary style="cursor: pointer; font-weight: 600;">🛠️ 可视化开发者模式（调按钮 · 改文字 · 写点评 · 导出 AI 修改单）</summary>
             <div class="muted" style="font-size: 11.5px; line-height: 1.55; margin-top: 6px;">
