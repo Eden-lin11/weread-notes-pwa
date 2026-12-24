@@ -789,7 +789,9 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
+const APP_BUILD = "20261224-r8";
 window.APP_VERSION = APP_VERSION;
+window.APP_BUILD = APP_BUILD;
 
 function getAllPurposeTags() {
   if (appPrefs && Array.isArray(appPrefs.notePurposeTags) && appPrefs.notePurposeTags.length) {
@@ -1553,6 +1555,196 @@ async function forceRefreshApp() {
   }
   window.location.reload();
 }
+
+// --- 应用新版本自动检测与更新提醒（version.json + Service Worker 双重检测） ---
+const APP_UPDATE_DISMISS_KEY = "weread_pwa_update_dismissed_build";
+let _appSwRegistration = null;
+let _pendingAppUpdate = null;
+let _appUpdateLastCheckTs = 0;
+let _appUpdateReloading = false;
+let _appUpdateCheckerInited = false;
+
+function _markUpdateAvailableBadge(hasUpdate) {
+  const settingsBtn = document.getElementById("topSettingsBtn");
+  if (settingsBtn) settingsBtn.classList.toggle("has-update-dot", Boolean(hasUpdate));
+  const checkBtn = document.getElementById("settingsCheckUpdateBtn");
+  if (checkBtn) {
+    checkBtn.textContent = hasUpdate ? "🆕 发现新版本 · 点此更新" : "🔄 检查新版本";
+  }
+}
+
+function showAppUpdateBanner(info = {}, forceShow = false) {
+  const version = String(info.version || APP_VERSION).trim();
+  const build = String(info.build || "new").trim();
+  const summary = String(info.summary || "包含最新功能与体验优化，更新后不会丢失任何本地笔记").trim();
+  _pendingAppUpdate = { version, build, summary };
+  _markUpdateAvailableBadge(true);
+
+  if (!forceShow) {
+    try {
+      if (sessionStorage.getItem(APP_UPDATE_DISMISS_KEY) === build) return;
+    } catch (_) {}
+  }
+
+  const banner = document.getElementById("appUpdateBanner");
+  const titleEl = document.getElementById("appUpdateBannerTitle");
+  const subEl = document.getElementById("appUpdateBannerSub");
+  if (!banner) return;
+  if (titleEl) {
+    titleEl.textContent = version !== APP_VERSION
+      ? `✨ 发现新版本 ${version}（当前 ${APP_VERSION}）`
+      : `✨ 发现应用更新（${version}）`;
+  }
+  if (subEl) subEl.textContent = summary;
+  banner.classList.remove("hidden");
+}
+
+function dismissAppUpdateBanner() {
+  const banner = document.getElementById("appUpdateBanner");
+  if (banner) banner.classList.add("hidden");
+  if (_pendingAppUpdate && _pendingAppUpdate.build) {
+    try { sessionStorage.setItem(APP_UPDATE_DISMISS_KEY, _pendingAppUpdate.build); } catch (_) {}
+  }
+}
+
+async function applyAppUpdate() {
+  if (_appUpdateReloading) return;
+  const btn = document.getElementById("appUpdateNowBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "更新中...";
+  }
+  if (typeof showToast === "function") {
+    showToast("🔄 正在更新到最新版本，本地笔记数据完全保留...");
+  }
+  try { sessionStorage.removeItem(APP_UPDATE_DISMISS_KEY); } catch (_) {}
+
+  const waiting = _appSwRegistration && _appSwRegistration.waiting;
+  if (waiting) {
+    _appUpdateReloading = true;
+    try { waiting.postMessage({ type: "SKIP_WAITING" }); } catch (_) {}
+    // 若浏览器未在 1.4 秒内触发 controllerchange，自动兜底清缓存刷新
+    setTimeout(() => {
+      forceRefreshApp();
+    }, 1400);
+    return;
+  }
+  await forceRefreshApp();
+}
+
+async function checkForAppUpdate(manual = false) {
+  const now = Date.now();
+  if (!manual && now - _appUpdateLastCheckTs < 180000) return false;
+  _appUpdateLastCheckTs = now;
+
+  if (manual && typeof showToast === "function") {
+    showToast("🔍 正在检查是否有新版本...");
+  }
+
+  let swHasWaiting = false;
+  if (_appSwRegistration) {
+    try { await _appSwRegistration.update(); } catch (_) {}
+    swHasWaiting = Boolean(_appSwRegistration.waiting);
+  }
+
+  let remote = null;
+  let fetchOk = false;
+  if (typeof navigator === "undefined" || navigator.onLine !== false) {
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
+      const res = await fetch(`./version.json?t=${Date.now()}`, {
+        cache: "no-store",
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data && typeof data === "object" && (data.build || data.version)) {
+          remote = data;
+          fetchOk = true;
+        }
+      }
+    } catch (_) {
+      fetchOk = false;
+    }
+  }
+
+  const versionChanged = Boolean(
+    remote && (
+      (remote.build && String(remote.build) !== APP_BUILD) ||
+      (remote.version && String(remote.version) !== APP_VERSION)
+    )
+  );
+
+  if (versionChanged || swHasWaiting) {
+    if (manual) closeSettingsModal();
+    showAppUpdateBanner(
+      remote || { version: APP_VERSION, build: `sw-${Date.now()}`, summary: "后台已下载好新版应用，点立即更新即可启用" },
+      manual
+    );
+    return true;
+  }
+
+  if (manual) {
+    if (fetchOk) {
+      showToast(`✅ 当前已是最新版本（${APP_VERSION} · ${APP_BUILD}）`);
+    } else {
+      showToast("⚠️ 暂时无法连接服务器检查更新，请稍后再试");
+    }
+  }
+  return false;
+}
+
+function initAppUpdateChecker() {
+  if (_appUpdateCheckerInited) return;
+  _appUpdateCheckerInited = true;
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (_appUpdateReloading) {
+        window.location.reload();
+      }
+    });
+
+    navigator.serviceWorker.register("./sw.js").then((reg) => {
+      _appSwRegistration = reg;
+      const notifyWaiting = () => {
+        checkForAppUpdate(false).then((handled) => {
+          if (!handled && reg.waiting) {
+            showAppUpdateBanner({
+              version: APP_VERSION,
+              build: `sw-waiting`,
+              summary: "新版本已准备就绪，点立即更新即可切换到新版"
+            }, false);
+          }
+        });
+      };
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        notifyWaiting();
+      }
+      reg.addEventListener("updatefound", () => {
+        const installing = reg.installing;
+        if (!installing) return;
+        installing.addEventListener("statechange", () => {
+          if (installing.state === "installed" && navigator.serviceWorker.controller) {
+            notifyWaiting();
+          }
+        });
+      });
+    }).catch(() => {});
+  }
+
+  // 启动 1.5 秒后静默检查一次；切回前台时节流检查；每 15 分钟巡检一次
+  setTimeout(() => { checkForAppUpdate(false); }, 1500);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkForAppUpdate(false);
+  });
+  setInterval(() => {
+    if (document.visibilityState === "visible") checkForAppUpdate(false);
+  }, 15 * 60 * 1000);
+}
+
 function updateEmptyWelcomeCard() {
   const el = document.getElementById("emptyWelcomeCard");
   if (el) el.classList.toggle("hidden", books.length > 0 || notes.length > 0);
@@ -4350,6 +4542,7 @@ function _bindQuickScoreDialogOnce() {
   const dlg = document.getElementById("quickScoreDialog");
   if (!dlg) return;
   _quickScoreDialogBound = true;
+
   if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype)) {
     let pressedOutside = false;
     const isOutside = (e) => {
@@ -4361,15 +4554,82 @@ function _bindQuickScoreDialogOnce() {
       if (pressedOutside && isOutside(e) && dlg.open) dlg.close();
     });
   }
+
+  const slider = document.getElementById("quickScoreSlider");
+  const section = document.getElementById("quickScoreSliderSection");
+  if (slider) {
+    slider.addEventListener("input", onQuickScoreSliderInput);
+    slider.addEventListener("change", onQuickScoreSliderInput);
+    const setDragging = (active) => {
+      if (section) section.classList.toggle("is-dragging", Boolean(active));
+    };
+    slider.addEventListener("pointerdown", () => setDragging(true));
+    slider.addEventListener("touchstart", () => setDragging(true), { passive: true });
+    ["pointerup", "pointercancel", "touchend", "touchcancel", "blur"].forEach((evt) => {
+      slider.addEventListener(evt, () => setDragging(false));
+    });
+  }
 }
 
-function _syncQuickScoreSliderVisual(valNum) {
+function _getQuickScoreMood(num, valid) {
+  if (!valid) return { text: "拖动滑块、点数字或点击上方直接输入", cls: "tier-empty" };
+  if (num >= 9.0) return { text: "力荐 · 值得反复重读", cls: "tier-high" };
+  if (num >= 8.0) return { text: "推荐 · 很有收获", cls: "tier-high" };
+  if (num >= 7.0) return { text: "还行 · 值得一读", cls: "tier-good" };
+  if (num >= 6.0) return { text: "一般 · 褒贬参半", cls: "tier-mid" };
+  return { text: "较差 · 不太推荐", cls: "tier-low" };
+}
+
+function _syncQuickScoreUI(num, valid, source = "input") {
+  const inp = document.getElementById("quickScoreInput");
   const slider = document.getElementById("quickScoreSlider");
-  if (!slider) return;
-  const clamped = isNaN(valNum) ? 8 : Math.min(10, Math.max(4, valNum));
-  slider.value = clamped.toFixed(1);
-  const pct = ((clamped - 4) / 6) * 100;
-  slider.style.setProperty("--pct", `${pct.toFixed(1)}%`);
+  const section = document.getElementById("quickScoreSliderSection");
+  const bubble = document.getElementById("quickScoreBubble");
+  const starFill = document.getElementById("quickScoreStarFill");
+  const moodEl = document.getElementById("quickScoreMoodBadge");
+
+  const displayNum = valid ? Math.round(num * 10) / 10 : NaN;
+  const formatted = valid ? displayNum.toFixed(1) : "";
+
+  if (inp && source !== "input") {
+    inp.value = formatted;
+  }
+
+  if (starFill) {
+    starFill.style.width = valid ? `${getStarPct(displayNum)}%` : "0%";
+  }
+
+  if (moodEl) {
+    const mood = _getQuickScoreMood(displayNum, valid);
+    moodEl.textContent = mood.text;
+    moodEl.className = `quick-score-mood-badge ${mood.cls}`;
+  }
+
+  const sliderPos = valid ? Math.min(10, Math.max(4, displayNum)) : 8;
+  const ratio = (sliderPos - 4) / 6;
+  const pctStr = `${(ratio * 100).toFixed(2)}%`;
+
+  if (slider) {
+    // 关键：由滑块拖动触发时绝不回写 slider.value，避免手机浏览器中断原生拖动
+    if (source !== "slider") {
+      slider.value = sliderPos.toFixed(1);
+    }
+    slider.style.setProperty("--pct", pctStr);
+    slider.style.setProperty("--ratio", ratio.toFixed(4));
+    slider.setAttribute("aria-valuetext", valid ? `${formatted} 分（满分 10 分）` : "尚未评分");
+  }
+  if (section) {
+    section.style.setProperty("--pct", pctStr);
+    section.style.setProperty("--ratio", ratio.toFixed(4));
+  }
+  if (bubble) {
+    bubble.textContent = valid ? formatted : "8.0";
+  }
+
+  document.querySelectorAll("#quickScorePresets .quick-score-preset").forEach((btn) => {
+    const pv = parseFloat(btn.dataset.score || btn.textContent);
+    btn.classList.toggle("active", valid && Math.abs(pv - displayNum) < 0.05);
+  });
 }
 
 function openQuickScoreDialog(encodedTitle, field = "myScore") {
@@ -4401,7 +4661,7 @@ function openQuickScoreDialog(encodedTitle, field = "myScore") {
   const hintEl = document.getElementById("quickScoreSourceHint");
   if (hintEl) {
     if (isAutoWeRead) {
-      hintEl.textContent = "🤖 当前为微信读书评价自动换算分（推荐8 / 一般6 / 不行4），滑动微调或直接点保存即可确认为你的手动评分。";
+      hintEl.textContent = "🤖 微信自动换算分（推荐 8 / 一般 6 / 不行 4），微调或直接确认即转为手动评分";
       hintEl.classList.remove("hidden");
     } else {
       hintEl.textContent = "";
@@ -4411,26 +4671,20 @@ function openQuickScoreDialog(encodedTitle, field = "myScore") {
   const submitBtn = document.getElementById("quickScoreSubmitBtn");
   if (submitBtn) submitBtn.textContent = isAutoWeRead ? "确认并保存" : "保存评分";
 
-  const inp = document.getElementById("quickScoreInput");
-  if (inp) {
-    inp.value = curVal;
-    inp.placeholder = isDouban ? "豆瓣分 4.0 - 10.0" : "我的分 4.0 - 10.0";
-  }
   const clrBtn = document.getElementById("quickScoreClearBtn");
   if (clrBtn) clrBtn.classList.toggle("hidden", !curVal);
 
-  onQuickScoreInputChange();
+  const section = document.getElementById("quickScoreSliderSection");
+  if (section) section.classList.remove("is-dragging");
+
+  const parsed = parseFloat(curVal);
+  const valid = curVal !== "" && !isNaN(parsed) && parsed >= 0 && parsed <= 10;
+  _syncQuickScoreUI(parsed, valid, "init");
 
   if (!dlg.open) {
     if (typeof dlg.showModal === "function") dlg.showModal();
     else dlg.setAttribute("open", "");
   }
-  requestAnimationFrame(() => {
-    if (inp) {
-      inp.focus();
-      inp.select();
-    }
-  });
 }
 
 function closeQuickScoreDialog() {
@@ -4440,41 +4694,34 @@ function closeQuickScoreDialog() {
 
 function onQuickScoreInputChange() {
   const inp = document.getElementById("quickScoreInput");
-  const preview = document.getElementById("quickScoreStarsPreview");
   const raw = (inp?.value || "").trim();
   const num = parseFloat(raw);
   const valid = raw !== "" && !isNaN(num) && num >= 0 && num <= 10;
-
-  if (preview) {
-    preview.innerHTML = valid
-      ? `${renderStarsHtml(num, 18)}<span style="font-size:13px;font-weight:700;color:#d97706;">${num.toFixed(1)}</span>`
-      : `<span class="muted" style="font-size:12px;">滑动或输入评分</span>`;
-  }
-
-  _syncQuickScoreSliderVisual(valid ? num : 8);
-
-  document.querySelectorAll("#quickScorePresets .quick-score-preset").forEach((btn) => {
-    const pv = parseFloat(btn.textContent);
-    btn.classList.toggle("active", valid && Math.abs(pv - num) < 0.05);
-  });
+  _syncQuickScoreUI(num, valid, "input");
 }
 
 function onQuickScoreSliderInput() {
   const slider = document.getElementById("quickScoreSlider");
-  const inp = document.getElementById("quickScoreInput");
-  if (!slider || !inp) return;
+  if (!slider) return;
   const num = parseFloat(slider.value);
   if (isNaN(num)) return;
-  inp.value = num.toFixed(1);
-  onQuickScoreInputChange();
+  _syncQuickScoreUI(num, true, "slider");
+}
+
+function stepQuickScore(delta) {
+  const inp = document.getElementById("quickScoreInput");
+  const raw = (inp?.value || "").trim();
+  const cur = parseFloat(raw);
+  const base = raw !== "" && !isNaN(cur) ? cur : 8.0;
+  const minBound = base < 4.0 ? 0.0 : 4.0;
+  const next = Math.min(10.0, Math.max(minBound, Math.round((base + delta) * 10) / 10));
+  _syncQuickScoreUI(next, true, "preset");
 }
 
 function setQuickScorePreset(val) {
-  const inp = document.getElementById("quickScoreInput");
-  if (!inp) return;
-  inp.value = val;
-  onQuickScoreInputChange();
-  inp.focus();
+  const num = parseFloat(val);
+  if (isNaN(num)) return;
+  _syncQuickScoreUI(num, true, "preset");
 }
 
 function _applyQuickScoreValue(valStr) {

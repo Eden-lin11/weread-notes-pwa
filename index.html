@@ -24,7 +24,7 @@
     <div class="row" style="gap: 6px; align-items: center; flex-shrink: 0;">
       <button type="button" id="topQuickSyncBtn" class="app-top-pill-btn sync-pill" onclick="runWeReadQuickSync()" title="一键导入微信读书最新书架进度、阅读时长与笔记">🔄 导入最新</button>
       <button type="button" class="app-top-pill-btn feedback-pill" onclick="openFeedbackModal()" title="提建议或反馈问题">💬 反馈</button>
-      <button type="button" class="app-top-pill-btn" onclick="openSettingsModal()" title="设置、同步与数据管理">⚙️ 设置</button>
+      <button type="button" id="topSettingsBtn" class="app-top-pill-btn" onclick="openSettingsModal()" title="设置、同步与数据管理">⚙️ 设置</button>
     </div>
   </div>
 
@@ -635,7 +635,7 @@
             <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openHelpGuide('workflow')">📖 完整使用手册</button>
             <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openChangelogModal()">📋 更新日志</button>
             <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openFeedbackModal()">💬 提建议 / 反馈</button>
-            <button type="button" class="settings-tool-tile" onclick="forceRefreshApp()">🔄 刷新检查更新</button>
+            <button type="button" id="settingsCheckUpdateBtn" class="settings-tool-tile" onclick="checkForAppUpdate(true)">🔄 检查新版本</button>
           </div>
           <details style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 12px; color: #64748b;">
             <summary style="cursor: pointer; font-weight: 600;">🧪 示例数据与框架体验（导入真实数据后未编辑示例将自动清理）</summary>
@@ -697,8 +697,8 @@
           <span class="muted">相对 v2.1.0：随机回顾升级横向状态看板与紧凑卡片；卡片盒升级大图标顶部板块、横向筛选看板与紧凑树状大纲；永久卡编辑器置顶可折叠「📖 书摘来源」对照区、正文下方直达「✨ 智能推荐 / ↳ 衍生雏形卡」、归档项折叠收纳并支持输入来源书目自动推荐书架书名；主题索引升级紧凑可展开大纲与导出；关系图谱新增底部图例开关胶囊并隐藏无关本周进度条；书摘整理新增横向筛选胶囊；导入真实数据或新建卡片后自动清理未编辑的示例书目与划线。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>6. 顶栏常驻「💬 反馈」「⚙️ 设置」+ 每页「❓」说明浮窗</b><br/>
-          <span class="muted">相对 v2.1.0：新增内置问题反馈弹窗（顶栏随手可点）；设置弹窗精简为「同步导入 / 备份恢复 / 偏好工具」3 个标签页并新增安全刷新按钮；每个页面左上角标题旁新增低调「❓」按钮，点击即可查看当前界面的专属功能说明。</span>
+          <b>6. 顶栏常驻「💬 反馈」「⚙️ 设置」+ 新版本自动更新提醒 + 每页「❓」说明</b><br/>
+          <span class="muted">相对 v2.1.0：新增内置问题反馈弹窗（顶栏随手可点）；新增应用新版本自动检测与底部提醒条（有新版发布时一键更新、不丢本地笔记，设置页也支持手动检查）；设置弹窗精简为「同步导入 / 备份恢复 / 偏好工具」3 个标签页；每个页面左上角标题旁新增低调「❓」按钮，点击即可查看当前界面的专属功能说明。</span>
         </div>
       </div>
 
@@ -1609,34 +1609,49 @@
     </form>
   </dialog>
 
-  <!-- 快捷评分输入框弹窗（点我的评分或豆瓣评分直接滑动/输入，无需打开完整书籍编辑窗） -->
+  <!-- 快捷评分弹窗（居中大字实时分数 + ±0.1 微调 + 4~10 大热区滑块 + 浮动气泡 + 单排刻度点选） -->
   <dialog id="quickScoreDialog" class="daily-update-dialog quick-score-dialog" closedby="any" aria-labelledby="quickScoreTitle">
-    <h1 id="quickScoreTitle" class="daily-update-title">⭐ 快捷评分</h1>
-    <div id="quickScoreBookName" class="muted" style="font-size: 13px; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></div>
+    <div class="quick-score-head">
+      <h1 id="quickScoreTitle" class="daily-update-title" style="margin: 0;">⭐ 快捷评分</h1>
+      <div id="quickScoreBookName" class="quick-score-book-name"></div>
+    </div>
     <div id="quickScoreSourceHint" class="quick-score-source-hint hidden"></div>
     <form id="quickScoreForm" onsubmit="submitQuickScoreDialog(event)">
-      <div class="quick-score-input-row">
-        <input type="number" id="quickScoreInput" min="0" max="10" step="0.1" inputmode="decimal" placeholder="4.0 - 10.0" oninput="onQuickScoreInputChange()" />
-        <span id="quickScoreStarsPreview" class="quick-score-stars-wrap"></span>
-      </div>
-      <div class="quick-score-slider-wrap">
-        <input type="range" id="quickScoreSlider" class="quick-score-slider" min="4" max="10" step="0.1" value="8" aria-label="滑动评分（4.0 至 10.0）" oninput="onQuickScoreSliderInput()" />
-        <div class="quick-score-ticks" aria-hidden="true">
-          <span>4.0</span><span>6.0</span><span>8.0</span><span>10.0</span>
+      <div class="quick-score-hero">
+        <div class="quick-score-stepper-row">
+          <button type="button" class="quick-score-step-btn" onclick="stepQuickScore(-0.1)" aria-label="减 0.1 分">−</button>
+          <div class="quick-score-value-box" title="点击可直接键盘输入精确分值">
+            <input type="number" id="quickScoreInput" class="quick-score-hero-input" min="0" max="10" step="0.1" inputmode="decimal" placeholder="—" aria-label="评分数值" oninput="onQuickScoreInputChange()" />
+            <span class="quick-score-unit">分</span>
+          </div>
+          <button type="button" class="quick-score-step-btn" onclick="stepQuickScore(0.1)" aria-label="加 0.1 分">+</button>
+        </div>
+        <div class="quick-score-feedback-row">
+          <span id="quickScoreStarsPreview" class="quick-score-stars-wrap">
+            <span class="star-rating" style="font-size: 24px;" aria-hidden="true">★★★★★<span id="quickScoreStarFill" class="star-fill" style="width: 80%;">★★★★★</span></span>
+          </span>
+          <span id="quickScoreMoodBadge" class="quick-score-mood-badge">推荐 · 很有收获</span>
         </div>
       </div>
-      <div class="quick-score-presets" id="quickScorePresets">
-        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('4.0')">4.0</button>
-        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('5.0')">5.0</button>
-        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('6.0')">6.0</button>
-        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('7.0')">7.0</button>
-        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('7.5')">7.5</button>
-        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('8.0')">8.0</button>
-        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('9.0')">9.0</button>
-        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('10.0')">10</button>
+
+      <div class="quick-score-slider-section" id="quickScoreSliderSection">
+        <div class="quick-score-slider-stage">
+          <output id="quickScoreBubble" class="quick-score-bubble" for="quickScoreSlider" aria-hidden="true">8.0</output>
+          <input type="range" id="quickScoreSlider" class="quick-score-slider" min="4" max="10" step="0.1" value="8.0" aria-label="滑动评分（4.0 至 10.0）" />
+        </div>
+        <div class="quick-score-presets" id="quickScorePresets" role="group" aria-label="快捷整数分">
+          <button type="button" class="quick-score-preset" data-score="4.0" onclick="setQuickScorePreset('4.0')">4</button>
+          <button type="button" class="quick-score-preset" data-score="5.0" onclick="setQuickScorePreset('5.0')">5</button>
+          <button type="button" class="quick-score-preset" data-score="6.0" onclick="setQuickScorePreset('6.0')">6</button>
+          <button type="button" class="quick-score-preset" data-score="7.0" onclick="setQuickScorePreset('7.0')">7</button>
+          <button type="button" class="quick-score-preset" data-score="8.0" onclick="setQuickScorePreset('8.0')">8</button>
+          <button type="button" class="quick-score-preset" data-score="9.0" onclick="setQuickScorePreset('9.0')">9</button>
+          <button type="button" class="quick-score-preset" data-score="10.0" onclick="setQuickScorePreset('10.0')">10</button>
+        </div>
       </div>
-      <div class="between" style="margin-top: 14px; gap: 8px;">
-        <button type="button" id="quickScoreClearBtn" class="danger-ghost" style="padding: 6px 8px; font-size: 12.5px;" onclick="clearQuickScoreValue()">清空评分</button>
+
+      <div class="quick-score-footer">
+        <button type="button" id="quickScoreClearBtn" class="danger-ghost" style="padding: 8px 10px; font-size: 13px;" onclick="clearQuickScoreValue()">清空</button>
         <div class="row" style="gap: 8px; margin-left: auto;">
           <button type="button" class="ghost" onclick="closeQuickScoreDialog()">取消</button>
           <button type="submit" id="quickScoreSubmitBtn">保存评分</button>
@@ -1645,17 +1660,27 @@
     </form>
   </dialog>
 
+  <!-- 应用新版本更新提醒浮条 -->
+  <div id="appUpdateBanner" class="app-update-banner hidden" role="status" aria-live="polite">
+    <div class="app-update-banner-body">
+      <div class="app-update-banner-title" id="appUpdateBannerTitle">✨ 发现新版本可更新</div>
+      <div class="app-update-banner-sub" id="appUpdateBannerSub">包含最新功能与体验优化，更新后不会丢失任何本地笔记</div>
+    </div>
+    <div class="app-update-banner-actions">
+      <button type="button" class="ghost app-update-dismiss-btn" onclick="dismissAppUpdateBanner()">稍后</button>
+      <button type="button" id="appUpdateNowBtn" class="app-update-apply-btn" onclick="applyAppUpdate()">🔄 立即更新</button>
+    </div>
+  </div>
+
   <div id="toastBar" class="toast-bar hidden"></div>
 
   <script src="./app.js"></script>
   <script src="./sync-and-backup.js"></script>
   <script src="./feedback.js"></script>
 <script>
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
-    });
-  }
+  window.addEventListener("load", () => {
+    if (typeof initAppUpdateChecker === "function") initAppUpdateChecker();
+  });
 </script>
 </body>
 </html>
