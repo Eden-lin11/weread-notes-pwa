@@ -236,11 +236,12 @@
           <input type="text" id="shelfSearch" placeholder="搜索书名、作者或分类..." oninput="onShelfSearchInput()" />
           <button type="button" class="review-search-clear hidden" id="shelfSearchClear" onclick="clearShelfSearch()" aria-label="清除搜索">✕</button>
         </div>
-        <button type="button" class="vault-c-tool-btn" id="shelfSortToggleBtn" onclick="toggleShelfSortDrawer()" aria-expanded="false" aria-controls="shelfSortDrawer">默认 ▾</button>
+        <button type="button" class="vault-c-tool-btn sort-trigger-btn" id="shelfSortToggleBtn" onclick="toggleShelfSortDrawer()" aria-expanded="false" aria-controls="shelfSortDrawer" title="切换排序与评分筛选">排序</button>
       </div>
 
       <div id="shelfSortDrawer" class="shelf-sort-drawer hidden">
         <div id="shelfSortBar" class="sort-bar" style="margin: 0;"></div>
+        <div id="shelfScoreFilterBar" class="shelf-score-filter-row"></div>
       </div>
 
       <div class="shelf-grid" id="shelfGrid"></div>
@@ -302,7 +303,7 @@
           <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
           <input type="text" id="vaultSearch" placeholder="按书名、划线或备注筛选..." oninput="renderVault()" />
         </div>
-        <button type="button" class="vault-c-tool-btn" id="litSortToggleBtn" onclick="toggleLitSortDrawer()" aria-expanded="false" aria-controls="litSortDrawer">编辑 ↓ ▾</button>
+        <button type="button" class="vault-c-tool-btn sort-trigger-btn" id="litSortToggleBtn" onclick="toggleLitSortDrawer()" aria-expanded="false" aria-controls="litSortDrawer" title="切换书摘排序">排序</button>
         <button type="button" class="vault-c-tool-btn" onclick="exportOrganizedMarkdown()" title="导出当前已整理书摘 (.md)">📤 导出</button>
       </div>
       <div id="litSortDrawer" class="vault-c-drawer hidden">
@@ -320,7 +321,7 @@
           <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
           <input type="text" id="zettelSearch" placeholder="搜索编号、观点或书名..." oninput="renderZettelBox()" />
         </div>
-        <button type="button" class="vault-c-tool-btn" id="zettelToolsToggleBtn" onclick="toggleZettelToolsDrawer()" aria-expanded="false" aria-controls="zettelToolsDrawer">排序 ▾</button>
+        <button type="button" class="vault-c-tool-btn sort-trigger-btn" id="zettelToolsToggleBtn" onclick="toggleZettelToolsDrawer()" aria-expanded="false" aria-controls="zettelToolsDrawer" title="切换永久卡排序与筛选">排序</button>
         <button type="button" class="vault-c-add-btn" onclick="openZettelModal()" aria-label="新建永久卡">＋ 新建</button>
       </div>
 
@@ -359,7 +360,7 @@
           <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
           <input type="text" id="mocSearch" placeholder="搜索主题索引标题、说明或收录卡片..." oninput="renderMocBox()" />
         </div>
-        <button type="button" class="vault-c-tool-btn" id="mocSortToggleBtn" onclick="toggleMocSortDrawer()" aria-expanded="false" aria-controls="mocSortDrawer">编辑 ↓ ▾</button>
+        <button type="button" class="vault-c-tool-btn sort-trigger-btn" id="mocSortToggleBtn" onclick="toggleMocSortDrawer()" aria-expanded="false" aria-controls="mocSortDrawer" title="切换主题索引排序">排序</button>
         <button type="button" class="vault-c-add-btn" onclick="openMocModal()" aria-label="新建主题索引">＋ 新建</button>
       </div>
       <div id="mocSortDrawer" class="vault-c-drawer hidden">
@@ -680,16 +681,16 @@
           <span class="muted">相对 v2.1.0：取消旧版 0.6 倍全局缩小，恢复清晰 1:1 移动端字号与触控尺寸，并将前端拆分为独立样式与脚本模块；底部合并为「🎲 随机回顾」「📚 书架与年度」「🗂️ 卢曼卡片笔记盒」3 大栏目；取消容易误触的跨底栏滑屏，改为页面内左右滑（书架内切年份胶囊，回顾与卡片盒内切顶部带图标板块，滑动胶囊条和图谱不误触发）。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>2. 书架与年度统计合一 + 独立状态看板 + 快捷评分弹窗</b><br/>
-          <span class="muted">相对 v2.1.0：书架书单与年度统计合并在同一页——顶部滑动年份胶囊位于 4 格统计上方（选年度显示年度、选月份显示月份），年度阅读分布默认收起并去除无书目信息的「早年读完」；下方保留独立的「全部在架 / 已读完 / 在读中 / 已弃读」状态看板卡片，且随所选年份/月份实时联动；书单改为单列完整卡片并保留灰底琥珀五颗星；在读书目不提前打分，已读完和已弃读均支持打「我的评分」，点「我的评分」或「豆瓣评分」直接弹出轻巧快捷评分框，不用打开完整编辑窗。</span>
+          <b>2. 书架与年度统计合一 + 独立状态看板 + 滑动快捷评分与三态管理</b><br/>
+          <span class="muted">相对 v2.1.0：书架书单与年度统计合并在同一页——顶部滑动年份胶囊位于 4 格统计上方（选年度显示年度、选月份显示月份），年度阅读分布默认收起并去除无书目信息的「早年读完」；下方保留独立的「全部在架 / 已读完 / 在读中 / 已弃读」状态看板卡片，且随所选年份/月份实时联动；书单改为单列完整卡片并保留灰底琥珀五颗星；在读书目不提前打分，已读完和已弃读均支持评分，点击弹出 4~10 分滑动与快捷打分窗；用蓝色「我的」与虚线紫色「微信评」（三级对应 8 / 6 / 4 分）区分手动与微信自动评分，支持一键按「手动 / 微信自动 / 未评分」筛选且清空防复活；书本排序去掉「默认」、新增「编辑时间」排序并升级全站带图标排序按钮。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
           <b>3. 单本书详情页升级：4 格概览 + 一键「✅ 标记已读完」防覆盖</b><br/>
           <span class="muted">相对 v2.1.0：重构详情页头部为阅读进度、累计时长、划线与想法、评分 4 格概览与折叠简介；新增「✅ 标记已读完」快捷按钮，点击自动标记已读完并锁定进度为 100%，后续再次同步微信读书或导入文件也不会覆盖该进度。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>4. 微信读书顶栏「🔄 导入最新」+ 每日自动检查 + 修复跳书/搜索</b><br/>
-          <span class="muted">相对 v2.1.0：同步微信读书时一并补齐书架每本书的进度、阅读时长、开读/读完日期、全书字数与新划线想法，年度统计的累计时长与日均直接采用微信读书官方统计；顶栏新增「🔄 导入最新」一键同步，每日首次进入自动检查新动态并弹窗询问；修复手机端点「📱 微信读书」只打开 App 不跳书/不搜索的问题。</span>
+          <b>4. 微信读书顶栏「🔄 导入最新」+ 官方时间校准 + 每日自动检查 + 修复跳书</b><br/>
+          <span class="muted">相对 v2.1.0：同步微信读书时一并补齐书架每本书的进度、阅读时长、开读/读完日期、全书字数与新划线想法，划线和想法时间一律以微信官方为准并自动校准本地不一致的旧时间，年度统计累计时长与日均采用官方统计；顶栏新增「🔄 导入最新」一键同步，每日首次进入自动检查新动态并弹窗询问；修复手机端点「📱 微信读书」只打开 App 不跳书/不搜索的问题。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
           <b>5. 随机回顾与卢曼卡片笔记盒全面升级（永久卡 / 索引 / 图谱 / 书摘整理）</b><br/>
@@ -958,7 +959,7 @@
             <br/>• <strong>顶部年份胶囊（支持页内左右滑切换）</strong>：位于 4 格统计上方，按「全部年份 / 具体年份」切换；展开某年并选中具体月份后，胶囊会同步显示对应月份（如 <code>2026 年 12 月</code>）。
             <br/>• <strong>4 格统计 &amp; 默认收起的年度阅读分布</strong>：实时汇总当前年份/月份的读完/书架、累计已读万字、累计时长与日均（同步微信读书后自动采用官方累计阅读时长）及我的均分（已读完/弃读均分）；下方「📅 年度阅读分布」默认收起不占屏，点击可展开各年或 12 个月，点选后<strong>原地同步刷新统计与下方书单</strong>（已去除无书目信息的「早年读完」）。
             <br/>• <strong>独立书架状态看板（每个年份/月份都可见）</strong>：下方独立保留原有的 <code>全部在架</code> / <code>已读完</code> / <code>在读中</code> / <code>已弃读</code> 看板卡片，且随上方所选年份或月份实时显示对应数量，点选即可细筛。
-            <br/>• <strong>快捷评分弹窗、详情页标记已读完 &amp; 微信读书直达</strong>：在读书目不提前打分，<strong>已读完与已弃读均允许打「我的评分」</strong>；点击书卡或详情页上的「我的评分」或「豆瓣评分」会直接弹出轻巧的快捷评分输入框（无需进入完整书籍编辑窗）；详情页顶部提供一键 <code>✅ 标记已读完</code> 按钮，点击后自动锁定进度为 <code>100%</code>，后续再次导入也不会覆盖；缺豆瓣评分时点绿色 <code>📱 查豆瓣评分</code> 跳豆瓣搜索，切回后自动弹出豆瓣快捷评分框；点 <code>📱 微信读书</code> 优先直接唤起微信读书 App 打开对应书籍。
+            <br/>• <strong>滑动快捷评分、三态评分管理 &amp; 编辑时间排序</strong>：在读书目不提前打分，<strong>已读完与已弃读均允许打「我的评分」</strong>；点击书卡或详情页的评分按钮直接弹出 4~10 分滑动与快捷评分窗（无需打开整页编辑窗）；蓝色 <code>我的 X.X</code> 表示手动评分，虚线紫色 <code>微信评 X.X</code> 表示微信读书评价自动换算分（推荐8 / 一般6 / 不行4，点开确认即转正，手动清空后不再被同步覆盖）；点右侧排序按钮可按 <code>时间 / 编辑时间 / 时长 / 评分</code> 等排序，并一键按 <code>手动 / 微信自动 / 未评分</code> 筛选；详情页提供一键 <code>✅ 标记已读完</code> 锁定 <code>100%</code> 进度不覆盖；缺豆瓣评分点 <code>📱 查豆瓣评分</code> 跳豆瓣搜索返回后自动弹框；点 <code>📱 微信读书</code> 优先直达本书。
           </li>
           <li><strong>📑 书摘整理</strong>（卢曼卡片笔记盒内子视图）：顶部提供横向滑动的筛选胶囊（<code>全部</code> / <code>⏳ 待转化</code> / <code>🧬 已关联</code> / 各用途标签，实时显示数量），集中展示所有打过正向标签、写过备注或已关联永久卡的书摘；每周可点 <strong>⏳ 待转化</strong> 批量 <code>📎 挂入</code> 或 <code>🧬 提炼</code>，也支持单独 <strong>📤 导出书摘 (.md)</strong>。</li>
         </ul>
@@ -1608,30 +1609,37 @@
     </form>
   </dialog>
 
-  <!-- 快捷评分输入框弹窗（点我的评分或豆瓣评分直接输入，无需打开完整书籍编辑窗） -->
+  <!-- 快捷评分输入框弹窗（点我的评分或豆瓣评分直接滑动/输入，无需打开完整书籍编辑窗） -->
   <dialog id="quickScoreDialog" class="daily-update-dialog quick-score-dialog" closedby="any" aria-labelledby="quickScoreTitle">
     <h1 id="quickScoreTitle" class="daily-update-title">⭐ 快捷评分</h1>
-    <div id="quickScoreBookName" class="muted" style="font-size: 13px; margin-bottom: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></div>
+    <div id="quickScoreBookName" class="muted" style="font-size: 13px; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></div>
+    <div id="quickScoreSourceHint" class="quick-score-source-hint hidden"></div>
     <form id="quickScoreForm" onsubmit="submitQuickScoreDialog(event)">
       <div class="quick-score-input-row">
-        <input type="number" id="quickScoreInput" min="0" max="10" step="0.1" inputmode="decimal" placeholder="0.0 - 10.0" oninput="onQuickScoreInputChange()" />
+        <input type="number" id="quickScoreInput" min="0" max="10" step="0.1" inputmode="decimal" placeholder="4.0 - 10.0" oninput="onQuickScoreInputChange()" />
         <span id="quickScoreStarsPreview" class="quick-score-stars-wrap"></span>
       </div>
+      <div class="quick-score-slider-wrap">
+        <input type="range" id="quickScoreSlider" class="quick-score-slider" min="4" max="10" step="0.1" value="8" aria-label="滑动评分（4.0 至 10.0）" oninput="onQuickScoreSliderInput()" />
+        <div class="quick-score-ticks" aria-hidden="true">
+          <span>4.0</span><span>6.0</span><span>8.0</span><span>10.0</span>
+        </div>
+      </div>
       <div class="quick-score-presets" id="quickScorePresets">
+        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('4.0')">4.0</button>
+        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('5.0')">5.0</button>
         <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('6.0')">6.0</button>
         <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('7.0')">7.0</button>
         <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('7.5')">7.5</button>
         <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('8.0')">8.0</button>
-        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('8.5')">8.5</button>
         <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('9.0')">9.0</button>
-        <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('9.5')">9.5</button>
         <button type="button" class="quick-score-preset" onclick="setQuickScorePreset('10.0')">10</button>
       </div>
       <div class="between" style="margin-top: 14px; gap: 8px;">
         <button type="button" id="quickScoreClearBtn" class="danger-ghost" style="padding: 6px 8px; font-size: 12.5px;" onclick="clearQuickScoreValue()">清空评分</button>
         <div class="row" style="gap: 8px; margin-left: auto;">
           <button type="button" class="ghost" onclick="closeQuickScoreDialog()">取消</button>
-          <button type="submit">保存评分</button>
+          <button type="submit" id="quickScoreSubmitBtn">保存评分</button>
         </div>
       </div>
     </form>

@@ -485,13 +485,22 @@
 
       ["words", "douban", "myScore", "progress", "customCover"].forEach((k) => {
         if (k === "progress" && ((curB && curB.status === "读完") || curE.manualFinished)) return;
+        if (k === "myScore" && curE.myScoreSource === "manual" && incE.myScoreSource === "weread") return;
         const incVal = incE[k];
         if (incVal === undefined || incVal === null || incVal === "") return;
         const curVal = curE[k];
         if (curVal === undefined || curVal === null || curVal === "" || incNewer) {
           curE[k] = incVal;
+          if (k === "myScore" && incE.myScoreSource) {
+            curE.myScoreSource = incE.myScoreSource;
+          }
         }
       });
+      if (!curE.myScoreSource && incE.myScoreSource) {
+        curE.myScoreSource = incE.myScoreSource;
+      } else if (incE.myScoreSource === "manual" && curE.myScoreSource === "weread" && incNewer) {
+        curE.myScoreSource = "manual";
+      }
       if (incE.manualFinished || (curB && curB.status === "读完")) {
         if (incE.manualFinished) curE.manualFinished = true;
         if (curB && curB.status === "读完") curE.progress = "100";
@@ -1384,7 +1393,8 @@
     return bookEdits[title];
   }
 
-  function mergeIncrementalBooksAndNotes(incomingBooks, incomingNotes, bookReviewsByTitle = {}) {
+  function mergeIncrementalBooksAndNotes(incomingBooks, incomingNotes, bookReviewsByTitle = {}, options = {}) {
+    const officialTimestamps = Boolean(options && options.officialTimestamps);
     if (((incomingBooks && incomingBooks.length > 0) || (incomingNotes && incomingNotes.length > 0)) && typeof window.cleanupUntouchedSampleData === "function") {
       window.cleanupUntouchedSampleData(true);
     }
@@ -1536,10 +1546,23 @@
 
         if (nb.importedMyScore !== undefined && nb.importedMyScore !== "" && nb.importedMyScore !== null) {
           const edit = _ensureBookEditBucket(exist.title);
-          if (edit.myScore === "" || edit.myScore === undefined || edit.myScore === null) {
-            edit.myScore = nb.importedMyScore;
-            changed = true;
-            fieldsChanged.push("我的评分");
+          const src = edit.myScoreSource || "";
+          const hasScore = edit.myScore !== "" && edit.myScore !== undefined && edit.myScore !== null;
+          if (src !== "manual" && src !== "cleared") {
+            if (!hasScore) {
+              edit.myScore = nb.importedMyScore;
+              edit.myScoreSource = "weread";
+              changed = true;
+              fieldsChanged.push("微信评分");
+            } else if (src === "weread" || (!src && !isMod)) {
+              const prevScore = String(edit.myScore);
+              edit.myScoreSource = "weread";
+              if (prevScore !== String(nb.importedMyScore)) {
+                edit.myScore = nb.importedMyScore;
+                changed = true;
+                fieldsChanged.push("微信评分");
+              }
+            }
           }
         }
 
@@ -1594,8 +1617,9 @@
         }
         if (importedMyScore !== undefined && importedMyScore !== "" && importedMyScore !== null) {
           const edit = _ensureBookEditBucket(cleanBook.title);
-          if (edit.myScore === "" || edit.myScore === undefined || edit.myScore === null) {
+          if ((edit.myScore === "" || edit.myScore === undefined || edit.myScore === null) && edit.myScoreSource !== "cleared") {
             edit.myScore = importedMyScore;
+            edit.myScoreSource = "weread";
           }
         }
         if (cleanBook.status === "读完") {
@@ -1664,15 +1688,24 @@
       if (existNote) {
         let noteChanged = false;
         let thoughtAdded = false;
+        let timeUpdated = false;
 
         if (!(existNote.thought || "").trim() && (nn.thought || "").trim()) {
           existNote.thought = nn.thought;
           if (nn.thoughtCreatedAt) existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
           noteChanged = true;
           thoughtAdded = true;
-        } else if ((existNote.thought || "").trim() && _isMorePreciseTimestamp(nn.thoughtCreatedAt, existNote.thoughtCreatedAt)) {
-          existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
-          noteChanged = true;
+        } else if ((existNote.thought || "").trim()) {
+          if (officialTimestamps) {
+            if (nn.officialThoughtCreatedAt !== false && _isValidDateLike(nn.thoughtCreatedAt) && nn.thoughtCreatedAt !== existNote.thoughtCreatedAt) {
+              existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
+              noteChanged = true;
+              timeUpdated = true;
+            }
+          } else if (_isMorePreciseTimestamp(nn.thoughtCreatedAt, existNote.thoughtCreatedAt)) {
+            existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
+            noteChanged = true;
+          }
         }
 
         if (!(existNote.chapter || "").trim() && (nn.chapter || "").trim()) {
@@ -1680,16 +1713,32 @@
           noteChanged = true;
         }
 
-        if (_isMorePreciseTimestamp(nn.createdAt, existNote.createdAt)) {
-          existNote.createdAt = nn.createdAt;
-          noteChanged = true;
-        }
-        if (nn.updatedAt && _isMorePreciseTimestamp(nn.updatedAt, existNote.updatedAt)) {
-          existNote.updatedAt = nn.updatedAt;
-          noteChanged = true;
+        if (officialTimestamps) {
+          if (nn.officialCreatedAt !== false && _isValidDateLike(nn.createdAt) && nn.createdAt !== existNote.createdAt) {
+            existNote.createdAt = nn.createdAt;
+            noteChanged = true;
+            timeUpdated = true;
+          }
+          const manualEditTs = (typeof noteEdits !== "undefined" && noteEdits[existNote.id]?.updatedAt) || "";
+          if (timeUpdated && !manualEditTs) {
+            const officialLatest = existNote.thoughtCreatedAt || existNote.createdAt || nn.updatedAt;
+            if (officialLatest) existNote.updatedAt = officialLatest;
+          }
+        } else {
+          if (_isMorePreciseTimestamp(nn.createdAt, existNote.createdAt)) {
+            existNote.createdAt = nn.createdAt;
+            noteChanged = true;
+          }
+          if (nn.updatedAt && _isMorePreciseTimestamp(nn.updatedAt, existNote.updatedAt)) {
+            existNote.updatedAt = nn.updatedAt;
+            noteChanged = true;
+          }
         }
 
         if (noteChanged) enrichedNoteCount++;
+        if (timeUpdated) {
+          markBookFieldUpdated(existNote.book || targetBookTitle, "划线/想法时间");
+        }
         if (thoughtAdded) {
           const bDiff = getOrCreateBookDiff(existNote.book || targetBookTitle, "updated");
           bDiff.updatedNoteCount += 1;
@@ -1708,7 +1757,8 @@
         return;
       }
 
-      const newNote = { ...nn, book: targetBookTitle };
+      const { officialCreatedAt: _oc, officialThoughtCreatedAt: _ot, ...cleanNote } = nn;
+      const newNote = { ...cleanNote, book: targetBookTitle };
       notes.push(newNote);
       existingNoteById.set(newNote.id, newNote);
       existingNoteByFp.set(fp, newNote);
@@ -2213,7 +2263,7 @@
         if (!alreadyInLib && (bookObj.durationMins || 0) <= 10 && bookObj.status !== "读完") {
           skippedShort++;
         } else {
-          const merged = mergeIncrementalBooksAndNotes([bookObj], [], {});
+          const merged = mergeIncrementalBooksAndNotes([bookObj], [], {}, { officialTimestamps: true });
           addedBooks += merged.addedBookCount;
           enrichedBooks += merged.enrichedBookCount;
           _aggregateBookDiffs(aggregatedBookDiffMap, merged.bookDiffs);
@@ -2375,7 +2425,7 @@
             }
           } else {
             const reviewMap = detail.bookReviewText ? { [bookObj.title]: detail.bookReviewText } : {};
-            const merged = mergeIncrementalBooksAndNotes([bookObj], syncedNotes, reviewMap);
+            const merged = mergeIncrementalBooksAndNotes([bookObj], syncedNotes, reviewMap, { officialTimestamps: true });
             totalAddedBooks += merged.addedBookCount;
             totalEnrichedBooks += merged.enrichedBookCount;
             totalAddedNotes += merged.addedNoteCount;
@@ -2579,7 +2629,7 @@
           const alreadyInLib = !!_findExistingBookInLibrary(bookObj);
           if (!alreadyInLib && (bookObj.durationMins || 0) <= 10 && bookObj.status !== "读完") continue;
           const reviewMap = detail.bookReviewText ? { [bookObj.title]: detail.bookReviewText } : {};
-          const merged = mergeIncrementalBooksAndNotes([bookObj], syncedNotes, reviewMap);
+          const merged = mergeIncrementalBooksAndNotes([bookObj], syncedNotes, reviewMap, { officialTimestamps: true });
           totalAddedBooks += merged.addedBookCount;
           totalEnrichedBooks += merged.enrichedBookCount;
           totalAddedNotes += merged.addedNoteCount;

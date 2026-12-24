@@ -4267,3 +4267,162 @@ dialog.quick-score-dialog {
   text-overflow: ellipsis;
 }
 
+/* 全站统一排序触发按钮（带排序图标 + 清晰方向徽标，一眼识别为排序） */
+.sort-trigger-btn {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  padding: 0 10px 0 9px;
+  gap: 5px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition: background 0.16s, border-color 0.16s, color 0.16s, box-shadow 0.16s;
+}
+.sort-trigger-btn:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+.sort-trigger-btn.open {
+  background: #eef2ff;
+  border-color: #6366f1;
+  color: #3730a3;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.14);
+}
+.sort-trigger-ico {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: #4f46e5;
+}
+.sort-trigger-lbl {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+.sort-trigger-dir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: #e0e7ff;
+  color: #3730a3;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+.sort-trigger-btn.open .sort-trigger-dir {
+  background: #4f46e5;
+  color: #ffffff;
+}
+.sort-filter-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #7c3aed;
+  flex-shrink: 0;
+}
+
+/* 微信读书自动评分按钮样式（虚线浅紫，与实心蓝色手动评分一眼区分） */
+.book-my-score-btn.auto {
+  background: #f5f3ff;
+  border: 1px dashed #a78bfa;
+  color: #6d28d9;
+}
+.book-my-score-btn.auto:hover {
+  background: #ede9fe;
+  border-color: #7c3aed;
+}
+
+/* 书架排序抽屉内的评分状态筛选胶囊 */
+.shelf-score-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+}
+.shelf-score-filter-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748b;
+  margin-right: 2px;
+}
+.shelf-score-filter-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.shelf-score-filter-pill.active {
+  background: #eef2ff;
+  border-color: #6366f1;
+  color: #3730a3;
+  font-weight: 700;
+}
+
+/* 快捷评分弹窗：来源提示 + 4~10 滑动条 */
+.quick-score-source-hint {
+  margin-bottom: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #f5f3ff;
+  border: 1px dashed #c4b5fd;
+  color: #5b21b6;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.quick-score-slider-wrap {
+  margin-top: 12px;
+  padding: 4px 2px 2px;
+}
+.quick-score-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b 0%, #f59e0b var(--pct, 66.7%), #e2e8f0 var(--pct, 66.7%), #e2e8f0 100%);
+  outline: none;
+  margin: 0;
+  cursor: pointer;
+}
+.quick-score-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid #d97706;
+  box-shadow: 0 2px 6px rgba(217, 119, 6, 0.28);
+  cursor: pointer;
+}
+.quick-score-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid #d97706;
+  box-shadow: 0 2px 6px rgba(217, 119, 6, 0.28);
+  cursor: pointer;
+}
+.quick-score-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  padding: 0 2px;
+}
+
+

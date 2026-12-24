@@ -68,11 +68,25 @@ function formatWeReadRating(raw) {
   return `${n}%`;
 }
 
-function convertWeReadStarToTenScale(star) {
+function convertWeReadStarToTenScale(star, newRatingLevel = 0) {
   const n = Number(star);
-  if (isNaN(n) || n <= 0) return "";
-  if (n <= 5) return (n * 2).toFixed(1);
-  if (n <= 100) return (n / 10).toFixed(1);
+  if (!isNaN(n) && n > 0) {
+    // 微信读书评价三级（由高到低）统一映射为 8.0 / 6.0 / 4.0
+    if (n <= 5) {
+      if (n >= 4) return "8.0";
+      if (n === 3) return "6.0";
+      return "4.0";
+    }
+    if (n <= 100) {
+      if (n >= 80) return "8.0";
+      if (n >= 40) return "6.0";
+      return "4.0";
+    }
+  }
+  const lvl = Number(newRatingLevel);
+  if (lvl === 1) return "8.0";
+  if (lvl === 2) return "6.0";
+  if (lvl === 3) return "4.0";
   return "";
 }
 
@@ -313,7 +327,7 @@ export async function onRequest(context) {
       const finishReview = bookLevelReviews.find((rv) => Number(rv.isFinish) === 1 || rv.isFinish === true);
       let importedMyScore = "";
       for (let i = bookLevelReviews.length - 1; i >= 0; i--) {
-        const s = convertWeReadStarToTenScale(bookLevelReviews[i].star);
+        const s = convertWeReadStarToTenScale(bookLevelReviews[i].star, bookLevelReviews[i].newRatingLevel);
         if (s) { importedMyScore = s; break; }
       }
 
@@ -445,8 +459,9 @@ export async function onRequest(context) {
           .filter(Boolean)
           .join("\n");
         const latestRevTs = linkedRevs.reduce((max, rv) => Math.max(max, Number(rv.createTime || 0)), 0);
+        const bmTimeStr = formatUnixDateTimeCn(bm.createTime);
         const thoughtCreatedAt = latestRevTs > 0 ? formatUnixDateTimeCn(latestRevTs) : "";
-        const createdAt = formatUnixDateTimeCn(bm.createTime) || thoughtCreatedAt || nowStr;
+        const createdAt = bmTimeStr || thoughtCreatedAt || nowStr;
         notesOut.push({
           id: `wr_api_${bookId}_bm_${bmId}`,
           book: title,
@@ -455,6 +470,8 @@ export async function onRequest(context) {
           thought,
           createdAt,
           thoughtCreatedAt,
+          officialCreatedAt: Boolean(bmTimeStr || thoughtCreatedAt),
+          officialThoughtCreatedAt: Boolean(thoughtCreatedAt),
           updatedAt: thoughtCreatedAt || createdAt
         });
       }
@@ -465,7 +482,8 @@ export async function onRequest(context) {
         if (!quote) continue;
         const chap = chapMap.get(String(rv.chapterUid))?.title || cleanInline(rv.chapterName || "");
         const rvId = String(rv.reviewId || `${rv.chapterUid}_${rv.createTime || Math.random()}`);
-        const rvTime = formatUnixDateTimeCn(rv.createTime) || nowStr;
+        const rvTimeExact = formatUnixDateTimeCn(rv.createTime);
+        const rvTime = rvTimeExact || nowStr;
         notesOut.push({
           id: `wr_api_${bookId}_rv_${rvId}`,
           book: title,
@@ -474,6 +492,8 @@ export async function onRequest(context) {
           thought,
           createdAt: rvTime,
           thoughtCreatedAt: thought ? rvTime : "",
+          officialCreatedAt: Boolean(rvTimeExact),
+          officialThoughtCreatedAt: Boolean(thought && rvTimeExact),
           updatedAt: rvTime
         });
       }

@@ -215,7 +215,7 @@ const DEFAULT_APP_PREFS = {
     zettel: { field: "code", dir: "asc" },
     moc: { field: "updatedAt", dir: "desc" },
     lit: { field: "updatedAt", dir: "desc" },
-    shelf: { field: "default", dir: "desc" },
+    shelf: { field: "date", dir: "desc" },
     books: { field: "finishDate", dir: "desc" }
   }
 };
@@ -223,11 +223,15 @@ let appPrefs = (() => {
   try {
     const raw = JSON.parse(safeStorage.getItem("wr_app_prefs") || "null");
     if (!raw || typeof raw !== "object") return JSON.parse(JSON.stringify(DEFAULT_APP_PREFS));
+    const mergedSorts = { ...DEFAULT_APP_PREFS.sorts, ...(raw.sorts || {}) };
+    if (mergedSorts.shelf && mergedSorts.shelf.field === "default") {
+      mergedSorts.shelf = { field: "date", dir: "desc" };
+    }
     return {
       ...DEFAULT_APP_PREFS,
       ...raw,
       habitLog: (raw.habitLog && typeof raw.habitLog === "object") ? raw.habitLog : {},
-      sorts: { ...DEFAULT_APP_PREFS.sorts, ...(raw.sorts || {}) }
+      sorts: mergedSorts
     };
   } catch {
     return JSON.parse(JSON.stringify(DEFAULT_APP_PREFS));
@@ -237,7 +241,7 @@ let appPrefs = (() => {
 function nowStamp() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 function ensureTimestampsAll() {
@@ -735,6 +739,13 @@ function renderSortBar(containerId, scope, options) {
   }).join("");
 }
 
+function renderSortTriggerHtml(label, dir, hasExtraFilter = false) {
+  const arrow = dir === "asc" ? "↑" : "↓";
+  const sortSvg = `<svg class="sort-trigger-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v10M5 13l-2.2-2.2M5 13l2.2-2.2M11 13V3M11 3L8.8 5.2M11 3l2.2 2.2"/></svg>`;
+  const dot = hasExtraFilter ? `<span class="sort-filter-dot" aria-hidden="true"></span>` : "";
+  return `${sortSvg}<span class="sort-trigger-lbl">${escapeHtml(label || "排序")}</span><span class="sort-trigger-dir">${arrow}</span>${dot}`;
+}
+
 function setZettelFilter(mode) {
   appPrefs.zettelFilter = mode || "all";
   saveAll();
@@ -1138,6 +1149,8 @@ function toggleDropBook(encodedTitle) {
   } else {
     droppedBooks.splice(idx, 1);
   }
+  const b = books.find((x) => x.title === title);
+  if (b) b.updatedAt = nowStamp();
   saveAll();
   updateSummary();
   renderShelf();
@@ -3895,11 +3908,16 @@ function saveBookEditModal() {
   }
   if (newStatus === "读完" || newStatus === "弃读") {
     const rawMyScore = (document.getElementById("editBookMyScore")?.value || "").trim();
+    const prevMyScore = String(bookEdits[newTitle].myScore ?? "").trim();
     if (rawMyScore === "") {
       bookEdits[newTitle].myScore = "";
+      if (prevMyScore) bookEdits[newTitle].myScoreSource = "cleared";
     } else {
       const mNum = Math.min(10, Math.max(0, Number(rawMyScore)));
-      bookEdits[newTitle].myScore = isNaN(mNum) ? "" : mNum.toFixed(1);
+      if (!isNaN(mNum)) {
+        bookEdits[newTitle].myScore = mNum.toFixed(1);
+        bookEdits[newTitle].myScoreSource = "manual";
+      }
     }
   }
   const rawDouban = document.getElementById("editBookDouban").value.trim();
@@ -4167,6 +4185,8 @@ function saveBookReview(encodedTitle) {
   const val = ta.value.trim();
   bookEdits[title] = bookEdits[title] || { words: "", douban: "", myScore: "" };
   bookEdits[title].review = val;
+  const b = books.find((x) => x.title === title);
+  if (b) b.updatedAt = nowStamp();
   saveAll();
   const disp = document.getElementById("bookReviewDisplay");
   if (disp) {
@@ -4284,9 +4304,46 @@ function markBookAsFinished(encodedTitle) {
   showToast("已标记为已读完，进度已锁定为 100% ✅");
 }
 
-// --- 快捷评分输入弹窗（我的评分 / 豆瓣评分共用，无需打开完整书籍编辑窗） ---
+// --- 评分来源（手动 / 微信自动 / 未评分）与快捷滑动评分弹窗 ---
+let currentShelfScoreFilter = "ALL";
 let _quickScoreState = { title: "", field: "myScore" };
 let _quickScoreDialogBound = false;
+
+function getBookMyScoreCategory(b) {
+  if (!canRateMyScore(b)) return "ineligible";
+  const edit = bookEdits[b.title] || {};
+  const hasScore = edit.myScore !== "" && edit.myScore !== undefined && edit.myScore !== null;
+  if (!hasScore) return "unrated";
+  return edit.myScoreSource === "weread" ? "weread" : "manual";
+}
+
+function setShelfScoreFilter(val) {
+  currentShelfScoreFilter = val || "ALL";
+  renderShelf();
+}
+
+function renderShelfScoreFilterBar(statusBooks) {
+  const box = document.getElementById("shelfScoreFilterBar");
+  if (!box) return;
+  let manualCnt = 0;
+  let autoCnt = 0;
+  let unratedCnt = 0;
+  (statusBooks || []).forEach((b) => {
+    const cat = getBookMyScoreCategory(b);
+    if (cat === "manual") manualCnt++;
+    else if (cat === "weread") autoCnt++;
+    else if (cat === "unrated") unratedCnt++;
+  });
+  const items = [
+    { key: "ALL", label: "全部" },
+    { key: "manual", label: `✍️ 手动 (${manualCnt})` },
+    { key: "weread", label: `🤖 微信自动 (${autoCnt})` },
+    { key: "unrated", label: `☆ 未评分 (${unratedCnt})` }
+  ];
+  box.innerHTML = `<span class="shelf-score-filter-lbl">评分：</span>` + items.map((it) => `
+    <button type="button" class="shelf-score-filter-pill ${currentShelfScoreFilter === it.key ? "active" : ""}" onclick="setShelfScoreFilter('${it.key}')" aria-pressed="${currentShelfScoreFilter === it.key ? "true" : "false"}">${it.label}</button>
+  `).join("");
+}
 
 function _bindQuickScoreDialogOnce() {
   if (_quickScoreDialogBound) return;
@@ -4304,6 +4361,15 @@ function _bindQuickScoreDialogOnce() {
       if (pressedOutside && isOutside(e) && dlg.open) dlg.close();
     });
   }
+}
+
+function _syncQuickScoreSliderVisual(valNum) {
+  const slider = document.getElementById("quickScoreSlider");
+  if (!slider) return;
+  const clamped = isNaN(valNum) ? 8 : Math.min(10, Math.max(4, valNum));
+  slider.value = clamped.toFixed(1);
+  const pct = ((clamped - 4) / 6) * 100;
+  slider.style.setProperty("--pct", `${pct.toFixed(1)}%`);
 }
 
 function openQuickScoreDialog(encodedTitle, field = "myScore") {
@@ -4325,16 +4391,30 @@ function openQuickScoreDialog(encodedTitle, field = "myScore") {
   const edit = bookEdits[b.title] || {};
   const curRaw = isDouban ? (edit.douban ?? "") : (edit.myScore ?? "");
   const curVal = curRaw !== "" && curRaw !== undefined && curRaw !== null ? String(curRaw).trim() : "";
+  const isAutoWeRead = !isDouban && Boolean(curVal) && edit.myScoreSource === "weread";
 
   const titleEl = document.getElementById("quickScoreTitle");
   if (titleEl) titleEl.textContent = isDouban ? "⭐ 豆瓣评分" : "⭐ 我的评分";
   const nameEl = document.getElementById("quickScoreBookName");
   if (nameEl) nameEl.textContent = `《${b.title}》`;
 
+  const hintEl = document.getElementById("quickScoreSourceHint");
+  if (hintEl) {
+    if (isAutoWeRead) {
+      hintEl.textContent = "🤖 当前为微信读书评价自动换算分（推荐8 / 一般6 / 不行4），滑动微调或直接点保存即可确认为你的手动评分。";
+      hintEl.classList.remove("hidden");
+    } else {
+      hintEl.textContent = "";
+      hintEl.classList.add("hidden");
+    }
+  }
+  const submitBtn = document.getElementById("quickScoreSubmitBtn");
+  if (submitBtn) submitBtn.textContent = isAutoWeRead ? "确认并保存" : "保存评分";
+
   const inp = document.getElementById("quickScoreInput");
   if (inp) {
     inp.value = curVal;
-    inp.placeholder = isDouban ? "输入豆瓣分 0.0 - 10.0" : "输入我的分 0.0 - 10.0";
+    inp.placeholder = isDouban ? "豆瓣分 4.0 - 10.0" : "我的分 4.0 - 10.0";
   }
   const clrBtn = document.getElementById("quickScoreClearBtn");
   if (clrBtn) clrBtn.classList.toggle("hidden", !curVal);
@@ -4368,13 +4448,25 @@ function onQuickScoreInputChange() {
   if (preview) {
     preview.innerHTML = valid
       ? `${renderStarsHtml(num, 18)}<span style="font-size:13px;font-weight:700;color:#d97706;">${num.toFixed(1)}</span>`
-      : `<span class="muted" style="font-size:12px;">0 ~ 10 分</span>`;
+      : `<span class="muted" style="font-size:12px;">滑动或输入评分</span>`;
   }
+
+  _syncQuickScoreSliderVisual(valid ? num : 8);
 
   document.querySelectorAll("#quickScorePresets .quick-score-preset").forEach((btn) => {
     const pv = parseFloat(btn.textContent);
     btn.classList.toggle("active", valid && Math.abs(pv - num) < 0.05);
   });
+}
+
+function onQuickScoreSliderInput() {
+  const slider = document.getElementById("quickScoreSlider");
+  const inp = document.getElementById("quickScoreInput");
+  if (!slider || !inp) return;
+  const num = parseFloat(slider.value);
+  if (isNaN(num)) return;
+  inp.value = num.toFixed(1);
+  onQuickScoreInputChange();
 }
 
 function setQuickScorePreset(val) {
@@ -4392,6 +4484,10 @@ function _applyQuickScoreValue(valStr) {
   if (!b) return;
   if (!bookEdits[title]) bookEdits[title] = { words: "", douban: "", myScore: "" };
   bookEdits[title][field] = valStr;
+  if (field === "myScore") {
+    bookEdits[title].myScoreSource = valStr === "" ? "cleared" : "manual";
+  }
+  b.updatedAt = nowStamp();
   [b.title, b.origTitle].forEach((k) => {
     if (k && !modifiedBooks.includes(k)) modifiedBooks.push(k);
   });
@@ -4427,7 +4523,7 @@ function submitQuickScoreDialog(e) {
   const formatted = num.toFixed(1);
   const label = _quickScoreState.field === "douban" ? "豆瓣评分" : "我的评分";
   _applyQuickScoreValue(formatted);
-  showToast(`${label}已更新为 ${formatted} 分`);
+  showToast(`${label}已保存为 ${formatted} 分`);
 }
 
 function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
@@ -4447,9 +4543,12 @@ function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
       : `<span class="status-badge reading">在读</span>`;
 
   const hasMyScore = rateable && edit.myScore !== "" && edit.myScore !== undefined;
+  const isAutoScore = hasMyScore && edit.myScoreSource === "weread";
   const myScoreBtn = rateable
     ? (hasMyScore
-      ? `<button type="button" class="book-my-score-btn" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" title="点击快速修改我的评分">我的 <b>${Number(edit.myScore).toFixed(1)}</b> ${renderStarsHtml(edit.myScore, 13)}</button>`
+      ? (isAutoScore
+        ? `<button type="button" class="book-my-score-btn auto" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" title="微信读书自动换算分，点击确认或修改">微信评 <b>${Number(edit.myScore).toFixed(1)}</b> ${renderStarsHtml(edit.myScore, 13)}</button>`
+        : `<button type="button" class="book-my-score-btn" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" title="点击快速修改我的评分">我的 <b>${Number(edit.myScore).toFixed(1)}</b> ${renderStarsHtml(edit.myScore, 13)}</button>`)
       : `<button type="button" class="book-my-score-btn empty" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" title="点击打分">＋ 评我的分</button>`)
     : "";
 
@@ -4493,10 +4592,14 @@ function renderShelf() {
   const periodAll = getPeriodBooks(true);
   renderShelfKpi(periodAll, st);
 
+  if (appPrefs.sorts && appPrefs.sorts.shelf && appPrefs.sorts.shelf.field === "default") {
+    appPrefs.sorts.shelf = { field: "date", dir: "desc" };
+  }
+
   const kw = (document.getElementById("shelfSearch")?.value || "").trim().toLowerCase();
   renderSortBar("shelfSortBar", "shelf", [
-    { field: "default", label: "默认", defaultDir: "desc" },
     { field: "date", label: "时间", defaultDir: "desc" },
+    { field: "updatedAt", label: "编辑时间", defaultDir: "desc" },
     { field: "duration", label: "时长", defaultDir: "desc" },
     { field: "notes", label: "笔记数", defaultDir: "desc" },
     { field: "words", label: "字数", defaultDir: "desc" },
@@ -4504,14 +4607,13 @@ function renderShelf() {
     { field: "myScore", label: "我的评分", defaultDir: "desc" },
     { field: "title", label: "书名", defaultDir: "asc" }
   ]);
-  const shelfSortPref = (appPrefs.sorts && appPrefs.sorts.shelf) || { field: "default", dir: "desc" };
-  const sortBy = shelfSortPref.field;
+  const shelfSortPref = (appPrefs.sorts && appPrefs.sorts.shelf) || { field: "date", dir: "desc" };
+  const sortBy = shelfSortPref.field === "default" ? "date" : shelfSortPref.field;
   const sortMul = shelfSortPref.dir === "asc" ? 1 : -1;
   const sortBtn = document.getElementById("shelfSortToggleBtn");
   if (sortBtn) {
-    const labelMap = { default: "默认", date: "时间", duration: "时长", notes: "笔记", words: "字数", douban: "豆瓣", myScore: "评分", title: "书名" };
-    const arrow = shelfSortPref.dir === "asc" ? "↑" : "↓";
-    sortBtn.textContent = `${labelMap[sortBy] || "排序"} ${arrow} ▾`;
+    const labelMap = { date: "时间", updatedAt: "编辑时间", duration: "时长", notes: "笔记数", words: "字数", douban: "豆瓣", myScore: "评分", title: "书名" };
+    sortBtn.innerHTML = renderSortTriggerHtml(labelMap[sortBy] || "时间", shelfSortPref.dir, currentShelfScoreFilter !== "ALL");
   }
 
   const noteCountMap = {};
@@ -4521,7 +4623,7 @@ function renderShelf() {
     if ((n.thought || "").trim() !== "") thoughtCountMap[n.book] = (thoughtCountMap[n.book] || 0) + 1;
   });
 
-  const filtered = periodAll.filter((b) => {
+  const statusFiltered = periodAll.filter((b) => {
     const dropped = isDropped(b);
     if (st === "弃读") {
       if (!dropped) return false;
@@ -4529,6 +4631,15 @@ function renderShelf() {
       if (dropped) return false;
       if (st === "读完" && b.status !== "读完") return false;
       if (st === "在读" && b.status === "读完") return false;
+    }
+    return true;
+  });
+
+  renderShelfScoreFilterBar(statusFiltered);
+
+  const filtered = statusFiltered.filter((b) => {
+    if (currentShelfScoreFilter !== "ALL") {
+      if (getBookMyScoreCategory(b) !== currentShelfScoreFilter) return false;
     }
     if (kw) {
       const hay = `${b.title} ${b.author} ${b.category}`.toLowerCase();
@@ -4539,6 +4650,9 @@ function renderShelf() {
 
   if (sortBy === "date" || sortBy === "dateDesc" || sortBy === "dateAsc") {
     filtered.sort((a, b) => sortMul * ((getBookDate(a) || "").localeCompare(getBookDate(b) || "")));
+  } else if (sortBy === "updatedAt") {
+    const uVal = (bk) => String(bk.updatedAt || bk.createdAt || getBookDate(bk) || "");
+    filtered.sort((a, b) => sortMul * uVal(a).localeCompare(uVal(b)));
   } else if (sortBy === "duration") {
     filtered.sort((a, b) => sortMul * ((a.durationMins || 0) - (b.durationMins || 0)));
   } else if (sortBy === "notes") {
@@ -4552,8 +4666,6 @@ function renderShelf() {
     filtered.sort((a, b) => sortMul * (sVal(a) - sVal(b)));
   } else if (sortBy === "title") {
     filtered.sort((a, b) => sortMul * a.title.localeCompare(b.title, "zh-CN"));
-  } else if (sortBy === "default" && sortMul === 1) {
-    filtered.reverse();
   }
 
   const y = document.getElementById("bookYearFilter")?.value || "ALL";
@@ -4564,12 +4676,13 @@ function renderShelf() {
     if (/^\d{4}$/.test(y) && m !== "ALL") timeTxt = `${y}年${Number(m)}月`;
     else if (/^\d{4}$/.test(y)) timeTxt = `${y}年`;
     const stMap = { ALL: "", "读完": "已读完", "在读": "在读中", "弃读": "已弃读" };
-    const parts = [timeTxt, stMap[st], `${filtered.length} 本`].filter(Boolean);
+    const scMap = { ALL: "", manual: "手动已评", weread: "微信自动评", unrated: "未评分" };
+    const parts = [timeTxt, stMap[st], scMap[currentShelfScoreFilter], `${filtered.length} 本`].filter(Boolean);
     countEl.textContent = parts.join(" · ");
   }
   const resetBtn = document.getElementById("annualResetDateBtn");
   if (resetBtn) {
-    resetBtn.classList.toggle("hidden", y === "ALL" && m === "ALL" && st === "ALL");
+    resetBtn.classList.toggle("hidden", y === "ALL" && m === "ALL" && st === "ALL" && currentShelfScoreFilter === "ALL");
   }
 
   const grid = document.getElementById("shelfGrid");
@@ -4577,7 +4690,7 @@ function renderShelf() {
   grid.innerHTML = "";
 
   if (!filtered.length) {
-    grid.innerHTML = `<div class="muted" style="grid-column: 1 / -1; text-align: center; padding: 24px 8px;">当前筛选下暂无书籍，可切换上方年份或状态看板查看。</div>`;
+    grid.innerHTML = `<div class="muted" style="grid-column: 1 / -1; text-align: center; padding: 24px 8px;">当前筛选下暂无书籍，可切换上方年份、状态看板或评分筛选查看。</div>`;
     return;
   }
 
@@ -4645,12 +4758,13 @@ function openBookDetail(title, returnCtx = null) {
   if (!dateDetailParts.length) dateDetailParts.push(getBookDateDisplay(b));
 
   const hasMyScore = rateable && edit.myScore !== "" && edit.myScore !== undefined;
+  const isAutoScore = hasMyScore && edit.myScoreSource === "weread";
   let scoreMain = "";
   let scoreSub = "";
   let scoreTileClick = "";
   if (rateable) {
     scoreMain = hasMyScore
-      ? `我的 ${Number(edit.myScore).toFixed(1)} ${renderStarsHtml(edit.myScore, 13)}`
+      ? `${isAutoScore ? "微信评" : "我的"} ${Number(edit.myScore).toFixed(1)} ${renderStarsHtml(edit.myScore, 13)}`
       : "＋ 评我的分";
     scoreSub = edit.douban
       ? `<span onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="text-decoration:underline;text-underline-offset:2px;cursor:pointer;" title="点击快速修改豆瓣评分">豆瓣 ${escapeHtml(edit.douban)} ${renderStarsHtml(edit.douban, 11)}</span>`
@@ -4928,6 +5042,7 @@ function resetDateFilters() {
     mSel.disabled = true;
   }
   if (sSel) sSel.value = "ALL";
+  currentShelfScoreFilter = "ALL";
   isPeriodExpanded = false;
   renderShelf();
 }
@@ -5483,6 +5598,7 @@ function importAiJson() {
       }
       if (changed) {
         bookEdits[book.title] = cur;
+        book.updatedAt = nowStamp();
         updated++;
       }
     });
@@ -7162,9 +7278,8 @@ function renderZettelBox() {
   const zSort = (appPrefs.sorts && appPrefs.sorts.zettel) || { field: "code", dir: "asc" };
   const toolsBtn = document.getElementById("zettelToolsToggleBtn");
   if (toolsBtn) {
-    const sortLabelMap = { code: "编号", updatedAt: "编辑", createdAt: "创建" };
-    const arrow = zSort.dir === "asc" ? "↑" : "↓";
-    toolsBtn.textContent = `${sortLabelMap[zSort.field] || "排序"} ${arrow} ▾`;
+    const sortLabelMap = { code: "编号", updatedAt: "编辑时间", createdAt: "创建时间" };
+    toolsBtn.innerHTML = renderSortTriggerHtml(sortLabelMap[zSort.field] || "排序", zSort.dir, curFilter !== "all");
   }
   const sortMul = zSort.dir === "asc" ? 1 : -1;
   const isTreeMode = zSort.field === "code" && zSort.dir === "asc" && curFilter === "all";
@@ -7870,9 +7985,8 @@ function renderMocBox() {
   const sortMul = mSort.dir === "asc" ? 1 : -1;
   const sortBtn = document.getElementById("mocSortToggleBtn");
   if (sortBtn) {
-    const labelMap = { updatedAt: "编辑", createdAt: "创建", count: "卡片数", title: "标题" };
-    const arrow = mSort.dir === "asc" ? "↑" : "↓";
-    sortBtn.textContent = `${labelMap[mSort.field] || "排序"} ${arrow} ▾`;
+    const labelMap = { updatedAt: "编辑时间", createdAt: "创建时间", count: "卡片数", title: "标题" };
+    sortBtn.innerHTML = renderSortTriggerHtml(labelMap[mSort.field] || "排序", mSort.dir);
   }
 
   const kw = (document.getElementById("mocSearch")?.value || "").trim().toLowerCase();
@@ -10461,9 +10575,8 @@ function renderVault() {
   const lMul = lSort.dir === "asc" ? 1 : -1;
   const litSortBtn = document.getElementById("litSortToggleBtn");
   if (litSortBtn) {
-    const labelMap = { updatedAt: "编辑", createdAt: "创建", book: "书名" };
-    const arrow = lSort.dir === "asc" ? "↑" : "↓";
-    litSortBtn.textContent = `${labelMap[lSort.field] || "排序"} ${arrow} ▾`;
+    const labelMap = { updatedAt: "编辑时间", createdAt: "创建时间", book: "书名" };
+    litSortBtn.innerHTML = renderSortTriggerHtml(labelMap[lSort.field] || "排序", lSort.dir);
   }
 
   const isPendingConvert = isNotePendingConvert;
@@ -11324,12 +11437,12 @@ const HELP_POPOVERS = {
   },
   shelf: {
     title: "📚 书架与年度统计功能说明",
-    html: `<p style="margin-top:0;"><b>定位</b>：把「书架书单」与「年度/月度阅读统计」合并在同一页，上方按年份/月份统计，下方用独立状态看板筛选全部、已读完、在读与已弃读。</p>
+    html: `<p style="margin-top:0;"><b>定位</b>：把「书架书单」与「年度/月度阅读统计」合并在同一页，上方按年份/月份统计，下方用独立状态看板与评分筛选细筛书单。</p>
       <ul style="padding-left:18px;margin:6px 0;">
         <li><b>顶部年份胶囊（支持页内左右滑切换）</b>：位于 4 格统计上方，按「全部年份 / 具体年份」切换；展开某年并选中具体月份后，胶囊会同步显示为该月份（如 <code>2026 年 12 月</code>）。</li>
         <li><b>4 格统计 + 默认收起年度分布</b>：实时汇总当前年份/月份的「读完/书架」「累计已读万字」「累计时长与日均（同步微信读书后自动采用官方累计阅读时长）」「我的均分（已读完/弃读均分）」。下方「📅 年度阅读分布」默认收起不占屏，点击可展开各年或 12 个月，点选后原地同步刷新。</li>
         <li><b>独立状态看板（随年份/月份联动）</b>：无论选「全部年份」、某一年还是某一月，下方都会显示对应的 <code>全部在架</code> / <code>已读完</code> / <code>在读中</code> / <code>已弃读</code> 看板卡片与数量，点选即可细筛书单。</li>
-        <li><b>快捷弹窗打分（读完与弃读均可评分）</b>：在读书目不提前打分；已读完和已弃读的书都可评「我的评分」。点击书卡或详情页上的「我的评分」或「豆瓣评分」，只弹出轻巧的快捷评分输入框，无需打开整页编辑窗。</li>
+        <li><b>滑动快捷打分 &amp; 三态评分管理</b>：在读书目不提前打分；已读完和已弃读均支持评分。点评分按钮弹出 4~10 分滑动与快捷打分窗；蓝色 <code>我的 X.X</code> 为手动评分，虚线紫色 <code>微信评 X.X</code> 为微信读书评价自动换算分（推荐8 / 一般6 / 不行4，点开确认即转正，手动清空后不再被同步覆盖）；点右侧排序按钮可按 <code>时间 / 编辑时间 / 时长 / 评分</code> 排序，并一键按 <code>手动 / 微信自动 / 未评分</code> 筛选。</li>
         <li><b>查豆瓣评分 &amp; 微信读书直达</b>：缺豆瓣分时点绿色 <code>📱 查豆瓣评分</code> 跳转豆瓣搜索，返回本应用后自动弹出豆瓣快捷评分框；点 <code>📱 微信读书</code> 优先直接唤起微信读书 App 打开本书。</li>
       </ul>`
   },
@@ -11344,7 +11457,7 @@ const HELP_POPOVERS = {
         <li><b>一键「✅ 标记已读完」</b>：点击即可将本书标记为已读完并自动锁定进度为 <code>100%</code>，后续再次同步微信读书或导入文件也不会覆盖该进度。</li>
         <li><b>写书评与读后感</b>：点「✏️ 编辑评价」可随时记录整本书的收获，失去焦点自动保存。</li>
         <li><b>划线直接沉淀卡片</b>：每条划线下方都支持一键 <code>🧬 提炼永久卡</code> 或 <code>📎 挂入</code> 已有永久卡。</li>
-        <li><b>快捷评分与书籍信息</b>：已读完或已弃读的书点「我的评分」或「豆瓣评分」直接弹出轻巧评分输入框，无需进入完整编辑窗；如需改作者、字数、日期或标记弃读，点右上角「✏️ 编辑」即可。</li>
+        <li><b>快捷评分与书籍信息</b>：已读完或已弃读的书点「我的评分 / 微信评」或「豆瓣评分」直接弹出评分弹窗（支持 4~10 分拖动滑块、快捷分值或直接输入，微信自动换算分点击确认即转为你的手动评分）；如需改作者、字数、日期或标记弃读，点右上角「✏️ 编辑」即可。</li>
       </ul>`
   },
   reviewRevisit: {
