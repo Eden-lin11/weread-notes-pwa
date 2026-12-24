@@ -120,6 +120,7 @@ export function parseSubjectHtmlRating(html, subjectId, fallbackMeta = {}) {
   let ratingCount = 0;
   let matchedTitle = fallbackMeta.title || "";
   let matchedAuthor = fallbackMeta.author || "";
+  let matchedPublisher = fallbackMeta.publisher || "";
   let year = fallbackMeta.year || "";
 
   // 1. 优先解析 JSON-LD 结构化数据
@@ -139,6 +140,15 @@ export function parseSubjectHtmlRating(html, subjectId, fallbackMeta = {}) {
             matchedAuthor = String(obj.author.name).trim();
           }
         }
+        if (!matchedPublisher && obj.publisher) {
+          if (Array.isArray(obj.publisher)) {
+            matchedPublisher = obj.publisher.map((p) => (typeof p === "string" ? p : p?.name || "")).filter(Boolean).join(" / ");
+          } else if (typeof obj.publisher === "string") {
+            matchedPublisher = obj.publisher.trim();
+          } else if (obj.publisher.name) {
+            matchedPublisher = String(obj.publisher.name).trim();
+          }
+        }
         if (obj.aggregateRating) {
           const rv = parseFloat(obj.aggregateRating.ratingValue);
           const rc = parseInt(obj.aggregateRating.ratingCount, 10);
@@ -149,7 +159,7 @@ export function parseSubjectHtmlRating(html, subjectId, fallbackMeta = {}) {
     } catch (_) {}
   }
 
-  // 2. 兜底解析页面经典评分节点 <strong class="ll rating_num">8.6</strong>
+  // 2. 兜底解析页面经典评分节点与出版社信息
   if (isNaN(ratingNum)) {
     const mScore = text.match(/class=["'][^"']*rating_num[^"']*["'][^>]*>\s*([0-9]+(?:\.[0-9]+)?)\s*</i);
     if (mScore) {
@@ -164,6 +174,11 @@ export function parseSubjectHtmlRating(html, subjectId, fallbackMeta = {}) {
   if (!matchedTitle) {
     const mTitle = text.match(/<title>\s*([^<]+?)\s*\(豆瓣\)\s*<\/title>/i);
     if (mTitle) matchedTitle = mTitle[1].trim();
+  }
+  if (!matchedPublisher) {
+    const mPub = text.match(/出版社\s*[:：]\s*<\/span>\s*(?:<a[^>]*>)?\s*([^<\r\n]+?)\s*(?:<\/a>)?\s*(?:<br|<\/)/i)
+      || text.match(/出版社\s*[:：]\s*([^\r\n<]{2,40})/);
+    if (mPub) matchedPublisher = mPub[1].replace(/&nbsp;/gi, " ").trim();
   }
 
   const explicitlyNoRating =
@@ -181,6 +196,7 @@ export function parseSubjectHtmlRating(html, subjectId, fallbackMeta = {}) {
       ratingCount,
       matchedTitle,
       matchedAuthor,
+      matchedPublisher,
       year,
       url
     };
@@ -194,6 +210,7 @@ export function parseSubjectHtmlRating(html, subjectId, fallbackMeta = {}) {
       ratingCount,
       matchedTitle,
       matchedAuthor,
+      matchedPublisher,
       year,
       url
     };
@@ -208,6 +225,10 @@ export function parseRexxarBookRating(data, subjectId, fallbackMeta = {}) {
   const matchedAuthor = Array.isArray(data.author)
     ? data.author.map((a) => String(a || "").trim()).filter(Boolean).join(" / ")
     : String(data.author || fallbackMeta.author || "").trim();
+  const pressRaw = data.press ?? data.publisher ?? "";
+  const matchedPublisher = Array.isArray(pressRaw)
+    ? pressRaw.map((p) => String(p || "").trim()).filter(Boolean).join(" / ")
+    : String(pressRaw || fallbackMeta.publisher || "").trim();
   const year = String(
     (Array.isArray(data.pubdate) ? data.pubdate[0] : data.pubdate) || fallbackMeta.year || ""
   ).trim();
@@ -224,6 +245,7 @@ export function parseRexxarBookRating(data, subjectId, fallbackMeta = {}) {
       ratingCount: rc,
       matchedTitle,
       matchedAuthor,
+      matchedPublisher,
       year,
       url
     };
@@ -237,6 +259,7 @@ export function parseRexxarBookRating(data, subjectId, fallbackMeta = {}) {
       ratingCount: rc,
       matchedTitle,
       matchedAuthor,
+      matchedPublisher,
       year,
       url
     };

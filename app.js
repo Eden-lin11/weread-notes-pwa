@@ -789,7 +789,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
-const APP_BUILD = "20261224-r9";
+const APP_BUILD = "20261224-r10";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -1145,12 +1145,129 @@ async function fetchDoubanRatingFromServer(book) {
   }
 }
 
+let _doubanPopupTimer = null;
+let _doubanPopupCtx = null;
+let _batchDoubanRunning = false;
+let _batchDoubanStopRequested = false;
+
+function _formatDoubanMetaSummary(book, res) {
+  const parts = [];
+  const t = String(res?.matchedTitle || book?.title || "").trim();
+  if (t) parts.push(`《${t}》`);
+  const a = String(res?.matchedAuthor || book?.author || "").trim();
+  if (a) parts.push(a);
+  const pub = String(res?.matchedPublisher || book?.publisher || "").trim();
+  parts.push(pub || "出版社未标注");
+  if (res?.status === "matched") {
+    const cnt = Number(res?.ratingCount || 0);
+    parts.push(cnt > 0 ? `${cnt.toLocaleString("zh-CN")} 人评分` : "已获取评分");
+  } else if (res?.status === "no_rating") {
+    parts.push("豆瓣评价人数不足 / 暂无评分");
+  }
+  return parts.join(" · ");
+}
+
+function _applyDoubanLookupToBook(book, res) {
+  if (!book || !res || !res.ok) return res?.status || "error";
+  const isMatched = res.status === "matched" && hasValidDoubanScore(res.rating);
+  const isNoRating = res.status === "no_rating";
+  if (!isMatched && !isNoRating) return res.status || "error";
+
+  if (!bookEdits[book.title]) bookEdits[book.title] = { words: "", douban: "", myScore: "" };
+  bookEdits[book.title].douban = isMatched ? parseFloat(res.rating).toFixed(1) : DOUBAN_NO_RATING;
+
+  // 若本地书籍尚无出版社，顺手补全豆瓣返回的出版社
+  const pub = String(res.matchedPublisher || "").trim();
+  if (pub && !String(book.publisher || "").trim()) {
+    book.publisher = pub;
+  }
+
+  book.updatedAt = nowStamp();
+  [book.title, book.origTitle].forEach((k) => {
+    if (k && !modifiedBooks.includes(k)) modifiedBooks.push(k);
+  });
+  saveAll();
+  return isMatched ? "matched" : "no_rating";
+}
+
+function _refreshViewsAfterDoubanFill(bookTitle) {
+  renderShelf();
+  const detailView = document.getElementById("shelfDetailView");
+  const headerEl = document.getElementById("detailBookHeader");
+  if (detailView && !detailView.classList.contains("hidden") && headerEl?.dataset.title === bookTitle) {
+    openBookDetail(bookTitle, bookDetailReturnContext);
+  }
+  const aiBox = document.getElementById("aiHelperBox");
+  if (aiBox && !aiBox.classList.contains("hidden")) {
+    renderAiMissingList();
+  }
+}
+
+function closeDoubanResultPopup() {
+  if (_doubanPopupTimer) {
+    clearTimeout(_doubanPopupTimer);
+    _doubanPopupTimer = null;
+  }
+  document.getElementById("doubanResultPopup")?.classList.add("hidden");
+}
+
+function showDoubanResultPopup({ title, badge = "", meta = "", variant = "match", bookTitle = "", autoResult = null, durationMs = 6800 } = {}) {
+  const box = document.getElementById("doubanResultPopup");
+  if (!box) return;
+  if (_doubanPopupTimer) {
+    clearTimeout(_doubanPopupTimer);
+    _doubanPopupTimer = null;
+  }
+  _doubanPopupCtx = bookTitle ? { bookTitle, autoResult } : null;
+
+  box.classList.toggle("variant-warn", variant === "warn");
+  const titleEl = document.getElementById("doubanResultTitle");
+  if (titleEl) titleEl.textContent = title || "";
+  const badgeEl = document.getElementById("doubanResultBadge");
+  if (badgeEl) {
+    badgeEl.textContent = badge || "";
+    badgeEl.classList.toggle("hidden", !badge);
+  }
+  const metaEl = document.getElementById("doubanResultMeta");
+  if (metaEl) metaEl.textContent = meta || "";
+
+  const editBtn = document.getElementById("doubanResultEditBtn");
+  if (editBtn) editBtn.classList.toggle("hidden", !bookTitle);
+  const openBtn = document.getElementById("doubanResultOpenBtn");
+  if (openBtn) openBtn.classList.toggle("hidden", !bookTitle);
+
+  box.classList.remove("hidden");
+  if (durationMs > 0) {
+    _doubanPopupTimer = setTimeout(() => {
+      closeDoubanResultPopup();
+    }, durationMs);
+  }
+}
+
+function openDoubanResultEdit() {
+  const ctx = _doubanPopupCtx;
+  closeDoubanResultPopup();
+  if (!ctx || !ctx.bookTitle) return;
+  openQuickScoreDialog(encodeURIComponent(ctx.bookTitle), "douban", { autoResult: ctx.autoResult || null });
+}
+
+function openDoubanResultExternal() {
+  const ctx = _doubanPopupCtx;
+  closeDoubanResultPopup();
+  if (!ctx || !ctx.bookTitle) return;
+  _savePendingDouban({ title: ctx.bookTitle, ts: Date.now(), left: false });
+  openBookInDouban(encodeURIComponent(ctx.bookTitle), { preferTitle: Boolean(ctx.autoResult?.isbnNotFound) });
+}
+
 async function openDoubanAndAutoEdit(encodedTitle) {
   const title = decodeURIComponent(encodedTitle || "");
   if (!title) return;
   const b = books.find((x) => x && x.title === title);
   if (!b) return;
-  if (_doubanLookupInFlight) return;
+  if (_doubanLookupInFlight || _batchDoubanRunning) {
+    if (_batchDoubanRunning) showToast("正在批量查询豆瓣中，请稍候或先点停止");
+    return;
+  }
   _doubanLookupInFlight = true;
 
   const hasIsbn = Boolean(_normalizeBookIsbn(b.isbn));
@@ -1158,10 +1275,34 @@ async function openDoubanAndAutoEdit(encodedTitle) {
 
   try {
     const res = await fetchDoubanRatingFromServer(b);
-    if (res && res.ok && (res.status === "matched" || res.status === "no_rating")) {
-      if (typeof openQuickScoreDialog === "function") {
-        openQuickScoreDialog(encodeURIComponent(title), "douban", { autoResult: res });
-      }
+    const outcome = _applyDoubanLookupToBook(b, res);
+
+    if (outcome === "matched") {
+      const scoreStr = parseFloat(res.rating).toFixed(1);
+      _refreshViewsAfterDoubanFill(b.title);
+      showDoubanResultPopup({
+        title: `✅ 已自动填入豆瓣 ${scoreStr} 分`,
+        badge: res.matchedBy === "isbn" ? "ISBN 精准匹配" : "书名匹配",
+        meta: _formatDoubanMetaSummary(b, res),
+        variant: "match",
+        bookTitle: b.title,
+        autoResult: res,
+        durationMs: 7000
+      });
+      return;
+    }
+
+    if (outcome === "no_rating") {
+      _refreshViewsAfterDoubanFill(b.title);
+      showDoubanResultPopup({
+        title: "🚫 已自动标为豆瓣暂无评分",
+        badge: res.matchedBy === "isbn" ? "ISBN 精准匹配" : "书名匹配",
+        meta: _formatDoubanMetaSummary(b, res),
+        variant: "warn",
+        bookTitle: b.title,
+        autoResult: res,
+        durationMs: 7000
+      });
       return;
     }
 
@@ -1177,6 +1318,133 @@ async function openDoubanAndAutoEdit(encodedTitle) {
     openBookInDouban(encodeURIComponent(title), { preferTitle });
   } finally {
     _doubanLookupInFlight = false;
+  }
+}
+
+function stopBatchDoubanLookup() {
+  if (!_batchDoubanRunning) return;
+  _batchDoubanStopRequested = true;
+  const stopBtn = document.getElementById("batchDoubanStopBtn");
+  if (stopBtn) {
+    stopBtn.disabled = true;
+    stopBtn.textContent = "停止中...";
+  }
+}
+
+async function startBatchDoubanLookup() {
+  if (_batchDoubanRunning) {
+    stopBatchDoubanLookup();
+    return;
+  }
+  const targets = getActiveBooks().filter((b) => isMissingDouban(bookEdits[b.title]?.douban));
+  if (!targets.length) {
+    showToast("✅ 所有书籍都已有豆瓣评分或已标为暂无评分");
+    return;
+  }
+
+  _batchDoubanRunning = true;
+  _batchDoubanStopRequested = false;
+
+  const bar = document.getElementById("batchDoubanBar");
+  const titleEl = document.getElementById("batchDoubanTitle");
+  const fillEl = document.getElementById("batchDoubanFill");
+  const statsEl = document.getElementById("batchDoubanStats");
+  const lastEl = document.getElementById("batchDoubanLast");
+  const stopBtn = document.getElementById("batchDoubanStopBtn");
+  const triggerBtn = document.getElementById("batchDoubanBtn");
+
+  if (bar) bar.classList.remove("hidden");
+  if (lastEl) { lastEl.textContent = ""; lastEl.classList.add("hidden"); }
+  if (stopBtn) { stopBtn.disabled = false; stopBtn.textContent = "停止"; }
+  if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = "⏳ 查询中..."; }
+
+  let doneCount = 0;
+  let matchedCount = 0;
+  let noRatingCount = 0;
+  let skippedCount = 0;
+  let consecutiveBlocked = 0;
+  let stoppedByBlock = false;
+  const total = targets.length;
+
+  const updateProgress = (currentBookTitle = "") => {
+    const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    if (titleEl) {
+      titleEl.textContent = currentBookTitle
+        ? `🔍 批量查豆瓣 (${Math.min(doneCount + 1, total)}/${total})：《${currentBookTitle}》`
+        : `🔍 批量查豆瓣 (${doneCount}/${total})`;
+    }
+    if (statsEl) {
+      statsEl.textContent = `✅ 已填评分 ${matchedCount} · 🚫 暂无评分 ${noRatingCount} · ⏭️ 未匹配 ${skippedCount}`;
+    }
+  };
+
+  try {
+    for (let i = 0; i < total; i++) {
+      if (_batchDoubanStopRequested) break;
+      const b = targets[i];
+      updateProgress(b.title);
+
+      const res = await fetchDoubanRatingFromServer(b);
+      doneCount++;
+
+      const outcome = _applyDoubanLookupToBook(b, res);
+      if (outcome === "matched") {
+        matchedCount++;
+        consecutiveBlocked = 0;
+        if (lastEl) {
+          lastEl.textContent = `最新填入：${parseFloat(res.rating).toFixed(1)} 分 · ${_formatDoubanMetaSummary(b, res)}`;
+          lastEl.classList.remove("hidden");
+        }
+        renderShelf();
+      } else if (outcome === "no_rating") {
+        noRatingCount++;
+        consecutiveBlocked = 0;
+        if (lastEl) {
+          lastEl.textContent = `最新标记：暂无评分 · ${_formatDoubanMetaSummary(b, res)}`;
+          lastEl.classList.remove("hidden");
+        }
+        renderShelf();
+      } else {
+        skippedCount++;
+        if (res && res.status === "blocked") {
+          consecutiveBlocked++;
+          if (consecutiveBlocked >= 3) {
+            stoppedByBlock = true;
+            break;
+          }
+        } else {
+          consecutiveBlocked = 0;
+        }
+      }
+
+      updateProgress("");
+      if (!_batchDoubanStopRequested && i < total - 1) {
+        await new Promise((r) => setTimeout(r, 480));
+      }
+    }
+  } finally {
+    _batchDoubanRunning = false;
+    if (bar) bar.classList.add("hidden");
+    if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = "🔍 查豆瓣"; }
+    if (stopBtn) { stopBtn.disabled = false; stopBtn.textContent = "停止"; }
+    renderShelf();
+    const aiBox = document.getElementById("aiHelperBox");
+    if (aiBox && !aiBox.classList.contains("hidden")) renderAiMissingList();
+
+    const summaryTitle = stoppedByBlock
+      ? "⏸️ 豆瓣触发限流，已暂停批量查分"
+      : _batchDoubanStopRequested
+        ? "⏹️ 已停止批量查豆瓣"
+        : "✅ 批量查豆瓣完成";
+    const summaryMeta = `共处理 ${doneCount}/${total} 本：自动填入 ${matchedCount} 本评分 · 标为暂无评分 ${noRatingCount} 本 · 未匹配/跳过 ${skippedCount} 本${stoppedByBlock ? "（可稍后再点继续）" : ""}`;
+    showDoubanResultPopup({
+      title: summaryTitle,
+      badge: `${doneCount}/${total} 本`,
+      meta: summaryMeta,
+      variant: stoppedByBlock ? "warn" : "match",
+      durationMs: 8500
+    });
   }
 }
 
@@ -4763,33 +5031,42 @@ function _setQuickScoreHint(text = "", variant = "") {
   }
 }
 
-function _applyDoubanAutoResultToDialog(res) {
+function _applyDoubanAutoResultToDialog(res, autoSaved = false) {
   if (!res || typeof res !== "object") return;
   _quickScoreState.isbnNotFound = Boolean(res.isbnNotFound);
   _quickScoreState.matchedUrl = res.url || "";
   const byLabel = res.matchedBy === "isbn" ? "ISBN 精准匹配" : "书名匹配";
   const matchedBook = res.matchedTitle ? `《${res.matchedTitle}》` : "";
   const authorPart = res.matchedAuthor ? ` · ${res.matchedAuthor}` : "";
-  const countPart = res.ratingCount ? `（${res.ratingCount} 人评）` : "";
+  const pubPart = res.matchedPublisher ? ` · ${res.matchedPublisher}` : "";
+  const countPart = res.ratingCount ? `（${Number(res.ratingCount).toLocaleString("zh-CN")} 人评）` : "";
 
   if (res.ok && res.status === "matched" && hasValidDoubanScore(res.rating)) {
     const num = parseFloat(res.rating);
     _syncQuickScoreUI(num, true, "preset");
     _setQuickScoreHint(
-      `✅ ${byLabel}：${matchedBook}${authorPart}，豆瓣 ${num.toFixed(1)} 分${countPart}，点保存即可填入`,
+      `✅ ${byLabel}：${matchedBook}${authorPart}${pubPart}，豆瓣 ${num.toFixed(1)} 分${countPart}${autoSaved ? "（已自动填入，可继续微调）" : ""}`,
       "douban-match"
     );
     const submitBtn = document.getElementById("quickScoreSubmitBtn");
-    if (submitBtn) submitBtn.textContent = "确认并填入";
+    if (submitBtn) submitBtn.textContent = "保存评分";
+    const clrBtn = document.getElementById("quickScoreClearBtn");
+    if (clrBtn) clrBtn.classList.remove("hidden");
+    const noneBtn = document.getElementById("quickScoreDoubanNoneBtn");
+    if (noneBtn) noneBtn.classList.remove("active");
     return;
   }
 
   if (res.ok && res.status === "no_rating") {
     _syncQuickScoreUI(NaN, false, "init");
     _setQuickScoreHint(
-      `🔍 ${byLabel}：${matchedBook}${authorPart} 在豆瓣当前暂无评分，可点上方「🚫 无评分」一键标记`,
+      `🚫 ${byLabel}：${matchedBook}${authorPart}${pubPart} 在豆瓣当前暂无评分${autoSaved ? "（已自动标为无评分）" : "，可点上方「🚫 无评分」标记"}`,
       "douban-warn"
     );
+    const noneBtn = document.getElementById("quickScoreDoubanNoneBtn");
+    if (noneBtn) noneBtn.classList.add("active");
+    const clrBtn = document.getElementById("quickScoreClearBtn");
+    if (clrBtn) clrBtn.classList.remove("hidden");
     return;
   }
 
@@ -4883,7 +5160,12 @@ async function fetchDoubanRatingInDialog() {
   }
   try {
     const res = await fetchDoubanRatingFromServer(b);
-    _applyDoubanAutoResultToDialog(res);
+    const outcome = _applyDoubanLookupToBook(b, res);
+    const autoSaved = outcome === "matched" || outcome === "no_rating";
+    if (autoSaved) {
+      _refreshViewsAfterDoubanFill(b.title);
+    }
+    _applyDoubanAutoResultToDialog(res, autoSaved);
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -5031,7 +5313,8 @@ function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
       ${renderCoverHtml(b, false)}
       <div style="flex: 1; min-width: 0;">
         <div class="shelf-book-title">${badge}${escapeHtml(b.title)}</div>
-        <div class="shelf-book-meta">${escapeHtml(b.author || "未知作者")} · ${b.duration || "-"} · ${getBookDateDisplay(b)}</div>
+        <div class="shelf-book-meta">${escapeHtml(b.author || "未知作者")}${b.publisher ? ` · ${escapeHtml(b.publisher)}` : ""}</div>
+        <div class="shelf-book-meta sub">${b.duration || "-"} · ${getBookDateDisplay(b)}</div>
         ${pctNum !== null ? `
           <div class="shelf-mini-prog">
             <div class="shelf-mini-track"><div class="shelf-mini-fill ${isDone ? "done" : ""}" style="width: ${pctNum}%;"></div></div>

@@ -134,8 +134,20 @@
         </div>
         <div class="row" style="gap: 6px; flex-shrink: 0;">
           <button type="button" id="annualResetDateBtn" class="vault-outline-link-btn hidden" onclick="resetDateFilters()">重置筛选</button>
+          <button type="button" id="batchDoubanBtn" class="vault-subtle-btn" onclick="startBatchDoubanLookup()" title="按 ISBN 优先批量自动查询缺失的豆瓣评分并填入">🔍 查豆瓣</button>
           <button type="button" class="vault-subtle-btn" onclick="toggleAiHelper()" title="使用 AI 批量补全缺失字数与豆瓣评分">🤖 AI补全</button>
         </div>
+      </div>
+
+      <!-- 批量查豆瓣实时进度条（查询时自动展开，支持随时停止） -->
+      <div id="batchDoubanBar" class="batch-douban-bar hidden" role="status" aria-live="polite">
+        <div class="between" style="gap: 8px; align-items: center;">
+          <span id="batchDoubanTitle" style="font-size: 13px; font-weight: 700; color: #065f46; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🔍 正在批量查询豆瓣评分...</span>
+          <button type="button" id="batchDoubanStopBtn" class="ghost" style="padding: 3px 10px; font-size: 12px; min-height: 26px; flex-shrink: 0;" onclick="stopBatchDoubanLookup()">停止</button>
+        </div>
+        <div class="batch-douban-track"><div id="batchDoubanFill" class="batch-douban-fill" style="width: 0%;"></div></div>
+        <div id="batchDoubanStats" class="batch-douban-stats"></div>
+        <div id="batchDoubanLast" class="batch-douban-last hidden"></div>
       </div>
 
       <div id="aiHelperBox" class="guide-box hidden" style="margin: 0 0 12px;">
@@ -1667,6 +1679,22 @@
       </div>
     </form>
   </dialog>
+
+  <!-- 豆瓣自动查分结果浮窗（展示匹配书名、作者、出版社、评分与评分人数） -->
+  <div id="doubanResultPopup" class="douban-result-popup hidden" role="status" aria-live="polite">
+    <div class="douban-result-head">
+      <div class="row" style="gap: 6px; align-items: center; min-width: 0; flex: 1;">
+        <span id="doubanResultTitle" class="douban-result-title">✅ 已自动填入豆瓣评分</span>
+        <span id="doubanResultBadge" class="douban-result-badge">ISBN 精准匹配</span>
+      </div>
+      <button type="button" class="douban-result-close" onclick="closeDoubanResultPopup()" aria-label="关闭提示">✕</button>
+    </div>
+    <div id="doubanResultMeta" class="douban-result-meta"></div>
+    <div class="douban-result-actions">
+      <button type="button" id="doubanResultEditBtn" class="douban-result-action-btn" onclick="openDoubanResultEdit()">✏️ 微调 / 核对</button>
+      <button type="button" id="doubanResultOpenBtn" class="douban-result-action-btn hidden" onclick="openDoubanResultExternal()">📱 打开豆瓣</button>
+    </div>
+  </div>
 
   <!-- 应用新版本更新提醒浮条 -->
   <div id="appUpdateBanner" class="app-update-banner hidden" role="status" aria-live="polite">
