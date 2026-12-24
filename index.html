@@ -656,6 +656,16 @@
               <button type="button" class="ghost" onclick="closeSettingsModal(); loadSampleData()">🧪 载入示例书目</button>
             </div>
           </details>
+          <details style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 12px; color: #475569;">
+            <summary style="cursor: pointer; font-weight: 600;">🛠️ 可视化开发者模式（调按钮 · 改文字 · 写点评 · 导出 AI 修改单）</summary>
+            <div class="muted" style="font-size: 11.5px; line-height: 1.55; margin-top: 6px;">
+              开启后可直接点选页面任意按钮或文字进行可视化调优、附带修改点评，并一键导出修改单发给 AI 固化。所有临时修改与真实笔记完全隔离，随时可一键还原。
+            </div>
+            <div class="row" style="gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+              <button type="button" id="devStudioToggleBtn" class="secondary" onclick="toggleDevStudioMode()">🛠️ 开启可视化开发者模式</button>
+              <button type="button" class="ghost" onclick="copyDevStudioLink()">🔗 复制 ?dev=1 入口链接</button>
+            </div>
+          </details>
         </div>
       </div>
     </div>
@@ -709,8 +719,8 @@
           <span class="muted">相对 v2.1.0：随机回顾升级横向状态看板与紧凑卡片；卡片盒升级大图标顶部板块、横向筛选看板与紧凑树状大纲；永久卡编辑器置顶可折叠「📖 书摘来源」对照区、正文下方直达「✨ 智能推荐 / ↳ 衍生雏形卡」、归档项折叠收纳并支持输入来源书目自动推荐书架书名；主题索引升级紧凑可展开大纲与导出；关系图谱新增底部图例开关胶囊并隐藏无关本周进度条；书摘整理新增横向筛选胶囊；导入真实数据或新建卡片后自动清理未编辑的示例书目与划线。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>6. 顶栏常驻「💬 反馈」「⚙️ 设置」+ 新版本自动更新提醒 + 每页「❓」说明</b><br/>
-          <span class="muted">相对 v2.1.0：新增内置问题反馈弹窗（顶栏随手可点）；新增应用新版本自动检测与底部提醒条（有新版发布时一键更新、不丢本地笔记，设置页也支持手动检查）；设置弹窗精简为「同步导入 / 备份恢复 / 偏好工具」3 个标签页；每个页面左上角标题旁新增低调「❓」按钮，点击即可查看当前界面的专属功能说明。</span>
+          <b>6. 顶栏常驻「💬 反馈」「⚙️ 设置」+ 新版本提醒 + 可搜使用手册与可视化开发者模式</b><br/>
+          <span class="muted">相对 v2.1.0：新增内置问题反馈弹窗与新版本自动检测提醒条；设置弹窗精简为「同步导入 / 备份恢复 / 偏好工具」3 栏；升级可关键词搜索跳转高亮的完整用户使用手册，并与全站各页「❓」说明同步；新增按需加载的可视化开发者模式（网址加 <code>?dev=1</code> 或设置中开启），支持直接点选调按钮/改文字/写点评、全局外观调试、电脑端手机视口模拟及一键导出 AI 修改单。</span>
         </div>
       </div>
 

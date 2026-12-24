@@ -789,7 +789,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
-const APP_BUILD = "20261224-r11";
+const APP_BUILD = "20261224-r12";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -1617,6 +1617,8 @@ function getBookNoteCounts(title) {
     ".modal-backdrop",
     "dialog[open]",
     ".manual-overlay",
+    "#devStudioRoot",
+    "#devStudioPinLayer",
     ".score-grad-track",
     ".year-bar-track"
   ].join(", ");
@@ -1862,6 +1864,7 @@ function openSettingsModal(initialTab = "") {
   if (typeof syncSyncTokenToUI === "function") syncSyncTokenToUI();
   if (typeof refreshLocalDirBackupUI === "function") refreshLocalDirBackupUI();
   if (typeof updateSummary === "function") updateSummary();
+  if (typeof syncDevModeSettingsUI === "function") syncDevModeSettingsUI();
   switchSettingsTab(initialTab || currentSettingsTab || "sync");
   document.getElementById("settingsModal")?.classList.remove("hidden");
   pushNavState({ tab: currentTabName, view: "modal-settings" });
@@ -12347,7 +12350,8 @@ document.addEventListener("keydown", (e) => {
   let lastTouchEndTs = 0;
 
   const isInteractiveChild = (el) => {
-    return !!(el && el.closest && el.closest("button, a, input, textarea, select, label, .zettel-link-pill, .zettel-source-box, .moc-seq-item, .tag-btn, .clickable-title, canvas"));
+    if (document.documentElement.classList.contains("ds-pick-active")) return true;
+    return !!(el && el.closest && el.closest("button, a, input, textarea, select, label, #devStudioRoot, #devStudioPinLayer, .zettel-link-pill, .zettel-source-box, .moc-seq-item, .tag-btn, .clickable-title, canvas"));
   };
 
   const getCaretOffsetAtPoint = (x, y, fieldEl) => {
@@ -13211,3 +13215,112 @@ initApp();
     }
   } catch (e) {}
 })();
+
+// --- 可视化开发者模式（Dev Studio）按需懒加载入口 ---
+const DEV_STUDIO_ENABLE_KEY = "weread_dev_mode_enabled";
+let _devStudioLoading = false;
+
+function isDevStudioActive() {
+  const root = document.getElementById("devStudioRoot");
+  if (root && !root.classList.contains("ds-hidden")) return true;
+  try {
+    return window.localStorage.getItem(DEV_STUDIO_ENABLE_KEY) === "1";
+  } catch (_) {
+    return false;
+  }
+}
+
+function syncDevModeSettingsUI() {
+  const btn = document.getElementById("devStudioToggleBtn");
+  if (!btn) return;
+  const active = isDevStudioActive();
+  btn.textContent = active ? "✅ 已开启（点此退出开发者模式）" : "🛠️ 开启可视化开发者模式";
+  btn.classList.toggle("secondary", !active);
+  btn.classList.toggle("ghost", active);
+}
+window.syncDevModeSettingsUI = syncDevModeSettingsUI;
+
+function loadDevStudioScript() {
+  if (window.WeReadDevStudio && window.WeReadDevStudio._mounted) {
+    window.WeReadDevStudio.open();
+    syncDevModeSettingsUI();
+    return;
+  }
+  if (_devStudioLoading) return;
+  _devStudioLoading = true;
+  const s = document.createElement("script");
+  s.src = "./dev-studio.js";
+  s.async = true;
+  s.onload = () => {
+    _devStudioLoading = false;
+    syncDevModeSettingsUI();
+  };
+  s.onerror = () => {
+    _devStudioLoading = false;
+    if (typeof showToast === "function") showToast("⚠️ 开发者模式脚本加载失败，请刷新重试");
+  };
+  document.body.appendChild(s);
+}
+
+function toggleDevStudioMode() {
+  if (isDevStudioActive()) {
+    try { window.localStorage.removeItem(DEV_STUDIO_ENABLE_KEY); } catch (_) {}
+    if (window.WeReadDevStudio && typeof window.WeReadDevStudio.close === "function") {
+      window.WeReadDevStudio.close();
+    }
+    syncDevModeSettingsUI();
+  } else {
+    try { window.localStorage.setItem(DEV_STUDIO_ENABLE_KEY, "1"); } catch (_) {}
+    if (typeof closeSettingsModal === "function") closeSettingsModal();
+    loadDevStudioScript();
+    syncDevModeSettingsUI();
+  }
+}
+window.toggleDevStudioMode = toggleDevStudioMode;
+
+async function copyDevStudioLink() {
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.set("dev", "1");
+    const link = u.toString();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(link);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = link;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    if (typeof showToast === "function") showToast("🔗 已复制开发者模式专属链接（含 ?dev=1）");
+  } catch (_) {
+    if (typeof showToast === "function") showToast("请在当前网址末尾加上 ?dev=1 即可进入");
+  }
+}
+window.copyDevStudioLink = copyDevStudioLink;
+
+(function bootstrapDevStudioIfEnabled() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const devParam = params.get("dev");
+    if (devParam === "0") {
+      window.localStorage.removeItem(DEV_STUDIO_ENABLE_KEY);
+      return;
+    }
+    const shouldLoad = devParam === "1" || window.localStorage.getItem(DEV_STUDIO_ENABLE_KEY) === "1";
+    if (shouldLoad) {
+      if (devParam === "1") {
+        window.localStorage.setItem(DEV_STUDIO_ENABLE_KEY, "1");
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", loadDevStudioScript, { once: true });
+      } else {
+        setTimeout(loadDevStudioScript, 0);
+      }
+    }
+  } catch (_) {}
+})();
+
