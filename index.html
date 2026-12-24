@@ -682,7 +682,7 @@
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
           <b>2. 书架与年度统计合一 + 独立状态看板 + 滑动快捷评分与三态管理</b><br/>
-          <span class="muted">相对 v2.1.0：书架书单与年度统计合并在同一页——顶部滑动年份胶囊位于 4 格统计上方（选年度显示年度、选月份显示月份），年度阅读分布默认收起并去除无书目信息的「早年读完」；下方保留独立的「全部在架 / 已读完 / 在读中 / 已弃读」状态看板卡片，且随所选年份/月份实时联动；书单改为单列完整卡片并保留灰底琥珀五颗星；在读书目不提前打分，已读完和已弃读均支持评分，点击弹出 4~10 分滑动与快捷打分窗；用蓝色「我的」与虚线紫色「微信评」（三级对应 8 / 6 / 4 分）区分手动与微信自动评分，支持一键按「手动 / 微信自动 / 未评分」筛选且清空防复活；书本排序去掉「默认」、新增「编辑时间」排序并升级全站带图标排序按钮。</span>
+          <span class="muted">相对 v2.1.0：书架书单与年度统计合并在同一页——顶部滑动年份胶囊位于 4 格统计上方（选年度显示年度、选月份显示月份），年度阅读分布默认收起并去除无书目信息的「早年读完」；下方保留独立的「全部在架 / 已读完 / 在读中 / 已弃读」状态看板卡片，且随所选年份/月份实时联动；书单改为单列完整卡片并保留灰底琥珀五颗星；在读书目不提前打分，已读完和已弃读均支持评分，点击弹出 4~10 分实时滑动与微调打分窗；用蓝色「我的」与虚线紫色「微信评」（三级对应 8 / 6 / 4 分）区分手动与微信自动评分，支持一键按「手动 / 微信自动 / 未评分」筛选且清空防复活；豆瓣评分支持 ISBN 优先自动查分与跳转兜底，并新增「无评分」标记（标完不再被 AI 补全重复提醒）；书本排序去掉「默认」、新增「编辑时间」排序并升级全站带图标排序按钮。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
           <b>3. 单本书详情页升级：4 格概览 + 一键「✅ 标记已读完」防覆盖</b><br/>
@@ -1153,8 +1153,11 @@
       </div>
       <div class="row" style="gap: 10px;">
         <div class="form-group" style="flex: 1;">
-          <label class="field-label">豆瓣评分（0~10）</label>
-          <input type="number" id="editBookDouban" min="0" max="10" step="0.1" placeholder="请输入" />
+          <div class="between" style="gap: 6px; margin-bottom: 4px;">
+            <label class="field-label" style="margin: 0;">豆瓣评分（0~10）</label>
+            <label class="edit-douban-none-toggle"><input type="checkbox" id="editBookDoubanNone" onchange="onEditBookDoubanNoneToggle()" /> 暂无评分</label>
+          </div>
+          <input type="number" id="editBookDouban" min="0" max="10" step="0.1" placeholder="请输入" oninput="onEditBookDoubanInput()" />
         </div>
         <div class="form-group" style="flex: 1;">
           <label class="field-label">ISBN</label>
@@ -1616,6 +1619,11 @@
       <div id="quickScoreBookName" class="quick-score-book-name"></div>
     </div>
     <div id="quickScoreSourceHint" class="quick-score-source-hint hidden"></div>
+    <div id="quickScoreDoubanTools" class="quick-score-douban-tools hidden">
+      <button type="button" id="quickScoreDoubanAutoBtn" class="quick-score-douban-tool-btn primary" onclick="fetchDoubanRatingInDialog()">🔍 自动查分</button>
+      <button type="button" id="quickScoreDoubanNoneBtn" class="quick-score-douban-tool-btn" onclick="markQuickScoreDoubanNone()">🚫 无评分</button>
+      <button type="button" id="quickScoreDoubanOpenBtn" class="quick-score-douban-tool-btn" onclick="openQuickScoreDoubanExternal()">📱 去豆瓣</button>
+    </div>
     <form id="quickScoreForm" onsubmit="submitQuickScoreDialog(event)">
       <div class="quick-score-hero">
         <div class="quick-score-stepper-row">

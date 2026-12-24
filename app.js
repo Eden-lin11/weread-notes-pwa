@@ -789,7 +789,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
-const APP_BUILD = "20261224-r8";
+const APP_BUILD = "20261224-r9";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -1033,23 +1033,50 @@ function openBookInWeRead(encodedTitle) {
   openExternalAppWithFallback(scheme, webFallback);
 }
 
-function openBookInDouban(encodedTitle) {
+const DOUBAN_NO_RATING = "无评分";
+
+function _normalizeBookIsbn(raw) {
+  const cleaned = String(raw || "").toUpperCase().replace(/[^0-9X]/g, "");
+  if (/^\d{13}$/.test(cleaned)) return cleaned;
+  if (/^\d{9}[\dX]$/.test(cleaned)) return cleaned;
+  return "";
+}
+
+function isDoubanNoRating(val) {
+  const s = String(val ?? "").trim().toUpperCase();
+  return s === "无评分" || s === "暂无评分" || s === "无" || s === "NONE";
+}
+
+function hasValidDoubanScore(val) {
+  if (val === "" || val === undefined || val === null || isDoubanNoRating(val)) return false;
+  const num = parseFloat(String(val).trim());
+  return !isNaN(num) && num > 0 && num <= 10;
+}
+
+function isMissingDouban(val) {
+  return !isDoubanNoRating(val) && !hasValidDoubanScore(val);
+}
+
+function openBookInDouban(encodedTitle, options = {}) {
   const title = decodeURIComponent(encodedTitle || "");
   const b = books.find((x) => x && x.title === title);
   const cleanTitle = _cleanBookSearchTitle(title);
-  const webSearchKey = (b && b.isbn) ? b.isbn : cleanTitle;
+  const cleanIsbn = _normalizeBookIsbn(b && b.isbn);
+  // 全平台（电脑网页 / 手机豆瓣 App / 手机网页）严格优先使用 ISBN；仅无 ISBN 或已确认 ISBN 查无时才回退书名
+  const searchKey = (!options.preferTitle && cleanIsbn) ? cleanIsbn : cleanTitle;
   if (!isMobileClient()) {
-    const pcUrl = `https://search.douban.com/book/subject_search?search_text=${encodeURIComponent(webSearchKey)}`;
+    const pcUrl = `https://search.douban.com/book/subject_search?search_text=${encodeURIComponent(searchKey)}`;
     window.open(pcUrl, "_blank", "noopener");
     return;
   }
-  const scheme = `douban://douban.com/search?q=${encodeURIComponent(cleanTitle)}&type=book`;
-  const mobileWeb = `https://m.douban.com/search/?query=${encodeURIComponent(webSearchKey)}&type=book`;
+  const scheme = `douban://douban.com/search?q=${encodeURIComponent(searchKey)}&type=book`;
+  const mobileWeb = `https://m.douban.com/search/?query=${encodeURIComponent(searchKey)}&type=book`;
   openExternalAppWithFallback(scheme, mobileWeb);
 }
 
 const PENDING_DOUBAN_KEY = "weread_pending_douban_score_v1";
 let pendingDoubanLookup = null;
+let _doubanLookupInFlight = false;
 
 function _savePendingDouban(obj) {
   pendingDoubanLookup = obj;
@@ -1085,7 +1112,7 @@ function _consumePendingDoubanReturn(forceAllowShort = false) {
   setTimeout(() => {
     if (typeof openQuickScoreDialog === "function") {
       openQuickScoreDialog(encodeURIComponent(targetTitle), "douban");
-      showToast("已返回，可直接输入豆瓣评分");
+      showToast("已返回，可直接输入豆瓣评分或标记无评分");
     } else if (typeof openBookEditModal === "function") {
       openBookEditModal(encodeURIComponent(targetTitle), "douban");
       showToast("已返回，可直接输入豆瓣评分");
@@ -1093,11 +1120,64 @@ function _consumePendingDoubanReturn(forceAllowShort = false) {
   }, 120);
 }
 
-function openDoubanAndAutoEdit(encodedTitle) {
+async function fetchDoubanRatingFromServer(book) {
+  if (!book) return { ok: false, status: "bad_request", isbnNotFound: false };
+  const cleanIsbn = _normalizeBookIsbn(book.isbn);
+  const qs = new URLSearchParams();
+  if (cleanIsbn) qs.set("isbn", cleanIsbn);
+  if (book.title) qs.set("title", book.title);
+  if (book.author) qs.set("author", book.author);
+
+  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+  try {
+    const res = await fetch(`./api/douban-rating?${qs.toString()}`, {
+      cache: "no-store",
+      signal: ctrl ? ctrl.signal : undefined
+    });
+    if (timer) clearTimeout(timer);
+    if (!res.ok) return { ok: false, status: "error", isbnNotFound: false };
+    const data = await res.json();
+    return (data && typeof data === "object") ? data : { ok: false, status: "error", isbnNotFound: false };
+  } catch (_) {
+    if (timer) clearTimeout(timer);
+    return { ok: false, status: "error", isbnNotFound: false };
+  }
+}
+
+async function openDoubanAndAutoEdit(encodedTitle) {
   const title = decodeURIComponent(encodedTitle || "");
   if (!title) return;
-  _savePendingDouban({ title, ts: Date.now(), left: false });
-  openBookInDouban(encodedTitle);
+  const b = books.find((x) => x && x.title === title);
+  if (!b) return;
+  if (_doubanLookupInFlight) return;
+  _doubanLookupInFlight = true;
+
+  const hasIsbn = Boolean(_normalizeBookIsbn(b.isbn));
+  showToast(hasIsbn ? "🔍 正在按 ISBN 查询豆瓣评分..." : "🔍 正在按书名查询豆瓣评分...");
+
+  try {
+    const res = await fetchDoubanRatingFromServer(b);
+    if (res && res.ok && (res.status === "matched" || res.status === "no_rating")) {
+      if (typeof openQuickScoreDialog === "function") {
+        openQuickScoreDialog(encodeURIComponent(title), "douban", { autoResult: res });
+      }
+      return;
+    }
+
+    // 云端查分受限或未匹配：按 ISBN 优先规则无缝回退跳转豆瓣（仅无 ISBN 或 ISBN 确认查无时才用书名）
+    const preferTitle = !hasIsbn || Boolean(res && res.isbnNotFound);
+    const fallbackTip = (res && res.isbnNotFound && hasIsbn)
+      ? "ISBN 在豆瓣查无结果，已改用书名打开豆瓣"
+      : (res && res.status === "blocked")
+        ? `豆瓣暂限制云端查分，已用${preferTitle ? "书名" : " ISBN "}打开豆瓣`
+        : `未自动匹配到豆瓣评分，已用${preferTitle ? "书名" : " ISBN "}打开豆瓣`;
+    showToast(fallbackTip);
+    _savePendingDouban({ title, ts: Date.now(), left: false });
+    openBookInDouban(encodeURIComponent(title), { preferTitle });
+  } finally {
+    _doubanLookupInFlight = false;
+  }
 }
 
 document.addEventListener("visibilitychange", () => {
@@ -3937,7 +4017,16 @@ function openBookEditModal(encodedTitle, focusField = "") {
   if (wordsEl) wordsEl.value = bookEdits[b.title]?.words ?? "";
   const myScoreEl = document.getElementById("editBookMyScore");
   if (myScoreEl) myScoreEl.value = bookEdits[b.title]?.myScore ?? "";
-  document.getElementById("editBookDouban").value = bookEdits[b.title]?.douban ?? "";
+  const curDouban = bookEdits[b.title]?.douban ?? "";
+  const isDbNone = isDoubanNoRating(curDouban);
+  const dbInputEl = document.getElementById("editBookDouban");
+  const dbNoneChk = document.getElementById("editBookDoubanNone");
+  if (dbNoneChk) dbNoneChk.checked = isDbNone;
+  if (dbInputEl) {
+    dbInputEl.value = isDbNone ? "" : curDouban;
+    dbInputEl.disabled = isDbNone;
+    dbInputEl.placeholder = isDbNone ? "已标为豆瓣暂无评分" : "请输入";
+  }
   document.getElementById("editBookCoverUrl").value = b.coverUrl || "";
 
   updateEditDateLabel();
@@ -3961,7 +4050,7 @@ function openBookEditModal(encodedTitle, focusField = "") {
   if (focusField === "douban" || focusField === "myScore") {
     const targetId = focusField === "douban" ? "editBookDouban" : "editBookMyScore";
     const targetEl = document.getElementById(targetId);
-    if (targetEl && !targetEl.closest(".hidden")) {
+    if (targetEl && !targetEl.closest(".hidden") && !targetEl.disabled) {
       setTimeout(() => {
         try { targetEl.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {}
         targetEl.focus();
@@ -3971,6 +4060,30 @@ function openBookEditModal(encodedTitle, focusField = "") {
         targetEl.classList.add("field-focus-flash");
       }, 80);
     }
+  }
+}
+
+function onEditBookDoubanNoneToggle() {
+  const chk = document.getElementById("editBookDoubanNone");
+  const inp = document.getElementById("editBookDouban");
+  if (!chk || !inp) return;
+  if (chk.checked) {
+    inp.value = "";
+    inp.disabled = true;
+    inp.placeholder = "已标为豆瓣暂无评分";
+  } else {
+    inp.disabled = false;
+    inp.placeholder = "请输入";
+    inp.focus();
+  }
+}
+
+function onEditBookDoubanInput() {
+  const chk = document.getElementById("editBookDoubanNone");
+  const inp = document.getElementById("editBookDouban");
+  if (chk && inp && inp.value.trim() !== "") {
+    chk.checked = false;
+    inp.disabled = false;
   }
 }
 
@@ -3988,6 +4101,7 @@ function getBookEditModalSnapshot() {
     w: document.getElementById("editBookWords")?.value || "",
     ms: document.getElementById("editBookMyScore")?.value || "",
     db: document.getElementById("editBookDouban")?.value || "",
+    dbNone: Boolean(document.getElementById("editBookDoubanNone")?.checked),
     cu: document.getElementById("editBookCoverUrl")?.value || "",
     dt: document.getElementById("editBookDate")?.value || "",
     p: document.getElementById("editBookProgress")?.value || "",
@@ -4112,8 +4226,11 @@ function saveBookEditModal() {
       }
     }
   }
+  const isDbNoneChecked = Boolean(document.getElementById("editBookDoubanNone")?.checked);
   const rawDouban = document.getElementById("editBookDouban").value.trim();
-  if (rawDouban === "") {
+  if (isDbNoneChecked) {
+    bookEdits[newTitle].douban = DOUBAN_NO_RATING;
+  } else if (rawDouban === "") {
     bookEdits[newTitle].douban = "";
   } else {
     const dNum = Math.min(10, Math.max(0, Number(rawDouban)));
@@ -4632,7 +4749,57 @@ function _syncQuickScoreUI(num, valid, source = "input") {
   });
 }
 
-function openQuickScoreDialog(encodedTitle, field = "myScore") {
+function _setQuickScoreHint(text = "", variant = "") {
+  const hintEl = document.getElementById("quickScoreSourceHint");
+  if (!hintEl) return;
+  hintEl.classList.remove("douban-match", "douban-warn");
+  if (variant) hintEl.classList.add(variant);
+  if (text) {
+    hintEl.textContent = text;
+    hintEl.classList.remove("hidden");
+  } else {
+    hintEl.textContent = "";
+    hintEl.classList.add("hidden");
+  }
+}
+
+function _applyDoubanAutoResultToDialog(res) {
+  if (!res || typeof res !== "object") return;
+  _quickScoreState.isbnNotFound = Boolean(res.isbnNotFound);
+  _quickScoreState.matchedUrl = res.url || "";
+  const byLabel = res.matchedBy === "isbn" ? "ISBN 精准匹配" : "书名匹配";
+  const matchedBook = res.matchedTitle ? `《${res.matchedTitle}》` : "";
+  const authorPart = res.matchedAuthor ? ` · ${res.matchedAuthor}` : "";
+  const countPart = res.ratingCount ? `（${res.ratingCount} 人评）` : "";
+
+  if (res.ok && res.status === "matched" && hasValidDoubanScore(res.rating)) {
+    const num = parseFloat(res.rating);
+    _syncQuickScoreUI(num, true, "preset");
+    _setQuickScoreHint(
+      `✅ ${byLabel}：${matchedBook}${authorPart}，豆瓣 ${num.toFixed(1)} 分${countPart}，点保存即可填入`,
+      "douban-match"
+    );
+    const submitBtn = document.getElementById("quickScoreSubmitBtn");
+    if (submitBtn) submitBtn.textContent = "确认并填入";
+    return;
+  }
+
+  if (res.ok && res.status === "no_rating") {
+    _syncQuickScoreUI(NaN, false, "init");
+    _setQuickScoreHint(
+      `🔍 ${byLabel}：${matchedBook}${authorPart} 在豆瓣当前暂无评分，可点上方「🚫 无评分」一键标记`,
+      "douban-warn"
+    );
+    return;
+  }
+
+  const tip = res.isbnNotFound
+    ? "⚠️ ISBN 在豆瓣查无条目，点「📱 去豆瓣」将自动改用书名搜索"
+    : (res.reason || "豆瓣暂限制云端自动查分，可点「📱 去豆瓣」手动查看");
+  _setQuickScoreHint(tip, "douban-warn");
+}
+
+function openQuickScoreDialog(encodedTitle, field = "myScore", options = {}) {
   let title = encodedTitle || "";
   try { title = decodeURIComponent(title); } catch {}
   const b = books.find((x) => x.title === title);
@@ -4647,27 +4814,33 @@ function openQuickScoreDialog(encodedTitle, field = "myScore") {
   if (!dlg) return;
   _bindQuickScoreDialogOnce();
 
-  _quickScoreState = { title: b.title, field: isDouban ? "douban" : "myScore" };
+  _quickScoreState = {
+    title: b.title,
+    field: isDouban ? "douban" : "myScore",
+    isbnNotFound: Boolean(options?.autoResult?.isbnNotFound),
+    matchedUrl: options?.autoResult?.url || ""
+  };
   const edit = bookEdits[b.title] || {};
   const curRaw = isDouban ? (edit.douban ?? "") : (edit.myScore ?? "");
   const curVal = curRaw !== "" && curRaw !== undefined && curRaw !== null ? String(curRaw).trim() : "";
   const isAutoWeRead = !isDouban && Boolean(curVal) && edit.myScoreSource === "weread";
+  const isDbNone = isDouban && isDoubanNoRating(curVal);
 
   const titleEl = document.getElementById("quickScoreTitle");
   if (titleEl) titleEl.textContent = isDouban ? "⭐ 豆瓣评分" : "⭐ 我的评分";
   const nameEl = document.getElementById("quickScoreBookName");
   if (nameEl) nameEl.textContent = `《${b.title}》`;
 
-  const hintEl = document.getElementById("quickScoreSourceHint");
-  if (hintEl) {
-    if (isAutoWeRead) {
-      hintEl.textContent = "🤖 微信自动换算分（推荐 8 / 一般 6 / 不行 4），微调或直接确认即转为手动评分";
-      hintEl.classList.remove("hidden");
-    } else {
-      hintEl.textContent = "";
-      hintEl.classList.add("hidden");
-    }
+  const doubanToolsEl = document.getElementById("quickScoreDoubanTools");
+  if (doubanToolsEl) doubanToolsEl.classList.toggle("hidden", !isDouban);
+  const doubanNoneBtn = document.getElementById("quickScoreDoubanNoneBtn");
+  if (doubanNoneBtn) doubanNoneBtn.classList.toggle("active", isDbNone);
+  const doubanAutoBtn = document.getElementById("quickScoreDoubanAutoBtn");
+  if (doubanAutoBtn) {
+    doubanAutoBtn.disabled = false;
+    doubanAutoBtn.textContent = "🔍 自动查分";
   }
+
   const submitBtn = document.getElementById("quickScoreSubmitBtn");
   if (submitBtn) submitBtn.textContent = isAutoWeRead ? "确认并保存" : "保存评分";
 
@@ -4677,14 +4850,60 @@ function openQuickScoreDialog(encodedTitle, field = "myScore") {
   const section = document.getElementById("quickScoreSliderSection");
   if (section) section.classList.remove("is-dragging");
 
-  const parsed = parseFloat(curVal);
-  const valid = curVal !== "" && !isNaN(parsed) && parsed >= 0 && parsed <= 10;
+  if (isAutoWeRead) {
+    _setQuickScoreHint("🤖 微信自动换算分（推荐 8 / 一般 6 / 不行 4），微调或直接确认即转为手动评分");
+  } else if (isDbNone && !options.autoResult) {
+    _setQuickScoreHint("🚫 当前已标为「豆瓣暂无评分」，可重新自动查分或滑动/输入新分值", "douban-warn");
+  } else {
+    _setQuickScoreHint("");
+  }
+
+  const parsed = isDbNone ? NaN : parseFloat(curVal);
+  const valid = !isDbNone && curVal !== "" && !isNaN(parsed) && parsed >= 0 && parsed <= 10;
   _syncQuickScoreUI(parsed, valid, "init");
+
+  if (isDouban && options.autoResult) {
+    _applyDoubanAutoResultToDialog(options.autoResult);
+  }
 
   if (!dlg.open) {
     if (typeof dlg.showModal === "function") dlg.showModal();
     else dlg.setAttribute("open", "");
   }
+}
+
+async function fetchDoubanRatingInDialog() {
+  if (_quickScoreState.field !== "douban" || !_quickScoreState.title) return;
+  const b = books.find((x) => x.title === _quickScoreState.title);
+  if (!b) return;
+  const btn = document.getElementById("quickScoreDoubanAutoBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "查询中...";
+  }
+  try {
+    const res = await fetchDoubanRatingFromServer(b);
+    _applyDoubanAutoResultToDialog(res);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "🔍 自动查分";
+    }
+  }
+}
+
+function markQuickScoreDoubanNone() {
+  if (_quickScoreState.field !== "douban" || !_quickScoreState.title) return;
+  _applyQuickScoreValue(DOUBAN_NO_RATING);
+  showToast("已标为豆瓣暂无评分");
+}
+
+function openQuickScoreDoubanExternal() {
+  const title = _quickScoreState.title;
+  if (!title) return;
+  closeQuickScoreDialog();
+  _savePendingDouban({ title, ts: Date.now(), left: false });
+  openBookInDouban(encodeURIComponent(title), { preferTitle: Boolean(_quickScoreState.isbnNotFound) });
 }
 
 function closeQuickScoreDialog() {
@@ -4799,9 +5018,13 @@ function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
       : `<button type="button" class="book-my-score-btn empty" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" title="点击打分">＋ 评我的分</button>`)
     : "";
 
-  const doubanBtn = edit.douban
+  const doubanIsNone = isDoubanNoRating(edit.douban);
+  const doubanHasNum = hasValidDoubanScore(edit.douban);
+  const doubanBtn = doubanHasNum
     ? `<button type="button" class="book-douban-chip" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" title="点击快速修改豆瓣评分">豆瓣 <b>${escapeHtml(edit.douban)}</b> ${renderStarsHtml(edit.douban, 13)}</button>`
-    : `<button type="button" class="book-douban-lookup-btn" onclick="event.stopPropagation(); openDoubanAndAutoEdit('${escAttr(b.title)}')" title="跳转豆瓣自动搜索，返回后弹出快捷评分框">📱 查豆瓣评分</button>`;
+    : doubanIsNone
+      ? `<button type="button" class="book-douban-chip no-rating" onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" title="已标为豆瓣暂无评分，点击可重新自动查分或修改">豆瓣 暂无评分</button>`
+      : `<button type="button" class="book-douban-lookup-btn" onclick="event.stopPropagation(); openDoubanAndAutoEdit('${escAttr(b.title)}')" title="优先按 ISBN 自动查豆瓣评分，失败则跳转豆瓣搜索">📱 查豆瓣评分</button>`;
 
   return `
     <div class="book-flex">
@@ -5006,6 +5229,8 @@ function openBookDetail(title, returnCtx = null) {
 
   const hasMyScore = rateable && edit.myScore !== "" && edit.myScore !== undefined;
   const isAutoScore = hasMyScore && edit.myScoreSource === "weread";
+  const doubanHasNum = hasValidDoubanScore(edit.douban);
+  const doubanIsNone = isDoubanNoRating(edit.douban);
   let scoreMain = "";
   let scoreSub = "";
   let scoreTileClick = "";
@@ -5013,22 +5238,26 @@ function openBookDetail(title, returnCtx = null) {
     scoreMain = hasMyScore
       ? `${isAutoScore ? "微信评" : "我的"} ${Number(edit.myScore).toFixed(1)} ${renderStarsHtml(edit.myScore, 13)}`
       : "＋ 评我的分";
-    scoreSub = edit.douban
+    scoreSub = doubanHasNum
       ? `<span onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="text-decoration:underline;text-underline-offset:2px;cursor:pointer;" title="点击快速修改豆瓣评分">豆瓣 ${escapeHtml(edit.douban)} ${renderStarsHtml(edit.douban, 11)}</span>`
-      : `<span onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="text-decoration:underline;text-underline-offset:2px;cursor:pointer;">点此填豆瓣分</span>`;
+      : doubanIsNone
+        ? `<span onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="text-decoration:underline;text-underline-offset:2px;cursor:pointer;" title="已标为豆瓣暂无评分，点击可重新查分或修改">豆瓣 暂无评分</span>`
+        : `<span onclick="event.stopPropagation(); openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="text-decoration:underline;text-underline-offset:2px;cursor:pointer;">点此填豆瓣分</span>`;
     scoreTileClick = `onclick="openQuickScoreDialog('${escAttr(b.title)}', 'myScore')" style="cursor:pointer;"`;
   } else {
-    scoreMain = edit.douban
+    scoreMain = doubanHasNum
       ? `豆瓣 ${escapeHtml(edit.douban)} ${renderStarsHtml(edit.douban, 13)}`
-      : "未填豆瓣分";
-    scoreSub = edit.douban
-      ? (b.wereadRating ? `微信推荐 ${escapeHtml(b.wereadRating)} · 点此改分` : "点此改豆瓣分 · 读完或弃读可评我的分")
-      : "点此快捷输入豆瓣分";
+      : doubanIsNone
+        ? "豆瓣 暂无评分"
+        : "未填豆瓣分";
+    scoreSub = (doubanHasNum || doubanIsNone)
+      ? (b.wereadRating ? `微信推荐 ${escapeHtml(b.wereadRating)} · 点此改分` : "点此修改或重查 · 读完/弃读可评我的分")
+      : "点此自动查分或输入豆瓣分";
     scoreTileClick = `onclick="openQuickScoreDialog('${escAttr(b.title)}', 'douban')" style="cursor:pointer;"`;
   }
 
-  const detailDoubanBtnHtml = edit.douban
-    ? `<button type="button" class="link-pill" style="border:none; cursor:pointer; min-height: 32px; padding: 5px 11px; font-weight: 600;" onclick="openBookInDouban('${escAttr(b.title)}')">${isMobileClient() ? "📱 豆瓣评分" : "豆瓣 ↗"}</button>`
+  const detailDoubanBtnHtml = (doubanHasNum || doubanIsNone)
+    ? `<button type="button" class="link-pill" style="border:none; cursor:pointer; min-height: 32px; padding: 5px 11px; font-weight: 600;" onclick="openBookInDouban('${escAttr(b.title)}')">${isMobileClient() ? "📱 豆瓣" : "豆瓣 ↗"}</button>`
     : `<button type="button" class="book-douban-lookup-btn" style="min-height: 32px; padding: 5px 12px;" onclick="openDoubanAndAutoEdit('${escAttr(b.title)}')">📱 查豆瓣评分</button>`;
 
   const detailFinishBtnHtml = isDone
@@ -5702,7 +5931,7 @@ function getMissingDataBooks() {
   return getActiveBooks().filter((b) => {
     const e = bookEdits[b.title] || {};
     const noWords = isMissingMetric(e.words);
-    const noDouban = isMissingMetric(e.douban);
+    const noDouban = isMissingDouban(e.douban);
     return (chkW && noWords) || (chkD && noDouban);
   });
 }
@@ -5719,7 +5948,7 @@ function renderAiMissingList() {
     const e = bookEdits[b.title] || {};
     const lack = [];
     if (isMissingMetric(e.words)) lack.push("字数");
-    if (isMissingMetric(e.douban)) lack.push("豆瓣");
+    if (isMissingDouban(e.douban)) lack.push("豆瓣");
     return `<label style="display:flex; align-items:center; gap:6px; padding:3px 0; cursor:pointer;">
       <input type="checkbox" class="ai-book-chk" value="${escapeHtml(b.title)}" checked />
       <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${i + 1}. ${escapeHtml(b.title)}</span>
@@ -5747,7 +5976,7 @@ function buildAiPromptText() {
   const targetBooks = getActiveBooks().filter((b) => selectedTitles.has(b.title));
   if (!targetBooks.length) return "";
   const lines = [
-    "请帮我联网查询以下书籍的「全书字数（单位：万字，只填数字，保留1位小数）」和「豆瓣评分（保留1位小数）」。",
+    "请帮我联网查询以下书籍的「全书字数（单位：万字，只填数字，保留1位小数）」和「豆瓣评分（优先按 ISBN 查询，保留1位小数；若豆瓣确实暂无评分请填 \"无评分\"）」。",
     "请严格只输出一个 JSON 数组，不要多余解释，格式如下：",
     '[{"title": "书名(保持原样)", "words": 15.1, "douban": "8.6"}]',
     "",
@@ -5757,7 +5986,7 @@ function buildAiPromptText() {
     const e = bookEdits[b.title] || {};
     const lack = [];
     if (isMissingMetric(e.words)) lack.push("字数");
-    if (isMissingMetric(e.douban)) lack.push("豆瓣评分");
+    if (isMissingDouban(e.douban)) lack.push("豆瓣评分");
     lines.push(`${i + 1}. 书名：${b.title} | 作者：${b.author || "未知"} | ISBN：${b.isbn || "无"} | 缺少：${lack.join("、")}`);
   });
   return lines.join("\n");
@@ -5840,7 +6069,8 @@ function importAiJson() {
         changed = true;
       }
       if (item.douban !== undefined && String(item.douban).trim() !== "") {
-        cur.douban = String(item.douban).trim();
+        const rawDb = String(item.douban).trim();
+        cur.douban = isDoubanNoRating(rawDb) ? DOUBAN_NO_RATING : rawDb;
         changed = true;
       }
       if (changed) {
