@@ -823,230 +823,48 @@
     </div>
   </div>
 
-  <!-- 全屏可跳转《卢曼卡片法与本应用完整使用手册》 -->
+  <!-- 全屏可搜索可跳转《完整用户使用手册》（内容由 manual.js 单一数据源渲染，与各页 ❓ 浮窗 100% 同步） -->
   <div id="manualOverlay" class="manual-overlay hidden">
-    <button type="button" class="manual-close-fab" onclick="closeHelpGuide()" title="关闭使用手册" aria-label="关闭">✕</button>
-    <div class="manual-topbar">
-      <div class="row" style="gap: 6px; min-width: 0;">
-        <button type="button" id="manualBackBtn" class="ghost hidden" style="padding: 5px 10px; font-size: 12px;" onclick="manualGoBack()">↩ 返回原位置</button>
-        <span style="font-weight: 700; font-size: 15px; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📖 卢曼卡片法完整使用手册</span>
-      </div>
-      <div class="row" style="gap: 6px; flex-shrink: 0;">
-        <button type="button" class="ghost" style="padding: 5px 10px; font-size: 12px;" onclick="toggleManualToc()">📑 目录</button>
-      </div>
-    </div>
-    <div id="manualTocPanel" class="hidden" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 10px 16px;">
-      <div style="max-width: 740px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 6px;">
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-workflow', false)">1. 底层逻辑与闭环</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-review', false)">2. 随机回顾与碰撞</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-tags', false)">3. 书摘 5 个固定标签</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-attach', false)">4. 挂入已有永久卡</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-zettel', false)">5. 永久卡与父子编号</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-links', false)">6. 双链与浮窗预览</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-moc', false)">7. 主题索引 (MOC)</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-graph', false)">8. 关系图谱</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-lit', false)">9. 书架·年度与书摘整理</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-shortcuts', false)">10. 双击编辑与快捷键</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-export', false)">11. 导出、备份与顶栏入口</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-faq', false)">12. 新手常见困惑 FAQ</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-habit', false)">13. 今日轻目标与微习惯</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-pipeline', false)">14. 每周 10 分钟流水线</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-revisit-sr', false)">15. 温和间隔复习与巩固</button>
-        <button type="button" class="ghost" style="font-size: 12px; padding: 4px 9px;" onclick="jumpManualSection('sec-storage', false)">16. 存储安全与无损回收站</button>
-      </div>
-    </div>
-    <div id="manualScrollBody" class="manual-body">
-      <div style="background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%); border: 1px solid #c7d2fe; border-radius: 14px; padding: 16px; margin-bottom: 18px;">
-        <div style="font-size: 18px; font-weight: 800; color: #1e1b4b; margin-bottom: 6px;">把零散划线沉淀为可复用的个人认知网络</div>
-        <p style="margin: 0; font-size: 13.5px; line-height: 1.7; color: #3730a3;">
-          这份手册按从浅到深的阅读顺序编写，核心目标不是“为了写作而写笔记”，而是帮助你<strong>整理、内化、巩固知识</strong>，让不同时期读过的书在脑海和卡片盒里持续发生连接。文中蓝色下划线概念均可点击弹出独立浮窗说明，看完关闭浮窗即可继续阅读当前章节；每个主页面标题旁也都有不显眼的 <code>❓</code> 按钮，随时弹出当前界面的专属提示。
-        </p>
-      </div>
-
-      <section id="sec-workflow" class="manual-sec">
-      <div class="workflow-hero-card">
-        <div style="font-weight: 800; font-size: 14.5px; color: #312e81;">🚀 新手推荐：极简 4 步卡片工作流</div>
-        <div class="muted" style="font-size: 12px; margin-top: 2px;">不用记复杂概念，按下面四步走完一遍，你就已经用上了最正宗的卢曼卡片法：</div>
-        <div class="workflow-steps-grid">
-          <div class="workflow-step-card"><b>① 导入书摘</b><br/>点右上角「⚙️ 设置 → 📥 同步导入」用自动同步或复制粘贴，一键收进划线与想法；首次导入真实数据或新建永久卡时，未编辑过的示例书籍会自动清理。</div>
-          <div class="workflow-step-card"><b>② 标签漏斗筛选</b><br/>在「随机回顾」用 1 秒给书摘打标签，标了「💡 洞察/观点」的高价值句会自动优先推到前面。</div>
-          <div class="workflow-step-card"><b>③ 写永久卡 & 衍生下一张</b><br/>用自己的话写结论，顺手写一句关联理由；灵感不断时点正文下方的「↳ 衍生下一张雏形卡」或把推荐书摘「🌱 升为雏形卡」，写完这张自动接着写下一张。</div>
-          <div class="workflow-step-card"><b>④ 攒够 3～4 张自然涌现主题卡</b><br/>同主题词的卡片（含雏形卡）攒到 3 张，卡片盒会自动提醒你一键收拢为「🗺️ 主题索引 (MOC)」。</div>
+    <div class="manual-sticky-head">
+      <div class="manual-topbar">
+        <div class="row" style="gap: 6px; min-width: 0; flex: 1;">
+          <button type="button" id="manualBackBtn" class="ghost hidden" style="padding: 5px 9px; font-size: 12px; flex-shrink: 0;" onclick="manualGoBack()">↩ 返回</button>
+          <span style="font-weight: 800; font-size: 15px; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📖 完整用户使用手册</span>
+        </div>
+        <div class="row" style="gap: 5px; flex-shrink: 0;">
+          <button type="button" id="manualExpandAllBtn" class="ghost" style="padding: 5px 9px; font-size: 12px;" onclick="toggleAllManualAccordions()">展开全部</button>
+          <button type="button" class="ghost" style="padding: 5px 9px; font-size: 12px;" onclick="toggleManualToc()">📑 目录</button>
+          <button type="button" class="manual-close-btn" onclick="closeHelpGuide()" title="关闭使用手册" aria-label="关闭">✕</button>
         </div>
       </div>
-        <h3>一、底层逻辑与 4 步日常闭环</h3>
-        <p>传统读书笔记之所以“记完就忘”，是因为划线按<strong>书名</strong>静态堆放，读完合上书就再难被触发。卢曼卡片法（Zettelkasten）把知识按<strong>概念、问题与关联</strong>重新编织：</p>
-        <ol style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
-          <li><strong>轻筛选</strong>：在 <a class="manual-link" onclick="openHelpPopover('review')">随机回顾</a> 里每天刷 3~5 条书摘，用 <a class="manual-link" onclick="openHelpPopover('tags')">5 个固定用途标签</a> 快速分流（遇到无须复盘的随手点 <code>🔇 阅读随记</code> 移出随机池）。</li>
-          <li><strong>稳内化</strong>：看到有启发的内容，如果能印证/补充已有观点就 <a class="manual-link" onclick="openHelpPopover('attach')">📎 挂入已有永久卡</a>；如果是全新的核心洞见，就用自己的话 <a class="manual-link" onclick="openHelpPopover('zettel')">🧬 提炼为永久卡</a>。</li>
-          <li><strong>建网络</strong>：给永久卡加上 <a class="manual-link" onclick="openHelpPopover('links')">双向链接</a> 或衍生子卡，等某个主题攒到 3~5 张卡时，用 <a class="manual-link" onclick="openHelpPopover('moc')">🗺️ 主题索引 (MOC)</a> 把它们排成清晰脉络。</li>
-          <li><strong>常复盘</strong>：通过 <a class="manual-link" onclick="openHelpPopover('graph')">🕸️ 关系图谱</a> 发现孤立卡片与跨书连接，也可随时 <a class="manual-link" onclick="openHelpPopover('export')">📦 导出为 Obsidian 知识库</a> 长期保存。</li>
-        </ol>
-      </section>
 
-      <section id="sec-review" class="manual-sec">
-        <h3>二、日常起点：随机回顾与双卡碰撞</h3>
-        <p>底部 <strong>🎲 随机回顾</strong> 是你每天打开应用的默认入口，顶部可点击或左右滑动切换两种复习模式：</p>
-        <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li><strong>📖 消化新书摘</strong>：系统优先抽取“未整理且带个人想法”的新鲜书摘，已整理或已挂入永久卡的书摘会自动大幅降权，已标为 <a class="manual-link" onclick="openHelpPopover('tags')">🔇 阅读随记</a> 的书摘则彻底移出随机池。点任意标签会自动保存，点 <code>🔇 阅读随记</code> 还会自动跳到下一张。</li>
-          <li><strong>🧬 重温永久卡</strong>：随机抽查你提炼过的永久卡片（温和偏向连线较少的冷门卡）；若想批量排查孤立卡或未归主题卡，可直接去「卢曼卡片笔记盒」顶部的滑动看板一键筛出。</li>
-          <li><strong>⚡ 双卡碰撞</strong>：随机抽取两张跨书或同主题卡片并排对照，问自己一句“它们有什么共同点、矛盾点或因果关系？”，碰撞出灵感可直接一键生成新永久卡。</li>
-        </ul>
-      </section>
+      <div class="manual-search-bar-wrap">
+        <div class="manual-search-box">
+          <span class="manual-search-ico" aria-hidden="true">🔍</span>
+          <input type="search" id="manualSearchInput" class="manual-search-input" placeholder="搜功能、按键或问题（如：豆瓣、滑块、双链、回收站）" oninput="onManualSearchInput()" autocomplete="off" />
+          <button type="button" id="manualSearchClearBtn" class="manual-search-clear hidden" onclick="clearManualSearch()" aria-label="清空搜索">✕</button>
+        </div>
+        <div id="manualHotChips" class="manual-hot-chips"></div>
+      </div>
 
-      <section id="sec-tags" class="manual-sec">
-        <h3>三、书摘的 5 个固定用途标签</h3>
-        <p>书摘只保留 5 个最纯粹的用途偏向标签（不再提供杂乱的自定义标签，自定义主题标签专属于 <a class="manual-link" onclick="openHelpPopover('zettel')">永久卡片</a>），刷卡时凭直觉 1 秒即可点选：</p>
-        <ul style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
-          <li><strong>💡 洞察/观点（漏斗高优）</strong>：点破人性、心理、社会规律或颠覆认知的话——系统会在「随机回顾」和「⏳ 待转化为永久卡」中<strong>自动把它们优先推到最前面</strong>，提醒你最值得提炼成永久卡。</li>
-          <li><strong>🚀 方法/实践</strong>：可直接照着做的技巧、原则、行为模型（如微习惯、沟通方式）——以后想找行动指南一筛就有。</li>
-          <li><strong>📚 知识/事实</strong>：概念定义、历史事件、科学原理、理论框架——最适合 <a class="manual-link" onclick="openHelpPopover('attach')">挂入已有永久卡</a> 当论据。</li>
-          <li><strong>✨ 金句/文采</strong>：纯粹写得美、戳心窝或适合引用的文学表达——不用强行提炼道理，纯粹留着欣赏或引用。</li>
-          <li><strong>🔇 阅读随记</strong>：依然完整保留在「<a class="manual-link" onclick="openHelpPopover('lit')">📚 书架与年度</a> → 这本书的详情页」里，但自动移出「随机回顾」「双卡碰撞」和「智能推荐书摘」，也不算作已整理成果。</li>
-          <li><strong>🏷️ 统一标签管理（设置页）</strong>：在右上角 <code>⚙️ 设置 → 🛠️ 偏好工具 → 🏷️ 标签管理</code> 中，可同时管理「书摘标签」与「永久卡主题词标签」——支持新增、改名、隐藏、合并或删除；改名/删除已有卡片使用的标签时，会先展示受影响卡片列表，可选择「仅从选项隐藏、保留历史记录」「合并到其他标签」或「同时清除」。书摘标签满 8 个时会温和提醒避免膨胀。</li>
-        </ul>
-      </section>
+      <div id="manualSearchResults" class="manual-search-results hidden">
+        <div id="manualSearchNavBar" class="manual-search-nav">
+          <span id="manualSearchCount" class="manual-search-count"></span>
+          <div class="row" style="gap: 4px;">
+            <button type="button" class="manual-nav-mini-btn" onclick="stepManualSearchHit(-1)" title="上一处">↑ 上一处</button>
+            <button type="button" class="manual-nav-mini-btn" onclick="stepManualSearchHit(1)" title="下一处">↓ 下一处</button>
+            <button type="button" id="manualSearchToggleListBtn" class="manual-nav-mini-btn" onclick="toggleManualSearchHitList()">收起列表 ▴</button>
+          </div>
+        </div>
+        <div id="manualSearchHitList" class="manual-hit-list"></div>
+      </div>
 
-      <section id="sec-attach" class="manual-sec">
-        <h3>四、挂靠与挂入（📎 挂入已有永久卡）</h3>
-        <p>知识巩固最关键的动作往往不是“新建卡片”，而是把新读到的例子、反例或论据<strong>挂靠</strong>到已有的认知节点上。</p>
-        <p>在任意书摘卡片右上角点击 <strong>📎 挂入</strong>，系统会自动按同主题词与书名推荐最相关的永久卡，也支持关键词搜索。挂入后：</p>
-        <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li>书摘上会出现已关联的永久卡徽章，并在随机回顾中自动降权；</li>
-          <li>对应永久卡底部会自动多出这条书摘的引用胶囊，点击即可在 <a class="manual-link" onclick="openHelpPopover('links')">原地浮窗预览</a> 中回看原文。</li>
-        </ul>
-      </section>
-
-      <section id="sec-zettel" class="manual-sec">
-        <h3>五、永久卡片、父卡检索与筛选排序（🧬 核心知识资产）</h3>
-        <p>永久卡是你用<strong>自己的话</strong>写下的独立观点，也是整个知识库真正的主角。新建保存后会自动弹出浮窗预览，方便立刻核对效果或继续补连线。</p>
-        <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li><strong>一卡一观点 &amp; 置顶可折叠「📖 书摘来源」</strong>：标题写一句完整判断，正文用 3~5 句话讲清道理或个人体验。从书摘提炼或已挂靠原文时，顶部会置顶展示<strong>可折叠的「📖 书摘来源」区</strong>，方便边对照原文边改写，想专注写作时可一键收起；顶部保存按钮与 <code>❓</code> 提示随时可点。</li>
-          <li><strong>正文下方双动作 &amp; 底部折叠归档区</strong>：写完正文顺手即可点紧邻下方的 <code>✨ 智能推荐</code>（找相关永久卡/书摘）或 <code>↳ 衍生下一张雏形卡</code>；不常用的「来源书目（输入时实时联想推荐你书架上已有的书籍）」「父卡搜索与智能推荐」与「手动编号」都收纳在底部折叠归档抽屉中，默认留空不占屏，不选父卡时自动作为独立的 <code>🌳 主干父卡</code>。</li>
-          <li><strong>永久卡专属标签的作用</strong>：书摘的 5 个固定标签用于“原料分流”，而永久卡自定义标签用于“跨书横切主题”（如 <code>#习惯</code>、<code>#认知偏差</code>），帮你把不同分支但讨论同一切面的观点聚到一起。标签按<strong>已选前置 → ✨ 智能推荐 → 使用频次</strong>排列，建议每张卡 1~3 个即可，忌贪多。</li>
-          <li><strong>🌱 雏形卡一等公民 &amp; 连续衍生队列</strong>：写永久卡时，可点正文下方的 <code>↳ 衍生下一张雏形卡</code> 或在推荐书摘上点 <code>🌱 升为雏形卡</code>，设定为「子卡」或「独立关联卡」、选填一句关联理由并默认继承当前主题词/MOC。保存当前卡后系统自动弹出下一张雏形卡供你趁热完善；退出也会以<strong>虚线边框</strong>安全保留在卡片盒中（同样参与双链、推荐、主题涌现与图谱）。攒满 5 张或周末时会温和提醒完善。</li>
-          <li><strong>推荐书摘全文预览 &amp; 完整引用</strong>：推荐书摘改为独立浮窗内滚动，长内容直接点「展开全文 ▾」原地展开，并支持「📋 完整引用并关联」（完整插入 <code>内容——《书名》作者</code>，不再截断）。</li>
-          <li><strong>滑动看板筛选与正倒序切换</strong>：卡片盒顶部可横向滑动看板卡片，一键筛出 <code>🌱 雏形待完善</code>、<code>🏝️ 孤立未连</code>、<code>📂 未归主题</code> 和 <code>🌳 主干父卡</code>；所有列表排序均支持再次点击切换正序 ↑ / 倒序 ↓。</li>
-          <li><strong>注意事项</strong>：不要整段照抄原文（直接用 <code>📎 挂入</code> 即可）；尽量避免让重要卡片长期处于孤立状态，每周用 <code>🏝️ 孤立未连</code> 筛选清理一次效果最好。</li>
-        </ul>
-      </section>
-
-      <section id="sec-links" class="manual-sec">
-        <h3>六、双向链接颜色含义与原地浮窗预览</h3>
-        <p>树状编号表达“上下级衍生”，而<strong>关联胶囊</strong>把跨书、跨分支的想法横向连成网。不同颜色一眼区分关系类型：</p>
-        <ul style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
-          <li><span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:12px;font-weight:700;">↗ 蓝紫色胶囊</span>：<strong>主动双链（永久卡）</strong>——你在当前卡片里主动关联出去的另一张永久卡。</li>
-          <li><span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#fdf2f8;color:#be185d;font-size:12px;font-weight:700;">↩ 紫红色胶囊</span>：<strong>反向引用（Backlink）</strong>——其他永久卡主动链接了当前卡片，系统自动反向展示。</li>
-          <li><span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:12px;font-weight:700;">↗ / ↩ 暖琥珀色</span>：<strong>文献书摘 / 溯源原文</strong>——挂靠或提炼自某本书的原书划线，点击可回看原文。</li>
-          <li><span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#fffbeb;color:#92400e;border:1px dashed #f59e0b;font-size:12px;font-weight:700;">🌱 虚线琥珀色</span>：<strong>雏形卡关联</strong>——指向或来自尚未转正的雏形卡，点开可随时完善转正。</li>
-          <li><span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:12px;font-weight:700;">🧬 绿色徽章</span>：<strong>书摘已关联标记</strong>——表示这条书摘已经挂入或提炼为永久卡，点击直接浮窗查看对应永久卡。</li>
-          <li><strong>一句话关联理由（可选）</strong>：在永久卡编辑器的每条关联旁可随手写一句理由（如“反例 / 补充论据 / 行动延伸”），阅读时直接显示在胶囊上，不再忘记当年为什么连在一起。</li>
-        </ul>
-        <p>点击任意胶囊或书摘关联徽章都会打开<strong>原地浮窗预览</strong>（不切走当前页面），支持 <strong>← 上一张</strong>、<strong>面包屑路径</strong> 与 <strong>⌂ 回起点</strong> 逐层穿梭。</p>
-      </section>
-
-      <section id="sec-moc" class="manual-sec">
-        <h3>七、主题索引（🗺️ MOC：知识领域入口地图）</h3>
-        <p>当永久卡积累到几十张以上，单一树状列表会变得很长。<strong>主题索引（Map of Content）</strong>就是为某个你关心的大主题（如“情绪与自我接纳”“高效行动系统”）建立一张结构化目录。</p>
-        <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li><strong>紧凑可折叠大纲 &amp; 随时展开子卡</strong>：每个主题以清爽大纲卡片呈现，默认标号主干父卡（1, 2, 3…）；只要某张父卡下面衍生了子卡（无论子卡是否单独加入索引），父卡右侧都会出现 <code>▶ N子卡</code> 按钮，随时点击展开并浮窗预览；底部可直接点 <code>✏️ 编排顺序</code> 或 <code>📤 导出大纲</code>。</li>
-          <li><strong>高效编排与防误触</strong>：编辑索引时，系统会根据标题与已有卡片自动提供 <strong>✨ 推荐加入的永久卡</strong>；每行最左侧是 <code>☰</code> 拖柄与 <code>↑↓</code> 微调按钮，右侧 <code>×</code> 移出按钮独立隔离并弹出二次确认。</li>
-          <li><strong>✨ 同主题词自然涌现（攒够 3 张自动提醒）</strong>：永久卡输入主题词时支持自动补全；当同一个主题词下攒够 <strong>3 张及以上卡片（含雏形卡）</strong> 时，卡片盒顶部会自动出现「🗺️ 主题自然涌现」提示，支持点每张卡上的 <code>×</code> 剔除不相关卡片、或一键生成主题索引；点「暂不提示」后同一组合绝不反复打扰，直到有新卡加入。筛选或搜索出 2 张以上卡片时也可一键「🗺️ 归纳为主题卡」。</li>
-        </ul>
-      </section>
-
-      <section id="sec-graph" class="manual-sec">
-        <h3>八、关系图谱（🕸️ 俯瞰你的认知网络）</h3>
-        <p>切换到 <strong>🕸️ 关系图谱</strong> 可视化查看所有永久卡、主题索引与关联书摘的网状连接：</p>
-        <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li>支持双指缩放、单指拖拽、<strong>⛶ 全屏沉浸模式</strong> 以及浅色/暗夜主题切换；画布下方提供可点击切换的<strong>图例开关胶囊</strong>（<code>主题索引</code> / <code>书摘</code> / <code>孤立点</code> / <code>→ 箭头</code>），一键显隐不同图层。</li>
-          <li>单击节点查看底部速览条，双击或点速览条打开 <a class="manual-link" onclick="openHelpPopover('links')">原地浮窗预览</a>；点 <strong>🔍 局部</strong> 可聚焦查看该节点的 1 跳或 2 跳直接邻居，快速理清局部知识结构。</li>
-        </ul>
-      </section>
-
-      <section id="sec-lit" class="manual-sec">
-        <h3>九、📚 书架与年度统计 &amp; 书摘整理</h3>
-        <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li><strong>📚 书架与年度（合并单页）</strong>：书架书单与年度阅读统计合并在同一视图，上方按年份/月份统计，下方用独立状态看板细筛书单：
-            <br/>• <strong>顶部年份胶囊（支持页内左右滑切换）</strong>：位于 4 格统计上方，按「全部年份 / 具体年份」切换；展开某年并选中具体月份后，胶囊会同步显示对应月份（如 <code>2026 年 12 月</code>）。
-            <br/>• <strong>4 格统计 &amp; 默认收起的年度阅读分布</strong>：实时汇总当前年份/月份的读完/书架、累计已读万字、累计时长与日均（同步微信读书后自动采用官方累计阅读时长）及我的均分（已读完/弃读均分）；下方「📅 年度阅读分布」默认收起不占屏，点击可展开各年或 12 个月，点选后<strong>原地同步刷新统计与下方书单</strong>（已去除无书目信息的「早年读完」）。
-            <br/>• <strong>独立书架状态看板（每个年份/月份都可见）</strong>：下方独立保留原有的 <code>全部在架</code> / <code>已读完</code> / <code>在读中</code> / <code>已弃读</code> 看板卡片，且随上方所选年份或月份实时显示对应数量，点选即可细筛。
-            <br/>• <strong>滑动快捷评分、三态评分管理 &amp; 编辑时间排序</strong>：在读书目不提前打分，<strong>已读完与已弃读均允许打「我的评分」</strong>；点击书卡或详情页的评分按钮直接弹出 4~10 分滑动与快捷评分窗（无需打开整页编辑窗）；蓝色 <code>我的 X.X</code> 表示手动评分，虚线紫色 <code>微信评 X.X</code> 表示微信读书评价自动换算分（推荐8 / 一般6 / 不行4，点开确认即转正，手动清空后不再被同步覆盖）；点右侧排序按钮可按 <code>时间 / 编辑时间 / 时长 / 评分</code> 等排序，并一键按 <code>手动 / 微信自动 / 未评分</code> 筛选；详情页提供一键 <code>✅ 标记已读完</code> 锁定 <code>100%</code> 进度不覆盖；缺豆瓣评分点 <code>📱 查豆瓣评分</code> 跳豆瓣搜索返回后自动弹框；点 <code>📱 微信读书</code> 优先直达本书。
-          </li>
-          <li><strong>📑 书摘整理</strong>（卢曼卡片笔记盒内子视图）：顶部提供横向滑动的筛选胶囊（<code>全部</code> / <code>⏳ 待转化</code> / <code>🧬 已关联</code> / 各用途标签，实时显示数量），集中展示所有打过正向标签、写过备注或已关联永久卡的书摘；每周可点 <strong>⏳ 待转化</strong> 批量 <code>📎 挂入</code> 或 <code>🧬 提炼</code>，也支持单独 <strong>📤 导出书摘 (.md)</strong>。</li>
-        </ul>
-      </section>
-
-      <section id="sec-shortcuts" class="manual-sec">
-        <h3>十、双击编辑、未保存防丢提醒与导航</h3>
-        <ul style="padding-left: 20px; line-height: 1.75; font-size: 14px; color: #334155;">
-          <li><strong>全站统一双击编辑</strong>：双击（手机双点）任意书摘、永久卡、索引、书籍或书评即可进入编辑，光标精准定位到点击处。</li>
-          <li><strong>未保存提醒 &amp; 自动保存开关</strong>：修改任意笔记、永久卡、主题索引或书籍后直接点关闭，系统会弹窗提醒“保存并关闭”或“放弃修改”，防止误关丢稿；若你偏好省事，可在右上角 <code>⚙️ 设置 → 🛠️ 偏好工具 → 编辑器保存偏好</code> 中开启“关闭时自动保存”。</li>
-          <li><strong>页面内左右滑动 &amp; 逐层返回</strong>：底部 3 个大栏目通过底部导航切换，避免误触；在<strong>书架与年度</strong>内左右滑可切换顶部年份胶囊，在<strong>随机回顾</strong>与<strong>卡片笔记盒</strong>内左右滑可切换当前页顶部板块（滑动横向胶囊条、状态看板或关系图谱时不会误触发）；从卡片点进书本详情后返回会回到原卡片；电脑端 <code>Esc</code> 与手机边缘返回手势均逐层返回上一步。</li>
-        </ul>
-      </section>
-
-      <section id="sec-export" class="manual-sec">
-        <h3>十一、顶栏入口、一键同步、三种导出与 7 天上手节奏</h3>
-        <ul style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
-          <li><strong>🧭 顶栏常驻入口 &amp; 一键导入最新</strong>：每个页面左上角标题旁都有不显眼的 <code>❓</code> 按钮，点击弹出当前界面的专属功能说明；右上角常驻 <code>🔄 导入最新</code>、<code>💬 反馈</code> 与 <code>⚙️ 设置</code>。在设置中填好微信读书密钥后，点击顶栏 <code>🔄 导入最新</code> 即可一键同步最新书架进度、每本书阅读时长、新笔记与官方累计阅读时长；每天首次打开应用还会自动检查微信读书是否有新动态，有更新时弹窗询问是否导入。设置弹窗收拢为三个清晰标签页：<code>📥 同步导入</code>（自动同步与复制粘贴合一）、<code>💾 备份恢复</code>（7 天自动快照、JSON 导出/合并恢复与 Obsidian 导出）、<code>🛠️ 偏好工具</code>（回收站、标签管理、保存偏好与完整手册）。</li>
-          <li><strong>🧹 示例数据自动清理</strong>：体验示例书目后，只要你开始同步微信读书、导入真实备份或新建第一张永久卡，系统就会<strong>自动清理未编辑过的示例书籍和示例划线</strong>；你亲手修改过的示例内容则会安全保留。</li>
-          <li><strong>📦 导出 Obsidian 知识库 (.zip)</strong>：在 <code>⚙️ 设置 → 💾 备份恢复</code> 中点击，一键导出标准的 <strong>Obsidian 知识库压缩包</strong>（含 <code>00_首页与总览.md</code>、<code>01_主题索引(MOC)/</code>、<code>02_永久卡片盒/</code>、<code>03_关联文献书摘/</code>、<code>04_闪念草稿箱/</code>）。解压后用 Obsidian「打开本地仓库」即可直接浏览完整的 <code>[[双链]]</code>、YAML 属性和关系图谱。</li>
-          <li><strong>📤 书摘整理「导出书摘」(.md)</strong>：仅把当前筛选出的已整理书摘导出为单个 Markdown 文档，适合发长文、粘贴到 Notion 或打印复盘。</li>
-          <li><strong>💾 双层 7 份滚动备份体系（手机/电脑自适应）</strong>：<b>第一层</b>是全平台每日首次打开自动保存的<strong>应用内 7 天静默快照</strong>（最多滚动保留 7 份，误删误改可一键回滚）；<b>第二层</b>是外部带时间戳的 <code>.json</code> 备份文件——电脑端绑定目录后自动在 <code>weread-notes-backups</code> 文件夹内滚动保留最新 7 份并支持「⚡ 一键恢复最新备份」，手机端可定期导出单份 <code>.json</code> 存到手机文件或网盘以防清缓存/换机。</li>
-        </ul>
-        <p><strong>🌱 7 天轻量化巩固节奏</strong>：不必一次整理完几百条历史划线。每天花 5 分钟打开随机回顾：无共鸣的点 <code>🔇 阅读随记</code>，有感觉的打用途标签或 <code>📎 挂入</code>，一周沉淀 3~5 张用自己话写的永久卡，你的知识网络就会自然滚雪球。</p>
-      </section>
-
-      <section id="sec-faq" class="manual-sec">
-        <h3>十二、新手常见困惑 FAQ</h3>
-        <ul style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
-          <li><strong>问：导入了几千条历史书摘，完全不知道从哪条开始怎么办？</strong><br/>别按书本从头一条条清！直接打开「🎲 随机回顾」，点开筛选栏的 <code>💭 仅看带个人想法</code>——当年让你停下来写过想法的句子，往往含金量最高，最容易写出你的第一批永久卡。</li>
-          <li><strong>问：看到一条好书摘，应该点「📎 挂入」还是「🧬 提炼永久卡」？</strong><br/>问自己一个问题：“它的核心道理我之前写过类似永久卡吗？”写过就 <strong>📎 挂入</strong> 当作新案例/佐证；没写过或提出了全新视角，才 <strong>🧬 提炼</strong> 为新永久卡。</li>
-          <li><strong>问：新建永久卡时，不知道该挂在哪张父卡下面怎么办？</strong><br/>直接<strong>留空不选</strong>即可，系统会自动把它设为独立主干父卡并分配编号。以后随时可以双击编辑更换父卡，树状视图会自动按真实父子关系准确缩进，完全不用怕前期分类不完美。</li>
-        </ul>
-      </section>
-
-      <section id="sec-habit" class="manual-sec">
-        <h3>十三、今日轻目标与微习惯设计</h3>
-        <p>在「🎲 随机回顾 → 消化新书摘」顶部，系统内置了符合福格行为模型的<strong>今日轻目标</strong>进度条：</p>
-        <ul style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
-          <li><strong>极低门槛</strong>：每天只要处理 <strong>5 条书摘</strong>，或写出 <strong>1 张永久卡</strong>，任一条件达成即算完成今日目标。</li>
-          <li><strong>全行为计入</strong>：给书摘打 4 个正向用途标签、点 <code>🔇 阅读随记</code> 断舍离、<code>📎 挂入已有永久卡</code> 或 <code>🧬 提炼永久卡</code>，全部计入今日消化进度——大胆断舍离本身就是高质量整理。</li>
-          <li><strong>可见复利</strong>：进度条下方会实时统计「本周已沉淀 X 张卡片 · 连出 Y 条双链」，用确定性的小胜利代替“永远清不完的待办焦虑”。</li>
-        </ul>
-      </section>
-
-      <section id="sec-pipeline" class="manual-sec">
-        <h3>十四、每周 10 分钟整理流水线</h3>
-        <p>进入「🗂️ 卢曼卡片笔记盒」，顶部是一排可横向滑动的<strong>看板统计卡片</strong>（<code>全部卡片</code> / <code>🌱 雏形待完善</code> / <code>⏳ 待转化书摘</code> / <code>🏝️ 孤立未连</code> / <code>📂 未归主题</code> / <code>🌳 主干父卡</code>），右上角常驻 <code>📝 草稿箱</code>。每周只需固定挑 10 分钟按顺序逐项清零：</p>
-        <ol style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
-          <li><strong>🌱 雏形待完善 &amp; 📝 草稿箱</strong>：把之前随手记的半成品想法和衍生雏形卡补充成完整永久卡，或果断删掉过时的杂念。</li>
-          <li><strong>⏳ 待转化书摘</strong>：集中查看已打用途标签但未关联永久卡的书摘，逐条挂入或提炼。</li>
-          <li><strong>🏝️ 孤立未连</strong>：为 0 连线的孤立永久卡补上 1~2 条双链，或挂到合适父卡下融入网络。</li>
-          <li><strong>📂 未归主题</strong>：把还没进任何主题索引 (MOC) 的成熟卡片归入对应脉络。</li>
-        </ol>
-      </section>
-
-      <section id="sec-revisit-sr" class="manual-sec">
-        <h3>十五、温和间隔复习与巩固机制</h3>
-        <p>在「🎲 随机回顾 → 🧬 重温永久卡」中，系统不只做简单随机抽查，而是结合了<strong>连接度</strong>与<strong>复习时间</strong>的双重加权：</p>
-        <ul style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
-          <li><strong>✓ 已巩固（过阵子再看）</strong>：读完一张旧卡觉得已经掌握或刚完善过，点一下这个按钮即可记录 <code>lastReviewedAt</code>，未来一周内该卡会被大幅降权，避免短期内反复刷到同一张。</li>
-          <li><strong>温和拉回久远旧卡</strong>：超过 14 天或 30 天未复盘的卡片会自动提高被抽中权重，把真正需要巩固的旧思考自然拉回视野。</li>
-          <li><strong>原地浮窗预览</strong>：在重温卡片里点击任意关联永久卡或文献胶囊，都会弹出原地浮窗预览，不会打断当前重温节奏。</li>
-        </ul>
-      </section>
-
-      <section id="sec-storage" class="manual-sec">
-        <h3>十六、存储安全、无损回收站与备份建议</h3>
-        <ul style="padding-left: 20px; line-height: 1.8; font-size: 14px; color: #334155;">
-          <li><strong>IndexedDB 大容量存储</strong>：成千上万条书摘与书单数据自动持久化在浏览器 IndexedDB 中，不再受 localStorage 5 MB 上限困扰；永久卡、主题索引与草稿采用分键轻量写入，输入流畅且超限时会自动弹窗提醒备份。</li>
-          <li><strong>永久卡/主题索引无损回收站</strong>：误删永久卡或主题索引不会直接丢失，它们会连同删前的双链、所属主题索引位置与直属子卡快照一起进入 <code>⚙️ 设置 → 🛠️ 偏好工具 → 🗑️ 回收站</code>；点击恢复可一键无损还原全部关系。</li>
-          <li><strong>本地备份与微信读书自动增量同步</strong>：在 <code>⚙️ 设置 → 💾 备份恢复</code> 中导出的全量备份会自动带时间戳命名（如 <code>weread-notes-backup_2026-12-19_07-30-00.json</code>），且不包含同步密钥或口令；电脑 Chrome/Edge 还支持绑定固定备份文件夹一键写入与按时间列表还原；导入不含永久卡的旧版 JSON 备份时会自动弹窗保护本地永久卡；平时可点顶栏 <code>🔄 导入最新</code> 一键同步最新书籍进度、时长、笔记与官方累计阅读时长，或在 <code>⚙️ 设置 → 📥 同步导入</code> 中按需执行全量或单本同步。</li>
-        </ul>
-      </section>
+      <div id="manualTocPanel" class="manual-toc-panel hidden">
+        <div id="manualTocChips" class="manual-toc-chips"></div>
+      </div>
     </div>
+
+    <div id="manualScrollBody" class="manual-body"></div>
   </div>
 
   <!-- 轻量概念与功能浮窗说明（独立弹窗，也可浮在完整手册之上） -->
@@ -1711,6 +1529,7 @@
   <div id="toastBar" class="toast-bar hidden"></div>
 
   <script src="./app.js"></script>
+  <script src="./manual.js"></script>
   <script src="./sync-and-backup.js"></script>
   <script src="./feedback.js"></script>
 <script>

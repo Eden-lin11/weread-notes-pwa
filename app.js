@@ -789,7 +789,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
-const APP_BUILD = "20261224-r10";
+const APP_BUILD = "20261224-r11";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -12264,15 +12264,19 @@ function openContextualHelp() {
 }
 
 function openHelpPopover(key = "review") {
-  const item = HELP_POPOVERS[key] || HELP_POPOVERS.review;
+  const item = (typeof buildManualPopover === "function" ? buildManualPopover(key) : null)
+    || HELP_POPOVERS[key]
+    || HELP_POPOVERS.review;
   const modal = document.getElementById("helpPopoverModal");
   if (!modal) return;
   document.getElementById("helpPopoverTitle").textContent = item.title;
   document.getElementById("helpPopoverBody").innerHTML = item.html;
   const inManual = !document.getElementById("manualOverlay")?.classList.contains("hidden");
+  const secArg = item.secId ? `'${item.secId}'` : "''";
+  const itemArg = item.firstItemId ? `'${item.firstItemId}'` : "''";
   document.getElementById("helpPopoverFoot").innerHTML = inManual
     ? `<span class="muted" style="font-size:12px;">关闭浮窗即可继续阅读原位置</span><button type="button" class="secondary" style="padding:5px 12px;font-size:12.5px;" onclick="closeHelpPopover()">知道了</button>`
-    : `<button type="button" class="ghost" style="padding:5px 10px;font-size:12px;" onclick="closeHelpPopover(); openFullManual();">📖 查看完整使用手册</button><button type="button" class="secondary" style="padding:5px 12px;font-size:12.5px;" onclick="closeHelpPopover()">知道了</button>`;
+    : `<button type="button" class="ghost" style="padding:5px 10px;font-size:12px;" onclick="closeHelpPopover(); openFullManual(${secArg}, ${itemArg});">📖 在完整手册中查看</button><button type="button" class="secondary" style="padding:5px 12px;font-size:12.5px;" onclick="closeHelpPopover()">知道了</button>`;
   modal.classList.remove("hidden");
   pushNavState({ tab: currentTabName, view: "modal-help-popover" });
 }
@@ -12281,15 +12285,25 @@ function closeHelpPopover() {
   document.getElementById("helpPopoverModal")?.classList.add("hidden");
 }
 
-function openFullManual() {
+function openFullManual(targetSecId = "", targetItemId = "") {
   const overlay = document.getElementById("manualOverlay");
   if (!overlay) return;
+  if (typeof renderFullManualDom === "function") renderFullManualDom();
+  if (typeof clearManualSearch === "function") clearManualSearch();
   manualScrollStack = [];
   updateManualBackBtn();
   toggleManualToc(false);
   overlay.classList.remove("hidden");
   pushNavState({ tab: currentTabName, view: "modal-help" });
-  requestAnimationFrame(() => { overlay.scrollTop = 0; });
+  requestAnimationFrame(() => {
+    if (targetItemId && typeof jumpManualToItem === "function") {
+      jumpManualToItem(targetItemId, targetSecId, false);
+    } else if (targetSecId && typeof jumpManualSection === "function") {
+      jumpManualSection(targetSecId, false);
+    } else {
+      overlay.scrollTop = 0;
+    }
+  });
 }
 
 function openHelpGuide(key = "workflow") {
