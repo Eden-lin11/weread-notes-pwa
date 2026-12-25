@@ -803,7 +803,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
-const APP_BUILD = "20261224-r14";
+const APP_BUILD = "20261225-r15";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -7988,8 +7988,74 @@ function clearZettelActiveFilter() {
   setZettelFilter("all");
 }
 
+function resolveZettelParentCode(card, codeSet = null) {
+  if (!card) return "";
+  const allCodes = codeSet || new Set(zettelCards.map((x) => x.code).filter(Boolean));
+  const explicit = String(card.parentCode || "").trim();
+  if (explicit && explicit !== card.code && allCodes.has(explicit)) return explicit;
+  // 兜底：若历史卡仅改了编号未同步 parentCode，按卢曼编号规则（1a1 -> 1a -> 1）推断直接父卡
+  const code = String(card.code || "").trim();
+  if (!code) return "";
+  const candidates = [];
+  if (/[./-][^./-]+$/.test(code)) {
+    candidates.push(code.replace(/[./-][^./-]+$/, ""));
+  }
+  if (/[a-zA-Z]+$/.test(code)) {
+    candidates.push(code.replace(/[a-zA-Z]+$/, ""));
+  } else if (/[a-zA-Z]\d+$/.test(code)) {
+    candidates.push(code.replace(/\d+$/, ""));
+  }
+  for (const cand of candidates) {
+    if (cand && cand !== code && allCodes.has(cand)) return cand;
+  }
+  return explicit && explicit !== card.code ? explicit : "";
+}
+
+function getZettelAncestorChain(card) {
+  if (!card) return [];
+  const codeToCard = new Map(zettelCards.map((x) => [x.code, x]));
+  const codeSet = new Set(codeToCard.keys());
+  const chain = [];
+  const seen = new Set([card.code]);
+  let curParentCode = resolveZettelParentCode(card, codeSet);
+  while (curParentCode && !seen.has(curParentCode)) {
+    seen.add(curParentCode);
+    const anc = codeToCard.get(curParentCode);
+    if (!anc) break;
+    chain.unshift(anc);
+    curParentCode = resolveZettelParentCode(anc, codeSet);
+  }
+  return chain;
+}
+
+function getZettelDescendantsTree(rootCard) {
+  if (!rootCard || !rootCard.code) return [];
+  const codeSet = new Set(zettelCards.map((x) => x.code).filter(Boolean));
+  const childrenMap = new Map();
+  zettelCards.forEach((item) => {
+    if (!item || item.id === rootCard.id) return;
+    const p = resolveZettelParentCode(item, codeSet);
+    if (!p) return;
+    if (!childrenMap.has(p)) childrenMap.set(p, []);
+    childrenMap.get(p).push(item);
+  });
+  const res = [];
+  const visited = new Set([rootCard.id]);
+  const walk = (parentCode, depth) => {
+    const kids = (childrenMap.get(parentCode) || []).slice().sort((a, b) => compareZettelCodes(a.code, b.code));
+    kids.forEach((k) => {
+      if (visited.has(k.id)) return;
+      visited.add(k.id);
+      res.push({ card: k, depth });
+      walk(k.code, depth + 1);
+    });
+  };
+  walk(rootCard.code, 1);
+  return res;
+}
+
 function onZettelRowClick(event, id) {
-  if (event && event.target && event.target.closest("button, a, input, select, textarea, .zettel-link-pill, .expand-toggle-btn, .zettel-backlink-ctx-card, .zettel-unlinked-pill, .zettel-unlinked-box")) {
+  if (event && event.target && event.target.closest("button, a, input, select, textarea, .zettel-link-pill, .expand-toggle-btn, .zettel-backlink-ctx-card, .zettel-unlinked-pill, .zettel-unlinked-box, .zettel-hier-crumb, .zettel-child-tree-item")) {
     return;
   }
   if (expandedZettelIds.has(id)) expandedZettelIds.delete(id);
@@ -8106,8 +8172,9 @@ function renderZettelBox() {
     return;
   }
 
-  // 计算每张卡的子孙数量，支持父卡树状折叠
-  const codeParentMap = new Map(zettelCards.map((x) => [x.code, x.parentCode || ""]));
+  // 计算每张卡的子孙数量，支持父卡树状折叠（兼容手动改编号的父子推断）
+  const allZettelCodeSet = new Set(zettelCards.map((x) => x.code).filter(Boolean));
+  const codeParentMap = new Map(zettelCards.map((x) => [x.code, resolveZettelParentCode(x, allZettelCodeSet)]));
   const hasCollapsedAncestor = (code) => {
     if (tokens.length) return false; // 搜索时自动展开全部匹配结果
     let cur = codeParentMap.get(code) || "";
@@ -8122,7 +8189,7 @@ function renderZettelBox() {
   const countDescendants = (rootCode) => {
     let cnt = 0;
     for (const item of zettelCards) {
-      let cur = item.parentCode || "";
+      let cur = codeParentMap.get(item.code) || "";
       const guard = new Set();
       while (cur && !guard.has(cur)) {
         if (cur === rootCode) { cnt++; break; }
@@ -8139,7 +8206,7 @@ function renderZettelBox() {
     const childrenMap = new Map();
     const roots = [];
     sorted.forEach((c) => {
-      const p = c.parentCode || "";
+      const p = codeParentMap.get(c.code) || "";
       if (p && p !== c.code && codeSet.has(p)) {
         if (!childrenMap.has(p)) childrenMap.set(p, []);
         childrenMap.get(p).push(c);
@@ -8173,6 +8240,20 @@ function renderZettelBox() {
       ? `<button type="button" class="tree-fold-btn" onclick="event.stopPropagation(); toggleZettelFold('${escapeHtml(c.code)}')" title="展开或折叠子卡">${isCollapsed ? `▸ ${descCount}` : `▾ ${descCount}`}</button>`
       : "";
 
+    // 非树状模式下（按编辑/创建时间排序、筛选、搜索）保留 1 › 1a 层级面包屑，点击祖先可向上游叠栈查看
+    let hierCrumbHtml = "";
+    if (!isTreeMode || tokens.length > 0) {
+      const ancestors = getZettelAncestorChain(c);
+      if (ancestors.length) {
+        hierCrumbHtml = `<div class="zettel-hier-crumb" onclick="event.stopPropagation()">
+          <span class="zettel-hier-ico">🌳</span>
+          ${ancestors.map((anc) => `<button type="button" class="zettel-hier-btn" title="${escapeHtml(anc.title || anc.code)}" onclick="openCardPreview('zettel', '${escAttr(anc.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'parent', viaLabel: '上级祖先', fromCode: '${escAttr(c.code)}' })">${escapeHtml(anc.code)}${anc.title ? ` ${escapeHtml(anc.title.slice(0, 6))}` : ""}</button>`).join(`<span class="zettel-hier-sep">›</span>`)}
+          <span class="zettel-hier-sep">›</span>
+          <span class="zettel-hier-cur">${escapeHtml(c.code)}</span>
+        </div>`;
+      }
+    }
+
     const allLinkedNoteIds = [];
     [...(c.sourceNoteIds || []), ...(c.links || [])].forEach((nid) => {
       if (notes.some((n) => n.id === nid) && !allLinkedNoteIds.includes(nid)) allLinkedNoteIds.push(nid);
@@ -8196,6 +8277,7 @@ function renderZettelBox() {
       <div class="outline-meta-line">
         ${bookLabel ? `<span style="max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📖 《${escapeHtml(bookLabel)}》</span><span class="outline-meta-sep">·</span>` : ""}
         <span>🔗 ${totalLinkCount}</span>
+        ${descCount > 0 && (!isTreeMode || tokens.length > 0) ? `<span class="outline-meta-sep">·</span><span>🌿 ${descCount}子卡</span>` : ""}
         ${(c.tags || []).slice(0, 2).map((t) => `<span class="outline-meta-sep">·</span><span>#${escapeHtml(t)}</span>`).join("")}
         ${c.isSeed ? `<span class="outline-meta-sep">·</span><span class="outline-meta-seed">🌱 待完善</span>` : ""}
         ${totalLinkCount === 0 ? `<span class="outline-meta-sep">·</span><span class="outline-meta-orphan">孤立</span>` : ""}
@@ -8235,12 +8317,26 @@ function renderZettelBox() {
               return `<div class="zettel-backlink-ctx-card" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(x.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'back', viaLabel: '${escAttr(rawBr.slice(0, 12))}', fromCode: '${escAttr(c.code)}' })">
                 <div class="zettel-backlink-ctx-top">
                   <span>↩ ${x.isSeed ? "🌱 " : ""}${escapeHtml(x.code)} ${escapeHtml(x.title || "未命名观点")}</span>
-                  <span style="font-size:11px;font-weight:500;color:#0f766e;">叠卡查看 →</span>
+                  <span style="font-size:11px;font-weight:500;color:#0f766e;">向上叠卡 ↗</span>
                 </div>
                 ${rawBr ? `<div class="zettel-backlink-ctx-reason">💬 ${escapeHtml(rawBr)}</div>` : ""}
                 <div class="zettel-backlink-ctx-excerpt">${ctxHtml}</div>
               </div>`;
             }).join("")}
+          </div>`
+        : "";
+      const descendantsTree = getZettelDescendantsTree(c);
+      const childTreeHtml = descendantsTree.length
+        ? `<div class="zettel-child-tree-wrap">
+            <div class="zettel-child-tree-head">🌿 下级子卡层级 (${descendantsTree.length})</div>
+            ${descendantsTree.map(({ card: ch, depth: chDepth }) => `
+              <div class="zettel-child-tree-item" style="margin-left:${Math.min(28, (chDepth - 1) * 14)}px;" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(ch.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'child', viaLabel: '衍生子卡', fromCode: '${escAttr(c.code)}' })">
+                <span class="zettel-child-branch">↳</span>
+                <span class="zettel-child-code">${escapeHtml(ch.code)}</span>
+                <span class="zettel-child-title">${ch.isSeed ? "🌱 " : ""}${escapeHtml(ch.title || ch.body || "未命名观点")}</span>
+                <span class="zettel-child-cue">叠卡 →</span>
+              </div>
+            `).join("")}
           </div>`
         : "";
       const unlinkedList = findUnlinkedMentions(c, 4);
@@ -8267,10 +8363,11 @@ function renderZettelBox() {
       const linksHtml = (outLinks.length || unlinkedPillHtml)
         ? `<div class="row" style="margin-top: 8px; gap: 5px;">${outLinks.join("")}${unlinkedPillHtml}</div>`
         : "";
+      const resolvedP = codeParentMap.get(c.code) || "";
       const rolePill = c.isSeed
         ? `<span class="seed-badge">🌱 雏形待完善</span>`
-        : (c.parentCode
-          ? `<span class="zettel-role-pill">🌿 衍生自 ${escapeHtml(c.parentCode)}</span>`
+        : (resolvedP
+          ? `<span class="zettel-role-pill">🌿 衍生自 ${escapeHtml(resolvedP)}</span>`
           : `<span class="zettel-role-pill parent">🌳 主干父卡</span>`);
       const fullBodyHtml = (!c.body && c.isSeed && srcNote)
         ? `<div data-dbl-field="body" style="margin-top: 6px; font-size: 13.5px; line-height: 1.6; color: #64748b; font-style: italic; white-space: pre-wrap;">“${escapeHtml(srcNote.quote)}”</div>`
@@ -8282,6 +8379,7 @@ function renderZettelBox() {
           ${fullBodyHtml}
           ${srcHtml}
           ${tagsHtml ? `<div class="row" style="margin-top: 8px; gap: 5px;">${tagsHtml}</div>` : ""}
+          ${childTreeHtml}
           ${linksHtml}
           ${unlinkedBoxHtml}
           ${backLinksCtxHtml}
@@ -8305,6 +8403,7 @@ function renderZettelBox() {
           <span class="zettel-code-badge">${highlightText(c.code, tokens)}</span>
         </div>
         <div class="outline-main-col">
+          ${hierCrumbHtml}
           <div class="outline-title-line">
             <div class="card-full-title" data-dbl-field="title">${highlightText(c.title || "未命名观点", tokens)}</div>
             <div class="outline-right-ctrl">
@@ -8859,14 +8958,14 @@ function renderMocBox() {
           const kidsHtml = (kids.length && subOpen)
             ? `<div style="display:flex; flex-direction:column; gap:4px; margin-left:20px; margin-top:4px; border-left:2px solid #c7d2fe; padding-left:8px;">` +
               kids.map((kz) => `
-                <div class="moc-seq-item" style="background:#ffffff; padding:5px 8px;" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(kz.id)}', true)">
+                <div class="moc-seq-item" style="background:#ffffff; padding:5px 8px;" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(kz.id)}', true, false, { originType: 'zettel', originId: '${escAttr(z.id)}', viaDir: 'child', viaLabel: '衍生子卡', fromCode: '${escAttr(z.code)}' })">
                   <span class="muted" style="font-size:11px; flex-shrink:0;">↳</span>
                   <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px;">🧬 <b>${escapeHtml(kz.code)}</b> ${highlightText(kz.title || kz.body || "", tokens)}</span>
                 </div>
               `).join("") + `</div>`
             : "";
           return `<div>
-            <div class="moc-seq-item" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(z.id)}', true)">
+            <div class="moc-seq-item" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(z.id)}', true, false, { originType: 'moc', originId: '${escAttr(m.id)}', viaDir: 'moc', viaLabel: '主题脉络', fromCode: '🗺️ 主题' })">
               <span class="moc-seq-num">${idx + 1}</span>
               <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">🧬 <b>${escapeHtml(z.code)}</b> ${highlightText(z.title || z.body || "", tokens)}</span>
               ${foldBtn}
@@ -8876,7 +8975,7 @@ function renderMocBox() {
         }
         const n = notes.find((x) => x.id === cid);
         if (n) {
-          return `<div class="moc-seq-item" onclick="event.stopPropagation(); openCardPreview('note', '${escAttr(n.id)}', true)">
+          return `<div class="moc-seq-item" onclick="event.stopPropagation(); openCardPreview('note', '${escAttr(n.id)}', true, false, { originType: 'moc', originId: '${escAttr(m.id)}', viaDir: 'lit', viaLabel: '主题书摘', fromCode: '🗺️ 主题' })">
             <span class="moc-seq-num">${idx + 1}</span>
             <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📖 《${highlightText(n.book, tokens)}》${highlightText(n.quote.slice(0, 26), tokens)}</span>
           </div>`;
@@ -10181,7 +10280,43 @@ function toggleVaultUnlinkedBox(encodedId) {
   if (typeof renderZettelBox === "function") renderZettelBox();
 }
 
-// ==================== 方案 A：实体纸卡叠栈预览 ====================
+// ==================== 方案 A · 改法 2：物理上下双端方向纸卡叠栈 ====================
+let cardPreviewTop = [];
+let cardPreviewCurrent = null;
+let cardPreviewBottom = [];
+let cardPreviewHistory = [];
+let cardPreviewLastFromKey = "";
+let cardPreviewTopExpanded = false;
+let cardPreviewBottomExpanded = false;
+const cardPreviewBacklinksOpenKeys = new Set();
+
+function _syncCardPreviewStack() {
+  cardPreviewStack = [
+    ...cardPreviewTop,
+    ...(cardPreviewCurrent ? [cardPreviewCurrent] : []),
+    ...cardPreviewBottom
+  ];
+}
+
+function _isUpstreamDir(viaDir) {
+  return viaDir === "back" || viaDir === "parent";
+}
+
+function _clonePreviewSnap() {
+  return {
+    top: cardPreviewTop.map((x) => ({ ...x })),
+    current: cardPreviewCurrent ? { ...cardPreviewCurrent } : null,
+    bottom: cardPreviewBottom.map((x) => ({ ...x })),
+    lastFromKey: cardPreviewLastFromKey
+  };
+}
+
+function _pushPreviewHistorySnap() {
+  if (!cardPreviewCurrent) return;
+  cardPreviewHistory.push(_clonePreviewSnap());
+  if (cardPreviewHistory.length > 40) cardPreviewHistory.shift();
+}
+
 function getPreviewCardMeta(item) {
   if (!item) return { code: "卡片", title: "", kindCls: "" };
   if (item.type === "zettel") {
@@ -10225,8 +10360,22 @@ function togglePreviewDeckLayout() {
   renderCurrentCardPreview();
 }
 
-function togglePreviewSpinesExpand() {
-  cardPreviewSpinesExpanded = !cardPreviewSpinesExpanded;
+function togglePreviewTopSpinesExpand() {
+  cardPreviewTopExpanded = !cardPreviewTopExpanded;
+  cardPreviewAnimClass = "";
+  renderCurrentCardPreview();
+}
+
+function togglePreviewBottomSpinesExpand() {
+  cardPreviewBottomExpanded = !cardPreviewBottomExpanded;
+  cardPreviewAnimClass = "";
+  renderCurrentCardPreview();
+}
+
+function togglePreviewBacklinksDrawer(encodedKey) {
+  const key = decodeURIComponent(encodedKey);
+  if (cardPreviewBacklinksOpenKeys.has(key)) cardPreviewBacklinksOpenKeys.delete(key);
+  else cardPreviewBacklinksOpenKeys.add(key);
   cardPreviewAnimClass = "";
   renderCurrentCardPreview();
 }
@@ -10248,46 +10397,91 @@ function openCardPreview(type, encodedId, resetStack = false, fromGraph = false,
     fromCode: safeDec(navMeta.fromCode)
   } : null;
 
-  if (resetStack || wasHidden) {
-    cardPreviewSpinesExpanded = false;
+  if (resetStack || wasHidden || !cardPreviewCurrent) {
+    cardPreviewTopExpanded = false;
+    cardPreviewBottomExpanded = false;
+    cardPreviewBacklinksOpenKeys.clear();
+    cardPreviewHistory = [];
     cardPreviewFromGraph = !!fromGraph;
+
     if (cleanMeta && cleanMeta.originType && cleanMeta.originId && (cleanMeta.originId !== id || cleanMeta.originType !== type)) {
-      const originMeta = getPreviewCardMeta({ type: cleanMeta.originType, id: cleanMeta.originId });
-      cardPreviewStack = [
-        { type: cleanMeta.originType, id: cleanMeta.originId, viaDir: "root", viaLabel: "起点卡片", fromCode: "" },
-        {
-          type,
-          id,
-          viaDir: cleanMeta.viaDir || "out",
-          viaLabel: cleanMeta.viaLabel || "",
-          fromCode: cleanMeta.fromCode || originMeta.code
-        }
-      ];
-      cardPreviewAnimClass = "deck-anim-push";
+      const originItem = { type: cleanMeta.originType, id: cleanMeta.originId, viaDir: "root", viaLabel: "起点卡片", fromCode: "" };
+      const originMeta = getPreviewCardMeta(originItem);
+      const targetItem = {
+        type,
+        id,
+        viaDir: cleanMeta.viaDir || "out",
+        viaLabel: cleanMeta.viaLabel || "",
+        fromCode: cleanMeta.fromCode || originMeta.code
+      };
+      // 记录起点快照，点「← 翻回」可一步回到起点卡
+      cardPreviewHistory = [{ top: [], current: { ...originItem }, bottom: [], lastFromKey: "" }];
+      cardPreviewLastFromKey = `${originItem.type}:${originItem.id}`;
+
+      if (_isUpstreamDir(targetItem.viaDir)) {
+        // 往上游翻（反链/父卡）：起点卡落到底部书脊，上游目标卡居中
+        cardPreviewTop = [];
+        cardPreviewCurrent = targetItem;
+        cardPreviewBottom = [{ ...originItem, edgeDir: targetItem.viaDir }];
+        cardPreviewAnimClass = "deck-anim-pull";
+      } else {
+        // 往下游翻（连出/子卡/书摘/主题）：起点卡收到顶部书脊，下游目标卡居中
+        cardPreviewTop = [{ ...originItem, edgeDir: targetItem.viaDir }];
+        cardPreviewCurrent = targetItem;
+        cardPreviewBottom = [];
+        cardPreviewAnimClass = "deck-anim-push";
+      }
     } else {
-      cardPreviewStack = [{ type, id, viaDir: "root", viaLabel: "起点卡片", fromCode: "" }];
+      cardPreviewTop = [];
+      cardPreviewCurrent = { type, id, viaDir: "root", viaLabel: "起点卡片", fromCode: "" };
+      cardPreviewBottom = [];
+      cardPreviewLastFromKey = "";
       cardPreviewAnimClass = "deck-anim-push";
     }
   } else {
-    const existingIdx = cardPreviewStack.findIndex((x) => x.id === id && x.type === type);
-    if (existingIdx >= 0) {
-      // 已在卡堆中 -> 直接把那张卡抽回前台，防止无限套娃
-      cardPreviewStack = cardPreviewStack.slice(0, existingIdx + 1);
-      cardPreviewAnimClass = "deck-anim-pull";
+    // 站内叠栈继续翻卡
+    if (cardPreviewCurrent.id === id && cardPreviewCurrent.type === type) {
+      return;
+    }
+    const inTopIdx = cardPreviewTop.findIndex((x) => x.id === id && x.type === type);
+    const inBottomIdx = cardPreviewBottom.findIndex((x) => x.id === id && x.type === type);
+
+    if (inTopIdx >= 0) {
+      previewJumpTop(inTopIdx);
+      return;
+    }
+    if (inBottomIdx >= 0) {
+      previewJumpBottom(inBottomIdx);
+      return;
+    }
+
+    _pushPreviewHistorySnap();
+    const prev = cardPreviewCurrent;
+    const prevMeta = getPreviewCardMeta(prev);
+    const viaDir = (cleanMeta && cleanMeta.viaDir) || "out";
+    const targetItem = {
+      type,
+      id,
+      viaDir,
+      viaLabel: (cleanMeta && cleanMeta.viaLabel) || "",
+      fromCode: (cleanMeta && cleanMeta.fromCode) || prevMeta.code
+    };
+    cardPreviewLastFromKey = `${prev.type}:${prev.id}`;
+
+    if (_isUpstreamDir(viaDir)) {
+      // 点「↩ 反链」或「⬆ 父卡」：往上游翻，刚离开的旧卡落到底部书脊
+      cardPreviewBottom.unshift({ ...prev, edgeDir: viaDir });
+      cardPreviewCurrent = targetItem;
+      cardPreviewAnimClass = isPreviewAndyActive() ? "deck-anim-right" : "deck-anim-pull";
     } else {
-      const prev = cardPreviewStack[cardPreviewStack.length - 1];
-      const prevMeta = getPreviewCardMeta(prev);
-      cardPreviewStack.push({
-        type,
-        id,
-        viaDir: (cleanMeta && cleanMeta.viaDir) || "out",
-        viaLabel: (cleanMeta && cleanMeta.viaLabel) || "",
-        fromCode: (cleanMeta && cleanMeta.fromCode) || prevMeta.code
-      });
+      // 点「↗ 连出」或「⬇ 子卡」或「📖 书摘」：往下游翻，刚离开的旧卡收到顶部书脊
+      cardPreviewTop.push({ ...prev, edgeDir: viaDir });
+      cardPreviewCurrent = targetItem;
       cardPreviewAnimClass = isPreviewAndyActive() ? "deck-anim-right" : "deck-anim-push";
     }
   }
 
+  _syncCardPreviewStack();
   renderCurrentCardPreview();
   if (wasHidden) {
     modal.classList.remove("hidden");
@@ -10297,18 +10491,80 @@ function openCardPreview(type, encodedId, resetStack = false, fromGraph = false,
 }
 
 function previewFlipFromPane(paneIdx, rType, encodedId, viaDir, encodedViaLabel) {
-  const id = decodeURIComponent(encodedId);
-  const viaLabel = decodeURIComponent(encodedViaLabel || "");
-  if (paneIdx >= 0 && paneIdx < cardPreviewStack.length - 1) {
-    cardPreviewStack = cardPreviewStack.slice(0, paneIdx + 1);
+  const safeDec = (v) => {
+    if (!v) return "";
+    try { return decodeURIComponent(String(v)); } catch (_) { return String(v); }
+  };
+  const id = safeDec(encodedId);
+  const viaLabel = safeDec(encodedViaLabel);
+  const curIdx = cardPreviewTop.length;
+
+  // 若在桌面端 Andy 模式下点击了非当前聚焦卡里的链接，先将那张卡切为当前卡
+  if (paneIdx !== curIdx && paneIdx >= 0 && paneIdx < cardPreviewStack.length) {
+    if (paneIdx < curIdx) {
+      previewJumpTop(paneIdx, true);
+    } else {
+      previewJumpBottom(paneIdx - curIdx - 1, true);
+    }
   }
   openCardPreview(rType, encodeURIComponent(id), false, cardPreviewFromGraph, { viaDir, viaLabel });
 }
 
+function previewJumpTop(idx, silent = false) {
+  if (idx < 0 || idx >= cardPreviewTop.length) return;
+  _pushPreviewHistorySnap();
+  const prevCur = cardPreviewCurrent;
+  const target = cardPreviewTop[idx];
+  const poppedBetween = cardPreviewTop.slice(idx + 1);
+  // 向上抽回顶部书脊：把跨过的卡按顺序落到下方，保留方向感且随时可再翻下去
+  cardPreviewTop = cardPreviewTop.slice(0, idx);
+  cardPreviewCurrent = { ...target };
+  const newlyBelow = [...poppedBetween, ...(prevCur ? [prevCur] : [])].map((x) => ({ ...x, edgeDir: "back" }));
+  // 去重保留顺序
+  const seen = new Set([`${target.type}:${target.id}`]);
+  cardPreviewBottom = [...newlyBelow, ...cardPreviewBottom].filter((x) => {
+    const k = `${x.type}:${x.id}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  cardPreviewLastFromKey = prevCur ? `${prevCur.type}:${prevCur.id}` : "";
+  cardPreviewAnimClass = "deck-anim-pull";
+  _syncCardPreviewStack();
+  if (!silent) renderCurrentCardPreview();
+}
+
+function previewJumpBottom(idx, silent = false) {
+  if (idx < 0 || idx >= cardPreviewBottom.length) return;
+  _pushPreviewHistorySnap();
+  const prevCur = cardPreviewCurrent;
+  const target = cardPreviewBottom[idx];
+  const poppedBetween = cardPreviewBottom.slice(0, idx);
+  cardPreviewBottom = cardPreviewBottom.slice(idx + 1);
+  cardPreviewCurrent = { ...target };
+  const newlyAbove = [...(prevCur ? [prevCur] : []), ...poppedBetween].map((x) => ({ ...x, edgeDir: "out" }));
+  const seen = new Set([`${target.type}:${target.id}`]);
+  cardPreviewTop = [...cardPreviewTop, ...newlyAbove].filter((x) => {
+    const k = `${x.type}:${x.id}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  cardPreviewLastFromKey = prevCur ? `${prevCur.type}:${prevCur.id}` : "";
+  cardPreviewAnimClass = "deck-anim-push";
+  _syncCardPreviewStack();
+  if (!silent) renderCurrentCardPreview();
+}
+
 function previewGoBack() {
-  if (cardPreviewStack.length > 1) {
-    cardPreviewStack.pop();
+  if (cardPreviewHistory.length > 0) {
+    const snap = cardPreviewHistory.pop();
+    cardPreviewTop = snap.top;
+    cardPreviewCurrent = snap.current;
+    cardPreviewBottom = snap.bottom;
+    cardPreviewLastFromKey = snap.lastFromKey || "";
     cardPreviewAnimClass = "deck-anim-pull";
+    _syncCardPreviewStack();
     renderCurrentCardPreview();
   } else {
     closeGraphPreviewModal();
@@ -10316,39 +10572,65 @@ function previewGoBack() {
 }
 
 function previewGoHome() {
-  if (cardPreviewStack.length > 1) {
-    cardPreviewStack = [cardPreviewStack[0]];
-    cardPreviewSpinesExpanded = false;
+  if (cardPreviewHistory.length > 0) {
+    const first = cardPreviewHistory[0];
+    cardPreviewTop = first.top;
+    cardPreviewCurrent = first.current;
+    cardPreviewBottom = first.bottom;
+    cardPreviewHistory = [];
+    cardPreviewLastFromKey = "";
+    cardPreviewTopExpanded = false;
+    cardPreviewBottomExpanded = false;
     cardPreviewAnimClass = "deck-anim-pull";
+    _syncCardPreviewStack();
     renderCurrentCardPreview();
   }
 }
 
 function previewJumpToIndex(idx) {
-  if (idx >= 0 && idx < cardPreviewStack.length) {
-    if (idx === cardPreviewStack.length - 1) return;
-    cardPreviewStack = cardPreviewStack.slice(0, idx + 1);
-    cardPreviewAnimClass = "deck-anim-pull";
-    renderCurrentCardPreview();
-  }
+  const curIdx = cardPreviewTop.length;
+  if (idx < curIdx) previewJumpTop(idx);
+  else if (idx > curIdx) previewJumpBottom(idx - curIdx - 1);
 }
 
 function previewCloseFromPane(idx) {
-  if (idx <= 0) {
+  const curIdx = cardPreviewTop.length;
+  if (cardPreviewStack.length <= 1) {
     closeGraphPreviewModal();
     return;
   }
-  cardPreviewStack = cardPreviewStack.slice(0, idx);
+  _pushPreviewHistorySnap();
+  if (idx < curIdx) {
+    cardPreviewTop.splice(idx, 1);
+  } else if (idx > curIdx) {
+    cardPreviewBottom.splice(idx - curIdx - 1, 1);
+  } else {
+    // 关闭当前聚焦卡：优先切到上方最近一张，否则切到下方最近一张
+    if (cardPreviewTop.length) {
+      cardPreviewCurrent = cardPreviewTop.pop();
+    } else if (cardPreviewBottom.length) {
+      cardPreviewCurrent = cardPreviewBottom.shift();
+    } else {
+      closeGraphPreviewModal();
+      return;
+    }
+  }
   cardPreviewAnimClass = "deck-anim-pull";
+  _syncCardPreviewStack();
   renderCurrentCardPreview();
 }
 
 function previewFocusAndyPane(idx) {
+  const curIdx = cardPreviewTop.length;
+  if (idx !== curIdx) {
+    previewJumpToIndex(idx);
+    return;
+  }
   const track = document.getElementById("deckAndyTrack");
   if (!track) return;
   const panes = track.querySelectorAll(".deck-andy-pane");
   if (panes[idx]) {
-    track.scrollTo({ left: Math.max(0, idx * 380), behavior: "smooth" });
+    track.scrollTo({ left: Math.max(0, idx * 350), behavior: "smooth" });
   }
 }
 
@@ -10359,7 +10641,7 @@ function bindPreviewDeckSwipeOnce() {
   cardPreviewSwipeBound = true;
   let sx = 0, sy = 0, tracking = false;
   stage.addEventListener("touchstart", (e) => {
-    if (e.touches.length !== 1 || cardPreviewStack.length <= 1 || isPreviewAndyActive()) {
+    if (e.touches.length !== 1 || cardPreviewHistory.length === 0 || isPreviewAndyActive()) {
       tracking = false;
       return;
     }
@@ -10383,12 +10665,12 @@ function _buildViaPillHtml(item) {
     return `<span class="deck-via-pill">起点卡片</span>`;
   }
   const dirMap = {
-    back: { cls: "back", icon: "↩", text: "反链溯源" },
-    out: { cls: "out", icon: "↗", text: "连出延伸" },
+    back: { cls: "back", icon: "↩", text: "向上反链" },
+    parent: { cls: "back", icon: "⬆", text: "向上父卡" },
+    out: { cls: "out", icon: "↗", text: "向下连出" },
+    child: { cls: "out", icon: "⬇", text: "向下子卡" },
     lit: { cls: "lit", icon: "📖", text: "书摘溯源" },
-    parent: { cls: "tree", icon: "⬆", text: "回到父卡" },
-    child: { cls: "tree", icon: "⬇", text: "展开子卡" },
-    moc: { cls: "back", icon: "🗺️", text: "主题脉络" }
+    moc: { cls: "out", icon: "🗺️", text: "主题脉络" }
   };
   const cfg = dirMap[item.viaDir] || dirMap.out;
   const extra = item.viaLabel ? ` · ${item.viaLabel}` : "";
@@ -10406,13 +10688,15 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
   let updatedAtVal = "";
   let thAtVal = "";
 
-  const treeItems = [];
+  let ancestorChain = [];
+  let descendantsTree = [];
   const backlinkItems = [];
   const outlinkItems = [];
   const litItems = [];
   let unlinkedItems = [];
 
   const inStackSet = new Set(cardPreviewStack.map((x) => `${x.type}:${x.id}`));
+  const cardKey = `${item.type}:${item.id}`;
 
   if (item.type === "moc") {
     const m = mocCards.find((x) => x.id === item.id);
@@ -10421,23 +10705,44 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
     fullTitle = m.title || "未命名主题索引";
     createdAtVal = m.createdAt || "";
     updatedAtVal = m.updatedAt || "";
-    fullBody = m.desc || "（点击下方收录卡片可按纸卡叠栈原地连续翻阅）";
+    fullBody = m.desc || "（点击下方收录卡片与子卡可按纸卡叠栈原地连续翻阅）";
+    const seenMocItems = new Set();
     (m.cardIds || []).forEach((cid, i) => {
+      if (seenMocItems.has(cid)) return;
       const z = zettelCards.find((x) => x.id === cid);
       if (z) {
+        seenMocItems.add(z.id);
         outlinkItems.push({
           rType: "zettel",
           rId: z.id,
           badge: `🧬 ${z.code}`,
           name: z.title || "未命名观点",
           reason: `主题脉络第 ${i + 1} 步`,
-          excerpt: (z.body || "").replace(/\s+/g, " ").slice(0, 72),
+          excerpt: (z.body || "").replace(/\s+/g, " ").slice(0, 68),
           viaDir: "moc",
-          viaLabel: `第 ${i + 1} 步`
+          viaLabel: `第 ${i + 1} 步`,
+          indentDepth: 0
+        });
+        // 同时展示该主干卡下的子卡层级
+        getZettelDescendantsTree(z).forEach(({ card: ch, depth: chD }) => {
+          if (seenMocItems.has(ch.id)) return;
+          seenMocItems.add(ch.id);
+          outlinkItems.push({
+            rType: "zettel",
+            rId: ch.id,
+            badge: `↳ ${ch.code}`,
+            name: ch.title || "未命名观点",
+            reason: `衍生自 ${z.code}`,
+            excerpt: (ch.body || "").replace(/\s+/g, " ").slice(0, 60),
+            viaDir: "child",
+            viaLabel: "衍生子卡",
+            indentDepth: chD
+          });
         });
       } else {
         const nt = notes.find((x) => x.id === cid);
         if (nt) {
+          seenMocItems.add(nt.id);
           litItems.push({
             rType: "note",
             rId: nt.id,
@@ -10483,46 +10788,21 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
     zCode = z.code;
     createdAtVal = z.createdAt || "";
     updatedAtVal = z.updatedAt || "";
+    ancestorChain = getZettelAncestorChain(z);
+    descendantsTree = getZettelDescendantsTree(z);
+    const resolvedP = ancestorChain.length ? ancestorChain[ancestorChain.length - 1].code : resolveZettelParentCode(z);
+
     badgeHtml = `<span class="zettel-code-badge" style="margin-right:0;">${escapeHtml(z.code)}</span>` +
       (z.isSeed
         ? `<span class="seed-badge">🌱 雏形待完善</span>`
-        : (z.parentCode ? `<span class="zettel-role-pill">🌿 衍生自 ${escapeHtml(z.parentCode)}</span>` : `<span class="zettel-role-pill parent">🌳 主干父卡</span>`));
+        : (resolvedP ? `<span class="zettel-role-pill">🌿 衍生自 ${escapeHtml(resolvedP)}</span>` : `<span class="zettel-role-pill parent">🌳 主干父卡</span>`));
     fullTitle = z.title || "未命名观点";
     fullBody = (z.body || "（暂无正文）") + (z.sourceBook ? `\n\n📖 来源书目：《${z.sourceBook}》` : "");
     tags = z.tags || [];
 
     const lrMap = z.linkReasons || {};
 
-    // 1. 树状父子脉络
-    if (z.parentCode) {
-      const p = zettelCards.find((x) => x.code === z.parentCode);
-      if (p) {
-        treeItems.push({
-          rType: "zettel",
-          rId: p.id,
-          badge: `⬆ 父卡 ${p.code}`,
-          name: p.title || "未命名观点",
-          reason: "上位主干观点",
-          excerpt: (p.body || "").replace(/\s+/g, " ").slice(0, 68),
-          viaDir: "parent",
-          viaLabel: "父卡"
-        });
-      }
-    }
-    zettelCards.filter((x) => x.parentCode === z.code).forEach((ch) => {
-      treeItems.push({
-        rType: "zettel",
-        rId: ch.id,
-        badge: `⬇ 子卡 ${ch.code}`,
-        name: ch.title || "未命名观点",
-        reason: "由本卡继续推演的分支",
-        excerpt: (ch.body || "").replace(/\s+/g, " ").slice(0, 68),
-        viaDir: "child",
-        viaLabel: "衍生子卡"
-      });
-    });
-
-    // 2. 反向链接（方案 4：带引用理由 + 对方正文上下文摘录）
+    // 上游反向链接（方案 4：引用理由 + 正文上下文摘录）
     zettelCards.filter((x) => x.id !== z.id && (x.links || []).includes(z.id)).forEach((bl) => {
       const lr = (bl.linkReasons && bl.linkReasons[z.id]) ? bl.linkReasons[z.id] : "";
       backlinkItems.push({
@@ -10544,12 +10824,12 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
         name: m.title || "主题索引",
         reason: `收录了本卡（共 ${(m.cardIds || []).length} 张）`,
         excerptHtml: escapeHtml((m.desc || "点击浏览整组主题卡片脉络").slice(0, 68)),
-        viaDir: "moc",
+        viaDir: "back",
         viaLabel: "所属主题"
       });
     });
 
-    // 3. 主动连出（永久卡 + 书摘）
+    // 下游主动连出（永久卡 + 书摘）
     const seenLit = new Set();
     (z.links || []).forEach((tid) => {
       const tz = zettelCards.find((x) => x.id === tid);
@@ -10563,7 +10843,8 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
           reason: lr,
           excerpt: (tz.body || "").replace(/\s+/g, " ").slice(0, 72),
           viaDir: "out",
-          viaLabel: lr ? lr.slice(0, 12) : "横向双链"
+          viaLabel: lr ? lr.slice(0, 12) : "横向双链",
+          indentDepth: 0
         });
       } else {
         const tn = notes.find((x) => x.id === tid);
@@ -10599,18 +10880,20 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
       }
     });
 
-    // 4. 方案 4：发现潜在未链接关联
+    // 方案 4：发现潜在未链接关联
     unlinkedItems = findUnlinkedMentions(z, 4);
   }
 
   const renderRelCard = (r, cls) => {
     const already = inStackSet.has(`${r.rType}:${r.rId}`);
-    const cue = already ? "已在卡堆 ↺" : "翻入此卡 →";
+    const isUp = _isUpstreamDir(r.viaDir);
+    const cue = already ? "已在卡堆 ↺" : (isUp ? "向上翻入 ↑" : "向下翻入 ↓");
     const excerptPart = r.excerptHtml
       ? `<div class="deck-rel-excerpt">${r.excerptHtml}</div>`
       : (r.excerpt ? `<div class="deck-rel-excerpt">${escapeHtml(r.excerpt)}</div>` : "");
+    const indentStyle = r.indentDepth > 0 ? `style="margin-left:${Math.min(28, r.indentDepth * 14)}px; width:auto;"` : "";
     return `
-      <button type="button" class="deck-rel-card ${cls}" onclick="previewFlipFromPane(${paneIdx}, '${r.rType}', '${escAttr(r.rId)}', '${r.viaDir}', '${escAttr(r.viaLabel || "")}')">
+      <button type="button" class="deck-rel-card ${cls}" ${indentStyle} onclick="previewFlipFromPane(${paneIdx}, '${r.rType}', '${escAttr(r.rId)}', '${r.viaDir}', '${escAttr(r.viaLabel || "")}')">
         <div class="deck-rel-top">
           <div class="deck-rel-id-title">
             <span class="deck-rel-badge">${escapeHtml(r.badge)}</span>
@@ -10624,41 +10907,77 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
     `;
   };
 
-  let sectionsHtml = "";
+  // ===== 区域 1（顶部上游溯源区）：祖先层级面包屑 + 紧凑折叠反链条（绝不顶掉正文）=====
+  let upstreamTopHtml = "";
+  if (ancestorChain.length) {
+    upstreamTopHtml += `
+      <div class="deck-ancestor-bar">
+        <span class="deck-ancestor-ico">🌳</span>
+        ${ancestorChain.map((anc) => `
+          <button type="button" class="deck-ancestor-btn" onclick="previewFlipFromPane(${paneIdx}, 'zettel', '${escAttr(anc.id)}', 'parent', '上级祖先')" title="向上翻到 ${escapeHtml(anc.code)} ${escapeHtml(anc.title || "")}">
+            ${escapeHtml(anc.code)} ${escapeHtml((anc.title || "").slice(0, 7))}
+          </button>
+        `).join(`<span class="deck-ancestor-sep">›</span>`)}
+        <span class="deck-ancestor-sep">›</span>
+        <span class="deck-ancestor-cur">${escapeHtml(zCode)}</span>
+      </div>
+    `;
+  }
   if (backlinkItems.length) {
-    sectionsHtml += `
+    const isBlOpen = cardPreviewBacklinksOpenKeys.has(cardKey);
+    const previewNames = backlinkItems.slice(0, 2).map((b) => b.badge.replace(/^↩\s*/, "")).join(" / ") + (backlinkItems.length > 2 ? "…" : "");
+    upstreamTopHtml += `
+      <div class="deck-upstream-drawer ${isBlOpen ? "is-open" : ""}">
+        <button type="button" class="deck-upstream-toggle" onclick="togglePreviewBacklinksDrawer('${escAttr(cardKey)}')">
+          <span class="deck-upstream-toggle-left">
+            <span class="deck-upstream-dot">↩</span>
+            <span><b>${backlinkItems.length}</b> 张卡引用了本卡（${escapeHtml(previewNames)}）</span>
+          </span>
+          <span class="deck-upstream-toggle-right">${isBlOpen ? "收起 ▴" : "展开上下文 ▾"}</span>
+        </button>
+        ${isBlOpen ? `<div class="deck-rel-list" style="margin-top:7px;">${backlinkItems.map((r) => renderRelCard(r, "backlink")).join("")}</div>` : ""}
+      </div>
+    `;
+  }
+
+  // ===== 区域 3（底部下游延伸区）：子卡层级树 → 主动连出 → 原书书摘 → 潜在未链接关联 =====
+  let downstreamHtml = "";
+  if (descendantsTree.length) {
+    downstreamHtml += `
       <div>
         <div class="deck-section-head">
-          <span class="deck-section-title back">↩ 谁引用了本卡（反向链接上下文 · ${backlinkItems.length}）</span>
-          <span class="deck-section-sub">点击向上游翻卡</span>
+          <span class="deck-section-title tree">🌿 下级子卡层级树（${descendantsTree.length}）</span>
+          <span class="deck-section-sub">点击向下翻入子卡</span>
         </div>
-        <div class="deck-rel-list">${backlinkItems.map((r) => renderRelCard(r, "backlink")).join("")}</div>
+        <div class="deck-rel-list">
+          ${descendantsTree.map(({ card: ch, depth: chD }) => renderRelCard({
+            rType: "zettel",
+            rId: ch.id,
+            badge: `${chD > 1 ? "↳ ".repeat(Math.min(2, chD - 1)) : "⬇ "}${ch.isSeed ? "🌱 " : ""}${ch.code}`,
+            name: ch.title || "未命名观点",
+            reason: chD === 1 ? "直接衍生子卡" : `第 ${chD} 层子孙卡（衍生自 ${resolveZettelParentCode(ch)}）`,
+            excerpt: (ch.body || "").replace(/\s+/g, " ").slice(0, 64),
+            viaDir: "child",
+            viaLabel: "衍生子卡",
+            indentDepth: chD - 1
+          }, "tree")).join("")}
+        </div>
       </div>
     `;
   }
   if (outlinkItems.length) {
-    sectionsHtml += `
+    downstreamHtml += `
       <div>
         <div class="deck-section-head">
-          <span class="deck-section-title out">↗ 本卡连向哪里（主动连出 · ${outlinkItems.length}）</span>
-          <span class="deck-section-sub">点击向新卡延伸</span>
+          <span class="deck-section-title out">${item.type === "moc" ? `🗺️ 主题收录卡片与子卡（${outlinkItems.length}）` : `↗ 本卡连向哪里（主动连出 · ${outlinkItems.length}）`}</span>
+          <span class="deck-section-sub">点击向下翻入</span>
         </div>
-        <div class="deck-rel-list">${outlinkItems.map((r) => renderRelCard(r, "outlink")).join("")}</div>
-      </div>
-    `;
-  }
-  if (treeItems.length) {
-    sectionsHtml += `
-      <div>
-        <div class="deck-section-head">
-          <span class="deck-section-title">🌳 上下级脉络（父卡 / 子卡 · ${treeItems.length}）</span>
-        </div>
-        <div class="deck-rel-list">${treeItems.map((r) => renderRelCard(r, "tree")).join("")}</div>
+        <div class="deck-rel-list">${outlinkItems.map((r) => renderRelCard(r, r.indentDepth > 0 ? "tree" : "outlink")).join("")}</div>
       </div>
     `;
   }
   if (litItems.length) {
-    sectionsHtml += `
+    downstreamHtml += `
       <div>
         <div class="deck-section-head">
           <span class="deck-section-title lit">📖 关联原书书摘（${litItems.length}）</span>
@@ -10668,11 +10987,11 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
     `;
   }
   if (unlinkedItems.length && item.type === "zettel") {
-    sectionsHtml += `
+    downstreamHtml += `
       <div>
         <div class="deck-section-head">
           <span class="deck-section-title unlinked">🔍 发现潜在未链接关联（${unlinkedItems.length}）</span>
-          <span class="deck-section-sub">可先点卡翻阅，或直接一键补链</span>
+          <span class="deck-section-sub">可点卡翻阅，或直接一键补链</span>
         </div>
         <div class="deck-rel-list">
           ${unlinkedItems.map((u) => `
@@ -10722,6 +11041,7 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
   `;
 
   return `
+    ${upstreamTopHtml ? `<div class="deck-upstream-zone">${upstreamTopHtml}</div>` : ""}
     <div class="deck-card-head">
       <div class="row" style="gap: 6px; align-items: center;">${badgeHtml}</div>
       ${_buildViaPillHtml(item)}
@@ -10730,13 +11050,14 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
     <div class="deck-card-body">${escapeHtml(fullBody)}</div>
     ${tagsHtml}
     ${metaHtml}
-    ${sectionsHtml ? `<div class="deck-sections-wrap">${sectionsHtml}</div>` : ""}
+    ${downstreamHtml ? `<div class="deck-sections-wrap">${downstreamHtml}</div>` : ""}
     ${actionsHtml}
   `;
 }
 
 function renderCurrentCardPreview() {
-  const cur = cardPreviewStack[cardPreviewStack.length - 1];
+  _syncCardPreviewStack();
+  const cur = cardPreviewCurrent;
   if (!cur) return;
 
   const shell = document.getElementById("cardDeckShell");
@@ -10748,8 +11069,8 @@ function renderCurrentCardPreview() {
   const closeBtn = document.getElementById("previewCloseBtn");
   if (!stage) return;
 
-  const depth = cardPreviewStack.length;
-  const hasHistory = depth > 1;
+  const totalCount = cardPreviewStack.length;
+  const hasHistory = cardPreviewHistory.length > 0;
   const isWide = window.innerWidth >= 820;
   const useAndy = isPreviewAndyActive();
 
@@ -10757,37 +11078,48 @@ function renderCurrentCardPreview() {
   if (backBtn) {
     backBtn.classList.toggle("hidden", !hasHistory);
     if (hasHistory) {
-      const prevMeta = getPreviewCardMeta(cardPreviewStack[depth - 2]);
+      const prevSnap = cardPreviewHistory[cardPreviewHistory.length - 1];
+      const prevMeta = getPreviewCardMeta(prevSnap.current);
       backBtn.textContent = `← 翻回 (${prevMeta.code})`;
     }
   }
-  if (homeBtn) homeBtn.classList.toggle("hidden", depth <= 2);
+  if (homeBtn) homeBtn.classList.toggle("hidden", cardPreviewHistory.length <= 1);
   if (depthChip) {
-    depthChip.textContent = hasHistory ? `卡堆第 ${depth} 张` : "起点卡片";
+    if (totalCount <= 1) {
+      depthChip.textContent = "起点卡片";
+    } else {
+      const parts = [];
+      if (cardPreviewTop.length) parts.push(`上${cardPreviewTop.length}`);
+      if (cardPreviewBottom.length) parts.push(`下${cardPreviewBottom.length}`);
+      depthChip.textContent = `共 ${totalCount} 张${parts.length ? ` (${parts.join("·")})` : ""}`;
+    }
   }
   if (layoutBtn) {
-    layoutBtn.classList.toggle("hidden", !isWide || !hasHistory);
+    layoutBtn.classList.toggle("hidden", !isWide || totalCount <= 1);
     layoutBtn.textContent = useAndy ? "📱 纵向叠卡" : "💻 横向滑窗";
   }
   if (closeBtn) closeBtn.textContent = cardPreviewFromGraph ? "返回图谱" : "✕ 关闭";
 
+  const curIdx = cardPreviewTop.length;
+
   if (useAndy) {
-    // 电脑端 Andy Mode：横向重叠滑窗 + 左侧竖排书脊
+    // 电脑端 Andy 横向滑窗：左=上游(top)，中=当前聚焦卡，右=下游(bottom)
     const panesHtml = cardPreviewStack.map((item, idx) => {
       const m = getPreviewCardMeta(item);
       const bodyHtml = _buildCardDeckBodyHtml(item, idx);
       if (!bodyHtml) return "";
-      const isLast = idx === depth - 1;
+      const isFocused = idx === curIdx;
       const stickyLeft = Math.min(idx * 38, 220);
+      const posLabel = idx < curIdx ? "上游" : (idx > curIdx ? "下游" : "当前");
       return `
-        <div class="deck-andy-pane ${isLast ? cardPreviewAnimClass : ""}" style="left: ${stickyLeft}px; z-index: ${idx + 1};">
+        <div class="deck-andy-pane ${isFocused ? `is-focused ${cardPreviewAnimClass}` : ""}" style="left: ${stickyLeft}px; z-index: ${isFocused ? totalCount + 2 : idx + 1};">
           <div class="deck-andy-spine" onclick="previewFocusAndyPane(${idx})" title="点击聚焦到「${escapeHtml(m.title)}」">
-            <span class="deck-spine-num">#${idx + 1}</span>
+            <span class="deck-spine-num">${posLabel}</span>
             <span class="deck-spine-code ${m.kindCls}" style="font-size:10px; padding:1px 4px;">${escapeHtml(m.code.slice(0, 6))}</span>
             <span class="deck-andy-spine-title">${escapeHtml(m.title)}</span>
           </div>
           <div class="deck-andy-pane-body">
-            ${idx > 0 ? `<div style="display:flex; justify-content:flex-end; margin-bottom:4px;"><button type="button" class="ghost" style="padding:2px 7px; font-size:11px;" onclick="previewCloseFromPane(${idx})">收起此张起 ✕</button></div>` : ""}
+            ${totalCount > 1 ? `<div style="display:flex; justify-content:flex-end; margin-bottom:4px;"><button type="button" class="ghost" style="padding:2px 7px; font-size:11px;" onclick="previewCloseFromPane(${idx})">移除此卡 ✕</button></div>` : ""}
             ${bodyHtml}
           </div>
         </div>
@@ -10797,61 +11129,96 @@ function renderCurrentCardPreview() {
     stage.innerHTML = `<div id="deckAndyTrack" class="deck-andy-track">${panesHtml}</div>`;
     requestAnimationFrame(() => {
       const track = document.getElementById("deckAndyTrack");
-      if (track) track.scrollLeft = track.scrollWidth;
+      if (track) {
+        track.scrollLeft = Math.max(0, curIdx * 350 - 80);
+      }
     });
   } else {
-    // 手机端（及桌面纵向模式）：方案 A 顶部露头纸卡叠栈 + 前台活动卡
-    const frontHtml = _buildCardDeckBodyHtml(cur, depth - 1);
+    // 手机端（及桌面纵向模式）：改法 2 —— 上下双端方向纸卡叠栈
+    const frontHtml = _buildCardDeckBodyHtml(cur, curIdx);
     if (!frontHtml) {
       closeGraphPreviewModal();
       return;
     }
 
-    let spinesHtml = "";
-    const histCount = depth - 1;
-    if (histCount > 0) {
-      const renderSpine = (item, idx) => {
+    // 1) 顶部书脊（上游历史：点连出/子卡时旧卡收进顶部，默认最多露 2 张）
+    let topSpinesHtml = "";
+    const topLen = cardPreviewTop.length;
+    if (topLen > 0) {
+      const renderTopSpine = (item, idx) => {
         const m = getPreviewCardMeta(item);
-        const nextItem = cardPreviewStack[idx + 1];
-        const depthFromTop = depth - 1 - idx;
-        const scale = Math.max(0.91, 1 - depthFromTop * 0.028);
-        const opacity = Math.max(0.76, 1 - depthFromTop * 0.07);
-        const dirCls = nextItem?.viaDir === "back" || nextItem?.viaDir === "moc"
-          ? "back"
-          : (nextItem?.viaDir === "lit" ? "lit" : (nextItem?.viaDir === "parent" || nextItem?.viaDir === "child" ? "tree" : "out"));
-        const dirText = nextItem?.viaDir === "back"
-          ? "↩ 反链"
-          : (nextItem?.viaDir === "lit" ? "📖 书摘" : (nextItem?.viaDir === "parent" ? "⬆ 父卡" : (nextItem?.viaDir === "child" ? "⬇ 子卡" : (nextItem?.viaDir === "moc" ? "🗺️ 主题" : "↗ 连出"))));
+        const depthFromCur = topLen - idx;
+        const scale = Math.max(0.92, 1 - depthFromCur * 0.028);
+        const opacity = Math.max(0.80, 1 - depthFromCur * 0.06);
+        const isRecent = `${item.type}:${item.id}` === cardPreviewLastFromKey;
+        const dirCls = item.edgeDir === "lit" ? "lit" : (item.edgeDir === "child" ? "tree" : "out");
+        const dirText = item.edgeDir === "child" ? "⬇ 子卡" : (item.edgeDir === "lit" ? "📖 书摘" : (item.edgeDir === "moc" ? "🗺️ 主题" : "↗ 连出"));
         return `
-          <div class="deck-spine" style="transform: scale(${scale}); opacity: ${opacity}; z-index: ${idx + 1};" onclick="previewJumpToIndex(${idx})" title="点此将「${escapeHtml(m.title)}」抽回最前面">
+          <div class="deck-spine deck-spine-top ${isRecent ? "is-recent" : ""}" style="transform: scale(${scale}); opacity: ${opacity}; z-index: ${idx + 1};" onclick="previewJumpTop(${idx})" title="点此将「${escapeHtml(m.title)}」抽回前台">
             <div class="deck-spine-left">
-              <span class="deck-spine-num">#${idx + 1}</span>
+              <span class="deck-spine-num">↑${idx + 1}</span>
               <span class="deck-spine-code ${m.kindCls}">${escapeHtml(m.code)}</span>
               <span class="deck-spine-title">${escapeHtml(m.title)}</span>
             </div>
             <div class="deck-spine-right">
-              <span class="deck-spine-dir ${dirCls}">${dirText}</span>
+              ${isRecent ? `<span class="deck-spine-recent">刚才</span>` : `<span class="deck-spine-dir ${dirCls}">${dirText}</span>`}
               <span class="deck-spine-pull">抽回</span>
             </div>
           </div>
         `;
       };
 
-      if (histCount > 3 && !cardPreviewSpinesExpanded) {
-        const hiddenCount = histCount - 3;
-        spinesHtml =
-          renderSpine(cardPreviewStack[0], 0) +
-          `<div class="deck-spine-ellipsis" style="z-index: 2;" onclick="togglePreviewSpinesExpand()">📚 中间已叠放 ${hiddenCount} 张卡 · 点此展开全部书脊 ▾</div>` +
-          renderSpine(cardPreviewStack[histCount - 2], histCount - 2) +
-          renderSpine(cardPreviewStack[histCount - 1], histCount - 1);
+      if (topLen > 2 && !cardPreviewTopExpanded) {
+        const hiddenTop = topLen - 2;
+        topSpinesHtml =
+          renderTopSpine(cardPreviewTop[0], 0) +
+          `<div class="deck-spine-ellipsis" style="z-index: 2;" onclick="togglePreviewTopSpinesExpand()">📚 上方已叠放 ${hiddenTop} 张上游卡 · 展开 ▾</div>` +
+          renderTopSpine(cardPreviewTop[topLen - 1], topLen - 1);
       } else {
-        spinesHtml = cardPreviewStack.slice(0, -1).map((item, idx) => renderSpine(item, idx)).join("");
+        topSpinesHtml = cardPreviewTop.map((item, idx) => renderTopSpine(item, idx)).join("");
+      }
+    }
+
+    // 2) 底部书脊（下游历史：点反链/父卡向上游翻时，刚离开的旧卡落到底部，默认最多露 1 张）
+    let bottomSpinesHtml = "";
+    const botLen = cardPreviewBottom.length;
+    if (botLen > 0) {
+      const renderBottomSpine = (item, idx) => {
+        const m = getPreviewCardMeta(item);
+        const depthFromCur = idx + 1;
+        const scale = Math.max(0.92, 1 - depthFromCur * 0.028);
+        const opacity = Math.max(0.82, 1 - depthFromCur * 0.06);
+        const isRecent = `${item.type}:${item.id}` === cardPreviewLastFromKey;
+        const dirText = item.edgeDir === "parent" ? "⬆ 源自父卡" : "↩ 源自反链";
+        return `
+          <div class="deck-spine deck-spine-bottom ${isRecent ? "is-recent" : ""}" style="transform: scale(${scale}); opacity: ${opacity}; z-index: ${15 - idx};" onclick="previewJumpBottom(${idx})" title="点此翻回下游卡「${escapeHtml(m.title)}」">
+            <div class="deck-spine-left">
+              <span class="deck-spine-num">↓${idx + 1}</span>
+              <span class="deck-spine-code ${m.kindCls}">${escapeHtml(m.code)}</span>
+              <span class="deck-spine-title">${escapeHtml(m.title)}</span>
+            </div>
+            <div class="deck-spine-right">
+              ${isRecent ? `<span class="deck-spine-recent back">刚才</span>` : `<span class="deck-spine-dir back">${dirText}</span>`}
+              <span class="deck-spine-pull">翻回</span>
+            </div>
+          </div>
+        `;
+      };
+
+      if (botLen > 1 && !cardPreviewBottomExpanded) {
+        const hiddenBot = botLen - 1;
+        bottomSpinesHtml =
+          renderBottomSpine(cardPreviewBottom[0], 0) +
+          `<div class="deck-spine-ellipsis bottom" style="z-index: 12;" onclick="togglePreviewBottomSpinesExpand()">📚 下方还有 ${hiddenBot} 张下游卡 · 展开 ▾</div>`;
+      } else {
+        bottomSpinesHtml = cardPreviewBottom.map((item, idx) => renderBottomSpine(item, idx)).join("");
       }
     }
 
     stage.innerHTML = `
-      ${spinesHtml ? `<div class="deck-spines-wrap">${spinesHtml}</div>` : ""}
+      ${topSpinesHtml ? `<div class="deck-spines-wrap top">${topSpinesHtml}</div>` : ""}
       <div class="deck-front-card ${cardPreviewAnimClass}">${frontHtml}</div>
+      ${bottomSpinesHtml ? `<div class="deck-spines-wrap bottom">${bottomSpinesHtml}</div>` : ""}
     `;
     stage.scrollTop = 0;
   }
@@ -10870,9 +11237,16 @@ function openGraphPreviewModal(encodedId) {
 function closeGraphPreviewModal() {
   const el = document.getElementById("graphPreviewModal");
   if (el) el.classList.add("hidden");
+  cardPreviewTop = [];
+  cardPreviewCurrent = null;
+  cardPreviewBottom = [];
+  cardPreviewHistory = [];
   cardPreviewStack = [];
+  cardPreviewLastFromKey = "";
   cardPreviewFromGraph = false;
-  cardPreviewSpinesExpanded = false;
+  cardPreviewTopExpanded = false;
+  cardPreviewBottomExpanded = false;
+  cardPreviewBacklinksOpenKeys.clear();
 }
 
 function openSelectedGraphNode(encodedId) {
@@ -13266,7 +13640,7 @@ document.addEventListener("keydown", (e) => {
 
   const isInteractiveChild = (el) => {
     if (document.documentElement.classList.contains("ds-pick-active")) return true;
-    return !!(el && el.closest && el.closest("button, a, input, textarea, select, label, #devStudioRoot, #devStudioPinLayer, .zettel-link-pill, .zettel-source-box, .moc-seq-item, .tag-btn, .clickable-title, .zettel-backlink-ctx-card, .zettel-unlinked-pill, .zettel-unlinked-box, .deck-rel-card, .deck-spine, canvas"));
+    return !!(el && el.closest && el.closest("button, a, input, textarea, select, label, #devStudioRoot, #devStudioPinLayer, .zettel-link-pill, .zettel-source-box, .moc-seq-item, .tag-btn, .clickable-title, .zettel-backlink-ctx-card, .zettel-unlinked-pill, .zettel-unlinked-box, .zettel-hier-crumb, .zettel-child-tree-item, .deck-rel-card, .deck-spine, .deck-ancestor-bar, .deck-upstream-drawer, canvas"));
   };
 
   const getCaretOffsetAtPoint = (x, y, fieldEl) => {

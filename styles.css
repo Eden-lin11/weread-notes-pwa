@@ -6217,6 +6217,259 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   display: none;
 }
 
+/* ==================== 改法 2：上下双端方向叠栈 + 祖先路径 + 折叠反链 + 子卡层级树 ==================== */
+.deck-spines-wrap.bottom {
+  margin-top: 0;
+}
+.deck-spine-bottom {
+  border-radius: 0 0 14px 14px;
+  padding: 15px 12px 9px;
+  margin-top: -10px;
+  margin-bottom: 0;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.10);
+  transform-origin: top center;
+  background: #f0fdfa;
+  border-color: #99f6e4;
+}
+.deck-spine-bottom:hover,
+.deck-spine-bottom:active {
+  background: #ffffff;
+  border-color: #14b8a6;
+}
+.deck-spine.is-recent {
+  border-color: #6366f1;
+  background: #ffffff;
+  box-shadow: 0 0 0 1.5px rgba(99, 102, 241, 0.22), 0 4px 12px rgba(15, 23, 42, 0.10);
+}
+.deck-spine-bottom.is-recent {
+  border-color: #0d9488;
+  box-shadow: 0 0 0 1.5px rgba(13, 148, 136, 0.24), 0 4px 12px rgba(15, 23, 42, 0.10);
+}
+.deck-spine-recent {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #4f46e5;
+  color: #ffffff;
+  white-space: nowrap;
+}
+.deck-spine-recent.back {
+  background: #0d9488;
+}
+.deck-spine-ellipsis.bottom {
+  border-radius: 0 0 12px 12px;
+  padding: 13px 12px 6px;
+  margin-top: -10px;
+  margin-bottom: 0;
+  background: #f0fdfa;
+  border-color: #5eead4;
+  color: #0f766e;
+}
+
+.deck-andy-pane.is-focused {
+  border-color: #6366f1;
+  box-shadow: -8px 0 28px rgba(79, 70, 229, 0.18), 0 0 0 1.5px rgba(99, 102, 241, 0.22);
+}
+
+/* 卡片顶部上游溯源区（紧凑不占正文首屏） */
+.deck-upstream-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px dashed #e2e8f0;
+}
+.deck-ancestor-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #475569;
+}
+.deck-ancestor-ico {
+  font-size: 12px;
+}
+.deck-ancestor-btn {
+  padding: 2px 7px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.deck-ancestor-btn:hover,
+.deck-ancestor-btn:active {
+  background: #eef2ff;
+  border-color: #818cf8;
+  color: #3730a3;
+}
+.deck-ancestor-sep {
+  color: #94a3b8;
+  font-weight: 700;
+}
+.deck-ancestor-cur {
+  font-weight: 700;
+  color: #4f46e5;
+  background: #eef2ff;
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+.deck-upstream-drawer {
+  border-radius: 10px;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  padding: 6px 9px;
+}
+.deck-upstream-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 1px 0;
+  border: none;
+  background: transparent;
+  color: #0f766e;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.deck-upstream-toggle-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deck-upstream-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(13, 148, 136, 0.16);
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.deck-upstream-toggle-right {
+  font-size: 11px;
+  font-weight: 600;
+  color: #0d9488;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.deck-section-title.tree {
+  color: #047857;
+}
+
+/* 永久卡列表非树状排序/筛选时的 1 › 1a 层级面包屑 */
+.zettel-hier-crumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-bottom: 4px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #64748b;
+}
+.zettel-hier-ico {
+  font-size: 11px;
+}
+.zettel-hier-btn {
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zettel-hier-btn:hover,
+.zettel-hier-btn:active {
+  background: #eef2ff;
+  border-color: #a5b4fc;
+  color: #4338ca;
+}
+.zettel-hier-sep {
+  color: #cbd5e1;
+  font-weight: 700;
+}
+.zettel-hier-cur {
+  font-weight: 700;
+  color: #4f46e5;
+}
+
+/* 永久卡展开区内的下级子卡层级树 */
+.zettel-child-tree-wrap {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.zettel-child-tree-head {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #047857;
+}
+.zettel-child-tree-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.zettel-child-tree-item:hover,
+.zettel-child-tree-item:active {
+  background: #eef2ff;
+  border-color: #818cf8;
+}
+.zettel-child-branch {
+  font-size: 11px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+.zettel-child-code {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #eef2ff;
+  color: #4338ca;
+  flex-shrink: 0;
+}
+.zettel-child-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1e293b;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zettel-child-cue {
+  font-size: 11px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
 
 
 
