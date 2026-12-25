@@ -709,8 +709,8 @@
           <span class="muted">相对 v2.1.0：同步微信读书时一并补齐书架每本书的进度、阅读时长、开读/读完日期、全书字数与新划线想法，划线和想法时间一律以微信官方为准并自动校准本地不一致的旧时间，年度统计累计时长与日均采用官方统计；顶栏新增「🔄 导入最新」一键同步，每日首次进入自动检查新动态并弹窗询问；修复手机端点「📱 微信读书」只打开 App 不跳书/不搜索的问题。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>5. 随机回顾与卢曼卡片笔记盒全面升级（永久卡 / 索引 / 图谱 / 书摘整理）</b><br/>
-          <span class="muted">相对 v2.1.0：随机回顾升级横向状态看板与紧凑卡片；卡片盒升级大图标顶部板块、横向筛选看板与紧凑树状大纲；永久卡编辑器置顶可折叠「📖 书摘来源」对照区、正文下方直达「✨ 智能推荐 / ↳ 衍生雏形卡」、归档项折叠收纳并支持输入来源书目自动推荐书架书名；主题索引升级紧凑可展开大纲与导出；关系图谱新增底部图例开关胶囊并隐藏无关本周进度条；书摘整理新增横向筛选胶囊；导入真实数据或新建卡片后自动清理未编辑的示例书目与划线。</span>
+          <b>5. 随机回顾与卢曼卡片笔记盒全面升级（纸卡叠栈 / 反链上下文 / 潜在未链接发现 / 图谱旋转）</b><br/>
+          <span class="muted">相对 v2.1.0：关联卡片链升级为「🃏 实体纸卡叠栈」——手机端顶部露头书脊点击即抽回、支持右滑翻回与防重复套娃，电脑大屏自动展开为 Andy 横向滑窗；反向链接全面升级「引用理由 + 正文上下文摘录」，并新增「🔍 发现潜在未链接关联」一键补链；永久卡编辑器置顶可折叠「📖 书摘来源」与实时未链接发现；关系图谱支持全屏节点筛选、双指无极旋转（文字始终正向）与清晰「🎯 聚焦关联」；主题索引升级紧凑大纲与排序；导入真实数据或新建卡片后自动清理未编辑的示例书目与划线。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
           <b>6. 顶栏常驻「💬 反馈」「⚙️ 设置」+ 新版本提醒 + 可搜使用手册与可视化开发者模式</b><br/>
@@ -883,27 +883,22 @@
     </div>
   </div>
 
-  <!-- 通用卡片原地浮窗预览（带历史导航栈：上一张 / 面包屑 / 回起点 / 关闭） -->
-  <div id="graphPreviewModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeGraphPreviewModal()">
-    <div class="modal-card" style="max-height: 84vh; overflow-y: auto;">
-      <div class="between" style="margin-bottom: 8px; gap: 6px; flex-wrap: wrap;">
-        <div class="row" style="gap: 5px; flex-wrap: wrap;">
-          <button type="button" id="previewBackBtn" class="ghost hidden" style="padding: 4px 9px; font-size: 12px;" onclick="previewGoBack()">← 上一张</button>
-          <button type="button" id="previewHomeBtn" class="ghost hidden" style="padding: 4px 9px; font-size: 12px;" onclick="previewGoHome()">⌂ 回起点</button>
-          <div id="graphPreviewBadge" class="row" style="gap: 6px;"></div>
+  <!-- 通用卡片原地叠栈预览（方案 A：手机纵向露头纸卡栈 / 电脑横向书脊滑窗 + 方案 4 反链上下文与未链接发现） -->
+  <div id="graphPreviewModal" class="modal-backdrop hidden card-deck-backdrop" onclick="if(event.target===this) closeGraphPreviewModal()">
+    <div id="cardDeckShell" class="card-deck-shell">
+      <div class="card-deck-topbar">
+        <div class="row" style="gap: 6px; min-width: 0; align-items: center; flex-wrap: nowrap;">
+          <button type="button" id="previewBackBtn" class="deck-top-btn hidden" onclick="previewGoBack()">← 上一张</button>
+          <button type="button" id="previewHomeBtn" class="deck-top-btn hidden" onclick="previewGoHome()" title="回到本次翻卡起点">⌂ 起点</button>
+          <span id="previewDepthChip" class="deck-depth-chip">第 1 张</span>
+          <button type="button" class="subtle-help-btn" onclick="openHelpPopover('links')" title="查看叠卡翻阅与双链用法" aria-label="查看叠卡翻阅与双链用法">❓</button>
         </div>
-        <button type="button" id="previewCloseBtn" class="ghost" style="padding: 4px 10px; font-size: 12px;" onclick="closeGraphPreviewModal()">✕ 关闭</button>
+        <div class="row" style="gap: 6px; flex-shrink: 0; align-items: center;">
+          <button type="button" id="previewLayoutToggleBtn" class="deck-top-btn deck-layout-toggle hidden" onclick="togglePreviewDeckLayout()" title="切换纵向叠卡 / 横向滑窗">💻 横向滑窗</button>
+          <button type="button" id="previewCloseBtn" class="deck-top-btn close" onclick="closeGraphPreviewModal()">✕ 关闭</button>
+        </div>
       </div>
-      <div id="previewCrumbsRow" class="preview-crumbs hidden"></div>
-      <div id="graphPreviewTitle" style="font-weight: 700; font-size: 17px; line-height: 1.45; color: #0f172a; margin-bottom: 10px;"></div>
-      <div id="graphPreviewBody" style="font-size: 14px; line-height: 1.7; color: #334155; white-space: pre-wrap;"></div>
-      <div id="graphPreviewTags" class="row" style="margin-top: 10px; gap: 5px;"></div>
-      <div id="graphPreviewMeta" class="card-time-meta hidden" style="margin-top: 10px;"></div>
-      <div id="graphPreviewLinksWrap" class="hidden" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0;">
-        <div class="muted" style="font-size: 12px; margin-bottom: 6px;">🔗 关联卡片（点击在浮窗内继续浏览，可随时返回）：</div>
-        <div id="graphPreviewLinks" class="row" style="gap: 6px;"></div>
-      </div>
-      <div id="graphPreviewActions" class="row" style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; gap: 8px;"></div>
+      <div id="cardDeckStage" class="card-deck-stage"></div>
     </div>
   </div>
 
@@ -1089,6 +1084,8 @@
         <div class="row" style="gap: 6px; margin-bottom: 6px;" id="zettelSelectedLinks"></div>
         <input type="text" id="zettelLinkSearch" placeholder="🔍 搜索永久卡或书摘建立双链（关联后可写一句理由）..." oninput="renderZettelLinkSearch()" />
         <div id="zettelLinkResults" class="zettel-link-results hidden"></div>
+        <div id="zettelEditorUnlinkedBox" class="zettel-unlinked-box hidden"></div>
+        <div id="zettelEditorBacklinksBox" class="zettel-editor-backlinks hidden"></div>
       </div>
 
       <!-- ③ 永久卡专属主题标签 -->
