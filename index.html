@@ -132,8 +132,9 @@
         <div style="min-width: 0;">
           <span id="shelfCount" style="font-size: 13.5px; font-weight: 700; color: #334155;"></span>
         </div>
-        <div class="row" style="gap: 6px; flex-shrink: 0;">
+        <div class="row shelf-head-actions">
           <button type="button" id="annualResetDateBtn" class="vault-outline-link-btn hidden" onclick="resetDateFilters()">重置筛选</button>
+          <button type="button" id="openAnnualReportBtn" class="vault-subtle-btn annual-report-entry-btn" onclick="openAnnualReportModal()" title="打开本年度互动翻页阅读报告，支持保存阅读书签与全年封面墙长图">📖 年度报告</button>
           <button type="button" id="batchDoubanBtn" class="vault-subtle-btn" onclick="startBatchDoubanLookup()" title="按 ISBN 优先批量自动查询缺失的豆瓣评分并填入">🔍 批量查豆瓣</button>
           <button type="button" class="vault-subtle-btn" onclick="toggleAiHelper()" title="使用 AI 批量补全缺失字数与豆瓣评分">🤖 AI补全</button>
         </div>
@@ -248,6 +249,10 @@
           <button type="button" class="review-search-clear hidden" id="shelfSearchClear" onclick="clearShelfSearch()" aria-label="清除搜索">✕</button>
         </div>
         <button type="button" class="vault-c-tool-btn sort-trigger-btn" id="shelfSortToggleBtn" onclick="toggleShelfSortDrawer()" aria-expanded="false" aria-controls="shelfSortDrawer" title="切换排序与评分筛选">排序</button>
+        <div class="shelf-view-toggle" id="shelfViewToggle" role="group" aria-label="切换书架视图">
+          <button type="button" id="shelfViewListBtn" class="shelf-view-btn active" onclick="setShelfViewMode('list')" title="列表视图" aria-label="列表视图">☰</button>
+          <button type="button" id="shelfViewWallBtn" class="shelf-view-btn" onclick="setShelfViewMode('wall')" title="封面墙视图" aria-label="封面墙视图">⊞</button>
+        </div>
       </div>
 
       <div id="shelfSortDrawer" class="shelf-sort-drawer hidden">
@@ -697,8 +702,8 @@
           <span class="muted">相对 v2.1.0：取消旧版 0.6 倍全局缩小，恢复清晰 1:1 移动端字号与触控尺寸，并将前端拆分为独立样式与脚本模块；底部合并为「🎲 随机回顾」「📚 书架与年度」「🗂️ 卢曼卡片笔记盒」3 大栏目；取消容易误触的跨底栏滑屏，改为页面内左右滑（书架内切年份胶囊，回顾与卡片盒内切顶部带图标板块，滑动胶囊条和图谱不误触发）。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>2. 书架与年度统计合一 + 独立状态看板 + 滑动快捷评分与三态管理</b><br/>
-          <span class="muted">相对 v2.1.0：书架书单与年度统计合并在同一页——顶部滑动年份胶囊位于 4 格统计上方（选年度显示年度、选月份显示月份），年度阅读分布默认收起并去除无书目信息的「早年读完」；下方保留独立的「全部在架 / 已读完 / 在读中 / 已弃读」状态看板卡片，且随所选年份/月份实时联动；书单改为单列完整卡片并保留灰底琥珀五颗星；在读书目不提前打分，已读完和已弃读均支持评分，点击弹出 4~10 分实时滑动与微调打分窗；用蓝色「我的」与虚线紫色「微信评」（三级对应 8 / 6 / 4 分）区分手动与微信自动评分，支持一键按「手动 / 微信自动 / 未评分」筛选且清空防复活；豆瓣评分支持 ISBN 优先自动查分与跳转兜底，并新增「无评分」标记（标完不再被 AI 补全重复提醒）；书本排序去掉「默认」、新增「编辑时间」排序并升级全站带图标排序按钮。</span>
+          <b>2. 书架与年度统计合一 + 极简画廊封面墙 + 互动翻页年度报告 + 滑动评分</b><br/>
+          <span class="muted">相对 v2.1.0：书架书单与年度统计合并在同一页——顶部滑动年份胶囊位于 4 格统计上方（选年度显示年度、选月份显示月份），年度阅读分布默认收起并去除无书目信息的「早年读完」；下方保留独立的「全部在架 / 已读完 / 在读中 / 已弃读」状态看板卡片，且随所选年份/月份实时联动；新增「☰ / ⊞」一键切换列表与极简画廊封面墙视图（3 列清爽真实封面、角标状态与磨砂评分徽章）；书架顶栏新增「📖 年度报告」全屏互动翻页年报（暖纸美学、月度渐变柱图、双列时长 Top10、思考轨迹、跨书联系与自定义书签，支持纯前端导出高清「阅读书签」与「全年封面墙长图」PNG 及零费用 AI 深度润色）；在读书目不提前打分，已读完和已弃读均支持 4~10 分实时滑动评分与三态管理；豆瓣评分支持 ISBN 优先自动查分、跳转兜底与「无评分」标记；全站升级带显眼图标的统一排序按钮。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
           <b>3. 单本书详情页升级：4 格概览 + 一键「✅ 标记已读完」防覆盖</b><br/>
@@ -1527,10 +1532,73 @@
     </div>
   </div>
 
+  <!-- 阅读轨迹风 · 全屏互动翻页年度阅读报告（支持手势上滑/滚轮/目录跳转、保存书签图与全年封面墙长图、AI 深度润色） -->
+  <div id="annualReportOverlay" class="ar-overlay hidden" role="dialog" aria-modal="true" aria-label="年度阅读报告">
+    <div class="ar-progress-track"><div id="arProgressBar" class="ar-progress-fill"></div></div>
+    <div class="ar-aurora" id="arAurora" aria-hidden="true"></div>
+    <div class="ar-grain" aria-hidden="true"></div>
+
+    <header class="ar-topbar">
+      <button type="button" class="ar-icon-btn" onclick="toggleAnnualReportToc()" aria-label="打开报告目录" title="目录">
+        <span class="ar-menu-lines" aria-hidden="true"></span>
+      </button>
+      <div class="ar-topbar-title" id="arTopTitle">阅读轨迹 · 年度报告</div>
+      <div class="ar-topbar-right">
+        <select id="arYearSelect" class="ar-year-select" onchange="onAnnualReportYearChange(this.value)" aria-label="选择年份"></select>
+        <button type="button" class="ar-icon-btn" onclick="closeAnnualReportModal()" aria-label="关闭年度报告" title="退出">✕</button>
+      </div>
+    </header>
+
+    <main id="arStage" class="ar-stage" tabindex="0"></main>
+
+    <footer class="ar-bottombar">
+      <button type="button" id="arPrevBtn" class="ar-nav-arrow" onclick="stepAnnualReportPage(-1)" aria-label="上一页" title="上一页">↑</button>
+      <button type="button" id="arHintBtn" class="ar-nav-hint" onclick="stepAnnualReportPage(1)">上滑翻页</button>
+      <div class="ar-page-num" id="arPageNum">01 / 06</div>
+    </footer>
+
+    <!-- 目录抽屉 -->
+    <div id="arTocBackdrop" class="ar-toc-backdrop hidden" onclick="if(event.target===this) toggleAnnualReportToc(false)">
+      <div class="ar-toc-sheet">
+        <div class="between" style="margin-bottom: 10px;">
+          <span style="font-weight: 700; font-size: 15px; color: #1c1917;">报告目录</span>
+          <button type="button" class="ar-icon-btn" onclick="toggleAnnualReportToc(false)">✕</button>
+        </div>
+        <div id="arTocList" class="ar-toc-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 年度报告 AI 深度润色轻弹窗（一键复制年度素材发给任意 AI，粘贴 JSON 渲染深度主线与跨书洞察） -->
+  <div id="annualReportAiModal" class="modal-backdrop hidden" style="z-index: 980;" onclick="if(event.target===this) closeAnnualReportAiModal()">
+    <div class="modal-card" style="max-width: 560px; max-height: 86vh; overflow-y: auto;">
+      <div class="between" style="margin-bottom: 10px;">
+        <h2 style="margin: 0; font-size: 16px;">🤖 AI 深度润色年度报告</h2>
+        <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeAnnualReportAiModal()">关闭</button>
+      </div>
+      <div class="muted" style="font-size: 12.5px; line-height: 1.65; margin-bottom: 10px;">
+        不用配置任何 API Key，像「🤖 AI补全」一样零费用使用：<br />
+        <b>第 1 步</b>：点下方按钮复制你本年度的书单、阅读时长、永久卡与精选书摘（仅本地拼接，不自动上传），发给任意 AI（Gemini / DeepSeek / Kimi / ChatGPT 等）；<br />
+        <b>第 2 步</b>：把 AI 回复的 JSON 粘贴到下方导入，年报立即升级为「深度阅读主线 + 跨书隐藏联系 + 专属年度关键词书签」。
+      </div>
+      <div class="row" style="gap: 8px; margin-bottom: 10px;">
+        <button type="button" class="secondary" style="flex: 1;" onclick="copyAnnualReportAiPrompt()">📋 复制本年度素材与 AI 提示词</button>
+        <button type="button" class="ghost hidden" id="arAiResetBtn" onclick="clearAnnualReportAiData()" style="color: #dc2626;">恢复本地默认</button>
+      </div>
+      <div id="arAiCopyStatus" class="muted" style="font-size: 12px; margin-bottom: 8px;"></div>
+      <textarea id="arAiJsonInput" placeholder='把 AI 返回的 JSON 粘贴到这里，例如：{"keyword":"理解","closingTitle":"理解世界也理解自己","closingBody":"...","threads":[...],"connection":{...}}' style="min-height: 120px; font-size: 12px;"></textarea>
+      <div class="row" style="margin-top: 10px; gap: 8px;">
+        <button type="button" style="flex: 1;" onclick="importAnnualReportAiJson()">✨ 应用到当前翻页年报</button>
+        <button type="button" class="ghost" onclick="closeAnnualReportAiModal()">取消</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toastBar" class="toast-bar hidden"></div>
 
   <script src="./app.js"></script>
   <script src="./manual.js"></script>
+  <script src="./annual-report.js"></script>
   <script src="./sync-and-backup.js"></script>
   <script src="./feedback.js"></script>
 <script>

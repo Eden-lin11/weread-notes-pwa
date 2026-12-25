@@ -1,5 +1,5 @@
-const CACHE_NAME = "weread-zettel-pwa-v2.3.0-r16";
-const CORE_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manual.js", "./sync-and-backup.js", "./feedback.js", "./dev-studio.js", "./manifest.json", "./icon-192.svg", "./icon-512.svg"];
+const CACHE_NAME = "weread-zettel-pwa-v2.3.0-r17";
+const CORE_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manual.js", "./annual-report.js", "./sync-and-backup.js", "./feedback.js", "./dev-studio.js", "./manifest.json", "./icon-192.svg", "./icon-512.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

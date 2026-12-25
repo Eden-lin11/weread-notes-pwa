@@ -209,6 +209,7 @@ let zettelDrafts = JSON.parse(safeStorage.getItem("wr_zettel_drafts") || "[]");
 const DEFAULT_APP_PREFS = {
   autoSaveOnClose: false,
   zettelFilter: "all",
+  shelfViewMode: "list",
   reviewThoughtOnly: false,
   habitLog: {},
   sorts: {
@@ -803,7 +804,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
-const APP_BUILD = "20261225-r16";
+const APP_BUILD = "20261225-r17";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -1667,7 +1668,7 @@ function pushNavState(stateObj) {
 }
 
 function getTopOpenModalId() {
-  const order = ["helpPopoverModal", "spawnSeedModal", "zettelRecModal", "tagManagerModal", "changelogModal", "manualOverlay", "helpGuideModal", "confirmModal", "feedbackModal", "backupRestoreModal", "settingsModal", "attachZettelModal", "quickCaptureModal", "collisionModal", "mocModal", "zettelModal", "cardEditorModal", "graphPreviewModal", "noteEditModal", "bookEditModal", "importDiffModal", "trashModal"];
+  const order = ["annualReportAiModal", "annualReportOverlay", "helpPopoverModal", "spawnSeedModal", "zettelRecModal", "tagManagerModal", "changelogModal", "manualOverlay", "helpGuideModal", "confirmModal", "feedbackModal", "backupRestoreModal", "settingsModal", "attachZettelModal", "quickCaptureModal", "collisionModal", "mocModal", "zettelModal", "cardEditorModal", "graphPreviewModal", "noteEditModal", "bookEditModal", "importDiffModal", "trashModal"];
   return order.find((id) => {
     const el = document.getElementById(id);
     return el && !el.classList.contains("hidden");
@@ -1677,6 +1678,8 @@ function getTopOpenModalId() {
 function closeTopModalStep(fromPopState = false) {
   const topModal = getTopOpenModalId();
   if (!topModal) return false;
+  if (topModal === "annualReportAiModal" && typeof closeAnnualReportAiModal === "function") { closeAnnualReportAiModal(); return true; }
+  if (topModal === "annualReportOverlay" && typeof closeAnnualReportModal === "function") { closeAnnualReportModal(); return true; }
   if (topModal === "helpPopoverModal" && typeof closeHelpPopover === "function") { closeHelpPopover(); return true; }
   if (topModal === "spawnSeedModal" && typeof closeSpawnSeedModal === "function") { closeSpawnSeedModal(); return true; }
   if (topModal === "zettelRecModal" && typeof closeZettelRecModal === "function") { closeZettelRecModal(); return true; }
@@ -5325,6 +5328,87 @@ function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
   `;
 }
 
+const BOOK_COVER_PALETTES = [
+  ["#1e3a8a", "#3b82f6"],
+  ["#0f766e", "#14b8a6"],
+  ["#7c2d12", "#ea580c"],
+  ["#4338ca", "#818cf8"],
+  ["#991b1b", "#ef4444"],
+  ["#312e81", "#6366f1"],
+  ["#78350f", "#d97706"],
+  ["#1e293b", "#475569"],
+  ["#065f46", "#10b981"],
+  ["#581c87", "#9333ea"]
+];
+
+function getBookFallbackPalette(title) {
+  const s = String(title || "");
+  let hash = 0;
+  for (let i = 0; i < s.length; i++) hash = ((hash << 5) - hash + s.charCodeAt(i)) | 0;
+  return BOOK_COVER_PALETTES[Math.abs(hash) % BOOK_COVER_PALETTES.length];
+}
+
+function getBookCoverUrl(b) {
+  if (!b) return "";
+  return (bookEdits[b.title]?.customCover || b.coverUrl || "").trim();
+}
+
+function setShelfViewMode(mode) {
+  const next = mode === "wall" ? "wall" : "list";
+  appPrefs.shelfViewMode = next;
+  saveAll();
+  renderShelf();
+}
+
+function renderShelfCoverWallCardHtml(b) {
+  const { progress } = calcBookProgress(b);
+  const edit = bookEdits[b.title] || {};
+  const dropped = isDropped(b);
+  const isDone = !dropped && b.status === "读完";
+  const rateable = canRateMyScore(b);
+  const pctNum = progress !== "" ? Math.max(0, Math.min(100, Number(progress))) : (isDone ? 100 : null);
+  const coverSrc = getBookCoverUrl(b);
+  const [c1, c2] = getBookFallbackPalette(b.title);
+
+  const statusTag = dropped
+    ? `<span class="wall-status-tag dropped">弃</span>`
+    : isDone
+      ? `<span class="wall-status-tag done">✓</span>`
+      : `<span class="wall-status-tag reading">${pctNum !== null ? `${pctNum}%` : "在读"}</span>`;
+
+  const hasMyScore = rateable && edit.myScore !== "" && edit.myScore !== undefined;
+  const isAutoScore = hasMyScore && edit.myScoreSource === "weread";
+  const doubanHasNum = hasValidDoubanScore(edit.douban);
+  let scoreTag = "";
+  if (hasMyScore) {
+    scoreTag = `<span class="wall-score-tag ${isAutoScore ? "auto" : "my"}">★ ${Number(edit.myScore).toFixed(1)}</span>`;
+  } else if (doubanHasNum) {
+    scoreTag = `<span class="wall-score-tag douban">豆 ${escapeHtml(edit.douban)}</span>`;
+  }
+
+  const coverVisual = coverSrc
+    ? `<img class="wall-cover-img" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(b.title)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
+       <div class="wall-cover-typo hidden" style="background:linear-gradient(145deg,${c1},${c2});">
+         <div class="wall-cover-typo-title">${escapeHtml(b.title)}</div>
+         <div class="wall-cover-typo-author">${escapeHtml(b.author || "")}</div>
+       </div>`
+    : `<div class="wall-cover-typo" style="background:linear-gradient(145deg,${c1},${c2});">
+         <div class="wall-cover-typo-title">${escapeHtml(b.title)}</div>
+         <div class="wall-cover-typo-author">${escapeHtml(b.author || "")}</div>
+       </div>`;
+
+  return `
+    <div class="wall-cover-frame">
+      ${coverVisual}
+      <div class="wall-cover-spine-glare" aria-hidden="true"></div>
+      <div class="wall-cover-top">${statusTag}</div>
+      ${scoreTag ? `<div class="wall-cover-bottom">${scoreTag}</div>` : ""}
+    </div>
+    <div class="wall-book-title">${escapeHtml(b.title)}</div>
+    <div class="wall-book-sub">${escapeHtml(b.author || b.publisher || "")}</div>
+  `;
+}
+
 function renderShelf() {
   syncYearFilterOptions();
   updateBookStats();
@@ -5356,6 +5440,12 @@ function renderShelf() {
     const labelMap = { date: "阅读日期", updatedAt: "编辑时间", duration: "阅读时长", notes: "笔记数", words: "字数", douban: "豆瓣评分", myScore: "我的评分", title: "书名" };
     sortBtn.innerHTML = renderSortTriggerHtml(labelMap[sortBy] || "阅读日期", shelfSortPref.dir, currentShelfScoreFilter !== "ALL");
   }
+
+  const viewMode = appPrefs.shelfViewMode === "wall" ? "wall" : "list";
+  const listViewBtn = document.getElementById("shelfViewListBtn");
+  const wallViewBtn = document.getElementById("shelfViewWallBtn");
+  if (listViewBtn) listViewBtn.classList.toggle("active", viewMode === "list");
+  if (wallViewBtn) wallViewBtn.classList.toggle("active", viewMode === "wall");
 
   const noteCountMap = {};
   const thoughtCountMap = {};
@@ -5430,6 +5520,7 @@ function renderShelf() {
 
   const grid = document.getElementById("shelfGrid");
   if (!grid) return;
+  grid.classList.toggle("is-cover-wall", viewMode === "wall");
   grid.innerHTML = "";
 
   if (!filtered.length) {
@@ -5439,11 +5530,13 @@ function renderShelf() {
 
   filtered.forEach((b) => {
     const card = document.createElement("div");
-    card.className = "shelf-card";
+    card.className = viewMode === "wall" ? "shelf-wall-card" : "shelf-card";
     card.dataset.dblAction = "book-edit";
     card.dataset.dblId = escAttr(b.title);
     card.onclick = () => openBookDetail(b.title);
-    card.innerHTML = renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap);
+    card.innerHTML = viewMode === "wall"
+      ? renderShelfCoverWallCardHtml(b)
+      : renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap);
     grid.appendChild(card);
   });
 }
