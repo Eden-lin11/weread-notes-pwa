@@ -803,7 +803,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
-const APP_BUILD = "20261225-r15";
+const APP_BUILD = "20261225-r16";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -10289,6 +10289,7 @@ let cardPreviewLastFromKey = "";
 let cardPreviewTopExpanded = false;
 let cardPreviewBottomExpanded = false;
 const cardPreviewBacklinksOpenKeys = new Set();
+const cardPreviewUnlinkedOpenKeys = new Set();
 
 function _syncCardPreviewStack() {
   cardPreviewStack = [
@@ -10363,13 +10364,13 @@ function togglePreviewDeckLayout() {
 function togglePreviewTopSpinesExpand() {
   cardPreviewTopExpanded = !cardPreviewTopExpanded;
   cardPreviewAnimClass = "";
-  renderCurrentCardPreview();
+  renderCurrentCardPreview(true);
 }
 
 function togglePreviewBottomSpinesExpand() {
   cardPreviewBottomExpanded = !cardPreviewBottomExpanded;
   cardPreviewAnimClass = "";
-  renderCurrentCardPreview();
+  renderCurrentCardPreview(true);
 }
 
 function togglePreviewBacklinksDrawer(encodedKey) {
@@ -10377,7 +10378,15 @@ function togglePreviewBacklinksDrawer(encodedKey) {
   if (cardPreviewBacklinksOpenKeys.has(key)) cardPreviewBacklinksOpenKeys.delete(key);
   else cardPreviewBacklinksOpenKeys.add(key);
   cardPreviewAnimClass = "";
-  renderCurrentCardPreview();
+  renderCurrentCardPreview(true);
+}
+
+function togglePreviewUnlinkedDrawer(encodedKey) {
+  const key = decodeURIComponent(encodedKey);
+  if (cardPreviewUnlinkedOpenKeys.has(key)) cardPreviewUnlinkedOpenKeys.delete(key);
+  else cardPreviewUnlinkedOpenKeys.add(key);
+  cardPreviewAnimClass = "";
+  renderCurrentCardPreview(true);
 }
 
 function openCardPreview(type, encodedId, resetStack = false, fromGraph = false, navMeta = null) {
@@ -10401,6 +10410,7 @@ function openCardPreview(type, encodedId, resetStack = false, fromGraph = false,
     cardPreviewTopExpanded = false;
     cardPreviewBottomExpanded = false;
     cardPreviewBacklinksOpenKeys.clear();
+    cardPreviewUnlinkedOpenKeys.clear();
     cardPreviewHistory = [];
     cardPreviewFromGraph = !!fromGraph;
 
@@ -10987,14 +10997,19 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
     `;
   }
   if (unlinkedItems.length && item.type === "zettel") {
+    const isUnlinkedOpen = cardPreviewUnlinkedOpenKeys.has(cardKey);
+    const shownUnlinked = isUnlinkedOpen ? unlinkedItems : unlinkedItems.slice(0, 1);
+    const toggleBtnHtml = unlinkedItems.length > 1
+      ? `<button type="button" class="deck-unlinked-toggle-btn" onclick="togglePreviewUnlinkedDrawer('${escAttr(cardKey)}')">${isUnlinkedOpen ? "收起 ▴" : `展开全部 ${unlinkedItems.length} 条 ▾`}</button>`
+      : `<span class="deck-section-sub">点卡翻阅或一键补链</span>`;
     downstreamHtml += `
       <div>
         <div class="deck-section-head">
           <span class="deck-section-title unlinked">🔍 发现潜在未链接关联（${unlinkedItems.length}）</span>
-          <span class="deck-section-sub">可点卡翻阅，或直接一键补链</span>
+          ${toggleBtnHtml}
         </div>
         <div class="deck-rel-list">
-          ${unlinkedItems.map((u) => `
+          ${shownUnlinked.map((u) => `
             <div class="deck-rel-card unlinked">
               <div class="deck-rel-top" style="align-items:flex-start;">
                 <div class="deck-rel-id-title" style="cursor:pointer;" onclick="previewFlipFromPane(${paneIdx}, 'zettel', '${escAttr(u.card.id)}', 'out', '${escAttr(u.directionHint)}')">
@@ -11055,7 +11070,7 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
   `;
 }
 
-function renderCurrentCardPreview() {
+function renderCurrentCardPreview(preserveScroll = false) {
   _syncCardPreviewStack();
   const cur = cardPreviewCurrent;
   if (!cur) return;
@@ -11068,6 +11083,8 @@ function renderCurrentCardPreview() {
   const layoutBtn = document.getElementById("previewLayoutToggleBtn");
   const closeBtn = document.getElementById("previewCloseBtn");
   if (!stage) return;
+
+  const prevScrollTop = preserveScroll ? (stage.querySelector(".deck-front-card")?.scrollTop || 0) : 0;
 
   const totalCount = cardPreviewStack.length;
   const hasHistory = cardPreviewHistory.length > 0;
@@ -11134,7 +11151,7 @@ function renderCurrentCardPreview() {
       }
     });
   } else {
-    // 手机端（及桌面纵向模式）：改法 2 —— 上下双端方向纸卡叠栈
+    // 手机端（及桌面纵向模式）：改法 2 —— 上下双端固定书脊 + 中间固定窗口内独立滚动
     const frontHtml = _buildCardDeckBodyHtml(cur, curIdx);
     if (!frontHtml) {
       closeGraphPreviewModal();
@@ -11220,7 +11237,8 @@ function renderCurrentCardPreview() {
       <div class="deck-front-card ${cardPreviewAnimClass}">${frontHtml}</div>
       ${bottomSpinesHtml ? `<div class="deck-spines-wrap bottom">${bottomSpinesHtml}</div>` : ""}
     `;
-    stage.scrollTop = 0;
+    const frontCardEl = stage.querySelector(".deck-front-card");
+    if (frontCardEl) frontCardEl.scrollTop = prevScrollTop;
   }
 
   cardPreviewAnimClass = "";
@@ -11247,6 +11265,7 @@ function closeGraphPreviewModal() {
   cardPreviewTopExpanded = false;
   cardPreviewBottomExpanded = false;
   cardPreviewBacklinksOpenKeys.clear();
+  cardPreviewUnlinkedOpenKeys.clear();
 }
 
 function openSelectedGraphNode(encodedId) {

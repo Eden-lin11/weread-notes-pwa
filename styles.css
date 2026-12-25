@@ -5662,10 +5662,14 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
 .card-deck-stage {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding: 2px 2px 4px;
-  -webkit-overflow-scrolling: touch;
+}
+.card-deck-shell:not(.is-andy) {
+  height: min(86vh, 760px);
+  height: min(86dvh, 760px);
 }
 .card-deck-shell.is-andy .card-deck-stage {
   overflow: visible;
@@ -5673,11 +5677,12 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   flex-direction: column;
 }
 
-/* 纵向纸卡叠栈（手机端默认） */
+/* 纵向纸卡叠栈（手机端默认：上下书脊常驻固定，中间活动卡固定窗口内滚动） */
 .deck-spines-wrap {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  flex-shrink: 0;
   padding: 0 2px;
 }
 .deck-spine {
@@ -5790,15 +5795,35 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   cursor: pointer;
 }
 
-/* 当前置顶活动纸卡 */
+/* 当前置顶活动纸卡（固定窗口内独立滚动，上下书脊始终可见） */
 .deck-front-card {
   position: relative;
   z-index: 20;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   background: #ffffff;
   border: 1px solid #cbd5e1;
   border-radius: 16px;
   padding: 15px 15px 14px;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+}
+.deck-unlinked-toggle-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #ddd6fe;
+  background: #f5f3ff;
+  color: #6d28d9;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.deck-unlinked-toggle-btn:active {
+  background: #ede9fe;
 }
 @keyframes deckPushIn {
   0% { opacity: 0.92; transform: translateY(18px) scale(0.98); }
