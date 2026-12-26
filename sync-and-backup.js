@@ -8,6 +8,8 @@
   const WR_API_KEY_KEY = "wr_weread_api_key";
   const WR_FULL_SYNC_CHECKPOINT_KEY = "wr_weread_full_sync_checkpoint";
   const WR_LAST_SYNC_AT_KEY = "wr_weread_last_sync_at";
+  const WR_READING_STATS_KEY = "wr_reading_stats";
+  const WR_DAILY_CHECK_DATE_KEY = "wr_weread_daily_check_date";
   const WR_LAST_EXTERNAL_BACKUP_AT_KEY = "wr_last_external_backup_at";
   const WR_LOCAL_DIR_HANDLE_KEY = "wr_local_backup_dir_handle";
   const WR_AUTO_SNAPSHOTS_KEY = "wr_auto_snapshots";
@@ -176,6 +178,66 @@
     el.textContent = ms ? `上次同步：${_formatDateTimeReadable(ms)}` : "上次同步：尚未同步";
   }
 
+  function _todayLocalDateStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${_pad2(d.getMonth() + 1)}-${_pad2(d.getDate())}`;
+  }
+
+  function getWeReadReadingStats() {
+    try {
+      const raw = window.localStorage.getItem(WR_READING_STATS_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveWeReadReadingStats(stats) {
+    try {
+      if (!stats || typeof stats !== "object") {
+        window.localStorage.removeItem(WR_READING_STATS_KEY);
+      } else {
+        window.localStorage.setItem(WR_READING_STATS_KEY, JSON.stringify(stats));
+      }
+    } catch (_) {}
+  }
+
+  function mergeWeReadReadingStats(incoming) {
+    if (!incoming || typeof incoming !== "object") return getWeReadReadingStats();
+    const cur = getWeReadReadingStats() || { fetchedAt: 0, overall: null, years: {} };
+    const next = {
+      fetchedAt: Math.max(Number(cur.fetchedAt || 0), Number(incoming.fetchedAt || Date.now())),
+      overall: cur.overall || null,
+      years: { ...(cur.years || {}) }
+    };
+    if (incoming.overall && typeof incoming.overall === "object") {
+      const incTotal = Number(incoming.overall.totalReadTime || 0);
+      const curTotal = Number(cur.overall?.totalReadTime || 0);
+      if (!cur.overall || Number(incoming.fetchedAt || 0) >= Number(cur.fetchedAt || 0) || incTotal > curTotal) {
+        next.overall = incoming.overall;
+      }
+    }
+    if (incoming.years && typeof incoming.years === "object") {
+      Object.keys(incoming.years).forEach((yk) => {
+        const incY = incoming.years[yk];
+        if (!incY || typeof incY !== "object") return;
+        const curY = next.years[yk];
+        if (!curY || Number(incY.fetchedAt || incoming.fetchedAt || 0) >= Number(curY.fetchedAt || 0)) {
+          next.years[yk] = {
+            ...curY,
+            ...incY,
+            monthly: { ...(curY?.monthly || {}), ...(incY.monthly || {}) },
+            daily: { ...(curY?.daily || {}), ...(incY.daily || {}) }
+          };
+        }
+      });
+    }
+    saveWeReadReadingStats(next);
+    return next;
+  }
+
   function getLastExternalBackupAt() {
     try {
       const raw = window.localStorage.getItem(WR_LAST_EXTERNAL_BACKUP_AT_KEY);
@@ -327,7 +389,8 @@
       zettelCards,
       mocCards,
       zettelDrafts,
-      appPrefs
+      appPrefs,
+      readingStats: getWeReadReadingStats()
     };
   }
 
@@ -349,6 +412,10 @@
     zettelCards = keepLocalZettels ? prevZettels : (data.zettelCards || []);
     mocCards = keepLocalZettels ? prevMocs : (data.mocCards || []);
     zettelDrafts = keepLocalZettels ? prevDrafts : (data.zettelDrafts || []);
+
+    if (data.readingStats && typeof data.readingStats === "object") {
+      saveWeReadReadingStats(data.readingStats);
+    }
 
     if (data.appPrefs) {
       appPrefs = {
@@ -417,13 +484,27 @@
       const incNewer = !!(incB && curB && _tsGreater(incB.updatedAt, curB.updatedAt));
 
       ["words", "douban", "myScore", "progress", "customCover"].forEach((k) => {
+        if (k === "progress" && ((curB && curB.status === "读完") || curE.manualFinished)) return;
+        if (k === "myScore" && curE.myScoreSource === "manual" && incE.myScoreSource === "weread") return;
         const incVal = incE[k];
         if (incVal === undefined || incVal === null || incVal === "") return;
         const curVal = curE[k];
         if (curVal === undefined || curVal === null || curVal === "" || incNewer) {
           curE[k] = incVal;
+          if (k === "myScore" && incE.myScoreSource) {
+            curE.myScoreSource = incE.myScoreSource;
+          }
         }
       });
+      if (!curE.myScoreSource && incE.myScoreSource) {
+        curE.myScoreSource = incE.myScoreSource;
+      } else if (incE.myScoreSource === "manual" && curE.myScoreSource === "weread" && incNewer) {
+        curE.myScoreSource = "manual";
+      }
+      if (incE.manualFinished || (curB && curB.status === "读完")) {
+        if (incE.manualFinished) curE.manualFinished = true;
+        if (curB && curB.status === "读完") curE.progress = "100";
+      }
       if (incE.review) {
         const mergedRev = _mergeBookReviewText(curE.review, incE.review);
         if (mergedRev.changed) curE.review = mergedRev.value;
@@ -561,6 +642,14 @@
           curH.celebrated = Boolean(curH.celebrated || incH.celebrated);
         }
       });
+    }
+
+    if (data.readingStats && typeof data.readingStats === "object") {
+      mergeWeReadReadingStats(data.readingStats);
+    }
+
+    if ((addedZettels > 0 || addedMocs > 0) && typeof window.cleanupUntouchedSampleData === "function") {
+      window.cleanupUntouchedSampleData(true);
     }
 
     ensureTimestampsAll();
@@ -1234,7 +1323,9 @@
     kwInput.classList.toggle("hidden", sel.value !== "keyword");
   }
 
-  function _setSyncProgressUI({ running, visible, text, percent }) {
+  let _quickSyncBannerHideTimer = null;
+
+  function _setSyncProgressUI({ running, visible, text, percent, showBanner }) {
     const startBtn = document.getElementById("wereadSyncStartBtn");
     const stopBtn = document.getElementById("wereadSyncStopBtn");
     const box = document.getElementById("wereadSyncProgressBox");
@@ -1248,6 +1339,37 @@
     if (fill && typeof percent === "number") {
       const clamped = Math.max(0, Math.min(100, Math.round(percent)));
       fill.style.width = `${clamped}%`;
+    }
+
+    const topBtn = document.getElementById("topQuickSyncBtn");
+    if (topBtn) {
+      topBtn.classList.toggle("syncing", !!running);
+      topBtn.disabled = !!running;
+      topBtn.textContent = running ? "⏳ 同步中..." : "🔄 导入最新";
+    }
+
+    const banner = document.getElementById("quickSyncBanner");
+    const bannerTxt = document.getElementById("quickSyncBannerText");
+    const bannerFill = document.getElementById("quickSyncBannerFill");
+    const bannerStopBtn = document.getElementById("quickSyncBannerStopBtn");
+    if (banner) {
+      clearTimeout(_quickSyncBannerHideTimer);
+      const settingsClosed = document.getElementById("settingsModal")?.classList.contains("hidden");
+      const shouldShow = typeof showBanner === "boolean" ? showBanner : (running && settingsClosed);
+      if (shouldShow) {
+        banner.classList.remove("hidden");
+      } else if (!running) {
+        if (!banner.classList.contains("hidden")) {
+          _quickSyncBannerHideTimer = setTimeout(() => {
+            banner.classList.add("hidden");
+          }, 2200);
+        }
+      }
+      if (bannerTxt && typeof text === "string") bannerTxt.textContent = text;
+      if (bannerFill && typeof percent === "number") {
+        bannerFill.style.width = `${Math.max(0, Math.min(100, Math.round(percent)))}%`;
+      }
+      if (bannerStopBtn) bannerStopBtn.classList.toggle("hidden", !running);
     }
   }
 
@@ -1271,7 +1393,11 @@
     return bookEdits[title];
   }
 
-  function mergeIncrementalBooksAndNotes(incomingBooks, incomingNotes, bookReviewsByTitle = {}) {
+  function mergeIncrementalBooksAndNotes(incomingBooks, incomingNotes, bookReviewsByTitle = {}, options = {}) {
+    const officialTimestamps = Boolean(options && options.officialTimestamps);
+    if (((incomingBooks && incomingBooks.length > 0) || (incomingNotes && incomingNotes.length > 0)) && typeof window.cleanupUntouchedSampleData === "function") {
+      window.cleanupUntouchedSampleData(true);
+    }
     let addedBookCount = 0;
     let enrichedBookCount = 0;
 
@@ -1420,14 +1546,29 @@
 
         if (nb.importedMyScore !== undefined && nb.importedMyScore !== "" && nb.importedMyScore !== null) {
           const edit = _ensureBookEditBucket(exist.title);
-          if (edit.myScore === "" || edit.myScore === undefined || edit.myScore === null) {
-            edit.myScore = nb.importedMyScore;
-            changed = true;
-            fieldsChanged.push("我的评分");
+          const src = edit.myScoreSource || "";
+          const hasScore = edit.myScore !== "" && edit.myScore !== undefined && edit.myScore !== null;
+          if (src !== "manual" && src !== "cleared") {
+            if (!hasScore) {
+              edit.myScore = nb.importedMyScore;
+              edit.myScoreSource = "weread";
+              changed = true;
+              fieldsChanged.push("微信评分");
+            } else if (src === "weread" || (!src && !isMod)) {
+              const prevScore = String(edit.myScore);
+              edit.myScoreSource = "weread";
+              if (prevScore !== String(nb.importedMyScore)) {
+                edit.myScore = nb.importedMyScore;
+                changed = true;
+                fieldsChanged.push("微信评分");
+              }
+            }
           }
         }
 
-        if (exist.status === "读完") {
+        const existEditSnap = bookEdits[exist.title];
+        if (exist.status === "读完" || (existEditSnap && existEditSnap.manualFinished)) {
+          exist.status = "读完";
           const edit = _ensureBookEditBucket(exist.title);
           if (edit.progress !== "100") {
             edit.progress = "100";
@@ -1476,8 +1617,9 @@
         }
         if (importedMyScore !== undefined && importedMyScore !== "" && importedMyScore !== null) {
           const edit = _ensureBookEditBucket(cleanBook.title);
-          if (edit.myScore === "" || edit.myScore === undefined || edit.myScore === null) {
+          if ((edit.myScore === "" || edit.myScore === undefined || edit.myScore === null) && edit.myScoreSource !== "cleared") {
             edit.myScore = importedMyScore;
+            edit.myScoreSource = "weread";
           }
         }
         if (cleanBook.status === "读完") {
@@ -1546,15 +1688,24 @@
       if (existNote) {
         let noteChanged = false;
         let thoughtAdded = false;
+        let timeUpdated = false;
 
         if (!(existNote.thought || "").trim() && (nn.thought || "").trim()) {
           existNote.thought = nn.thought;
           if (nn.thoughtCreatedAt) existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
           noteChanged = true;
           thoughtAdded = true;
-        } else if ((existNote.thought || "").trim() && _isMorePreciseTimestamp(nn.thoughtCreatedAt, existNote.thoughtCreatedAt)) {
-          existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
-          noteChanged = true;
+        } else if ((existNote.thought || "").trim()) {
+          if (officialTimestamps) {
+            if (nn.officialThoughtCreatedAt !== false && _isValidDateLike(nn.thoughtCreatedAt) && nn.thoughtCreatedAt !== existNote.thoughtCreatedAt) {
+              existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
+              noteChanged = true;
+              timeUpdated = true;
+            }
+          } else if (_isMorePreciseTimestamp(nn.thoughtCreatedAt, existNote.thoughtCreatedAt)) {
+            existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
+            noteChanged = true;
+          }
         }
 
         if (!(existNote.chapter || "").trim() && (nn.chapter || "").trim()) {
@@ -1562,16 +1713,32 @@
           noteChanged = true;
         }
 
-        if (_isMorePreciseTimestamp(nn.createdAt, existNote.createdAt)) {
-          existNote.createdAt = nn.createdAt;
-          noteChanged = true;
-        }
-        if (nn.updatedAt && _isMorePreciseTimestamp(nn.updatedAt, existNote.updatedAt)) {
-          existNote.updatedAt = nn.updatedAt;
-          noteChanged = true;
+        if (officialTimestamps) {
+          if (nn.officialCreatedAt !== false && _isValidDateLike(nn.createdAt) && nn.createdAt !== existNote.createdAt) {
+            existNote.createdAt = nn.createdAt;
+            noteChanged = true;
+            timeUpdated = true;
+          }
+          const manualEditTs = (typeof noteEdits !== "undefined" && noteEdits[existNote.id]?.updatedAt) || "";
+          if (timeUpdated && !manualEditTs) {
+            const officialLatest = existNote.thoughtCreatedAt || existNote.createdAt || nn.updatedAt;
+            if (officialLatest) existNote.updatedAt = officialLatest;
+          }
+        } else {
+          if (_isMorePreciseTimestamp(nn.createdAt, existNote.createdAt)) {
+            existNote.createdAt = nn.createdAt;
+            noteChanged = true;
+          }
+          if (nn.updatedAt && _isMorePreciseTimestamp(nn.updatedAt, existNote.updatedAt)) {
+            existNote.updatedAt = nn.updatedAt;
+            noteChanged = true;
+          }
         }
 
         if (noteChanged) enrichedNoteCount++;
+        if (timeUpdated) {
+          markBookFieldUpdated(existNote.book || targetBookTitle, "划线/想法时间");
+        }
         if (thoughtAdded) {
           const bDiff = getOrCreateBookDiff(existNote.book || targetBookTitle, "updated");
           bDiff.updatedNoteCount += 1;
@@ -1590,7 +1757,8 @@
         return;
       }
 
-      const newNote = { ...nn, book: targetBookTitle };
+      const { officialCreatedAt: _oc, officialThoughtCreatedAt: _ot, ...cleanNote } = nn;
+      const newNote = { ...cleanNote, book: targetBookTitle };
       notes.push(newNote);
       existingNoteById.set(newNote.id, newNote);
       existingNoteByFp.set(fp, newNote);
@@ -1994,6 +2162,141 @@
     _setSyncProgressUI({ running: true, visible: true, text: "正在停止同步，保留已完成的数据..." });
   }
 
+  async function _syncOfficialWeReadStats(creds, signal, autoDiscoverYears = true) {
+    try {
+      const nowYear = new Date().getFullYear();
+      const existing = getWeReadReadingStats();
+      const yearsToFetch = new Set([nowYear]);
+      if (!existing || !existing.years || !existing.years[String(nowYear - 1)]) {
+        yearsToFetch.add(nowYear - 1);
+      }
+      const res = await _callWeReadSyncApi(
+        creds,
+        {
+          action: "readdata",
+          includeOverall: true,
+          includeCurrentMonth: true,
+          autoDiscoverYears,
+          years: Array.from(yearsToFetch)
+        },
+        signal
+      );
+      mergeWeReadReadingStats({
+        fetchedAt: res.fetchedAt || Date.now(),
+        overall: res.overall || null,
+        years: res.years || {}
+      });
+      return true;
+    } catch (err) {
+      if (err && err.name === "AbortError") throw err;
+      return false;
+    }
+  }
+
+  async function _syncShelfProgressBooks(creds, signal, opts = {}) {
+    const {
+      alreadySyncedIds = new Set(),
+      cutoffSec = 0,
+      maxBooks = 40,
+      progressStart = 72,
+      progressSpan = 20,
+      showBanner = undefined,
+      aggregatedBookDiffMap = new Map()
+    } = opts;
+
+    let shelfRes = null;
+    try {
+      shelfRes = await _callWeReadSyncApi(creds, { action: "shelf" }, signal);
+    } catch (err) {
+      if (err && err.name === "AbortError") throw err;
+      return { processed: 0, addedBooks: 0, enrichedBooks: 0, skippedShort: 0 };
+    }
+
+    const rawList = Array.isArray(shelfRes?.books) ? shelfRes.books : [];
+    const candidates = rawList
+      .filter((sb) => {
+        if (!sb || !sb.bookId) return false;
+        const bid = String(sb.bookId);
+        if (alreadySyncedIds.has(bid)) return false;
+        if (deletedBooks.includes(sb.title)) return false;
+        const exist = _findExistingBookInLibrary(sb);
+        const recentRead = cutoffSec <= 0 || Number(sb.readUpdateTime || 0) >= cutoffSec;
+        if (recentRead) return true;
+        if (exist) {
+          const edit = bookEdits[exist.title] || {};
+          const needBackfill = !exist.bookId
+            || !exist.duration
+            || (sb.finishReading && exist.status !== "读完")
+            || (!edit.progress && exist.status !== "读完");
+          if (needBackfill) return true;
+        }
+        return false;
+      })
+      .sort((a, b) => Number(b.readUpdateTime || 0) - Number(a.readUpdateTime || 0))
+      .slice(0, maxBooks);
+
+    let processed = 0;
+    let addedBooks = 0;
+    let enrichedBooks = 0;
+    let skippedShort = 0;
+
+    for (let i = 0; i < candidates.length; i++) {
+      if (_wereadSyncCancelled) break;
+      const sb = candidates[i];
+      const pct = progressStart + Math.round((i / Math.max(1, candidates.length)) * progressSpan);
+      _setSyncProgressUI({
+        running: true,
+        visible: true,
+        showBanner,
+        text: `正在同步书架进度与时长 (${i + 1}/${candidates.length})：《${sb.title || sb.bookId}》`,
+        percent: pct
+      });
+      try {
+        const detail = await _callWeReadSyncApi(
+          creds,
+          { action: "book_sync", bookId: sb.bookId, meta: sb, lite: true },
+          signal
+        );
+        const bookObj = detail?.book;
+        if (!bookObj || !bookObj.title) continue;
+        const alreadyInLib = !!_findExistingBookInLibrary(bookObj);
+        if (!alreadyInLib && (bookObj.durationMins || 0) <= 10 && bookObj.status !== "读完") {
+          skippedShort++;
+        } else {
+          const merged = mergeIncrementalBooksAndNotes([bookObj], [], {}, { officialTimestamps: true });
+          addedBooks += merged.addedBookCount;
+          enrichedBooks += merged.enrichedBookCount;
+          _aggregateBookDiffs(aggregatedBookDiffMap, merged.bookDiffs);
+          processed++;
+        }
+      } catch (err) {
+        if (_wereadSyncCancelled || (err && err.name === "AbortError")) break;
+      }
+      if (i < candidates.length - 1 && !_wereadSyncCancelled && candidates.length >= 8) {
+        await _sleepWithSignal(220, signal);
+      }
+    }
+
+    return { processed, addedBooks, enrichedBooks, skippedShort };
+  }
+
+  function _refreshAllViewsAfterSync() {
+    ensureTimestampsAll();
+    applyPrefilledCatalog();
+    saveAll();
+    updateSummary();
+    pickFiveNotes();
+    renderShelf();
+    renderBooks();
+    renderVault();
+    if (typeof renderTrash === "function") renderTrash();
+    const detailEl = document.getElementById("shelfDetailView");
+    const detailHeader = document.getElementById("detailBookHeader");
+    if (detailEl && !detailEl.classList.contains("hidden") && detailHeader && detailHeader.dataset.title && typeof openBookDetail === "function") {
+      openBookDetail(detailHeader.dataset.title, typeof bookDetailReturnContext !== "undefined" ? bookDetailReturnContext : null);
+    }
+  }
+
   async function runWeReadIncrementalSync() {
     if (_wereadSyncRunning) return;
 
@@ -2053,7 +2356,9 @@
     let totalAddedNotes = 0;
     let totalEnrichedNotes = 0;
     let totalSkippedDupNotes = 0;
+    let officialStatsUpdated = false;
     const failedBooks = [];
+    const syncedNotebookIds = new Set();
     const aggregatedBookDiffMap = new Map();
     const aggregatedNoteDiffs = [];
 
@@ -2065,13 +2370,8 @@
       );
       const bookList = Array.isArray(nbRes.books) ? nbRes.books : [];
 
-      if (!bookList.length) {
-        const emptyMsg = isAllMode
-          ? "未拉取到任何有笔记的书籍"
-          : (isKeywordSearch
-            ? `未找到匹配「${keyword}」的有笔记书籍`
-            : `最近 ${days} 天内没有有更新的笔记书籍`);
-        if (isAllMode) clearWeReadFullSyncCheckpoint(true);
+      if (isKeywordSearch && !bookList.length) {
+        const emptyMsg = `未找到匹配「${keyword}」的有笔记书籍`;
         _setSyncProgressUI({ running: false, visible: true, text: emptyMsg, percent: 100 });
         showToast(emptyMsg);
         return;
@@ -2081,10 +2381,11 @@
         if (_wereadSyncCancelled) break;
         const nb = bookList[i];
         const bid = String(nb.bookId || "");
+        if (bid) syncedNotebookIds.add(bid);
 
         if (isAllMode && bid && checkpointSet.has(bid)) {
           skippedCheckpointBooks++;
-          const skipPct = 10 + Math.round(((i + 1) / bookList.length) * 86);
+          const skipPct = 10 + Math.round(((i + 1) / bookList.length) * 60);
           _setSyncProgressUI({
             running: true,
             visible: true,
@@ -2094,7 +2395,7 @@
           continue;
         }
 
-        const pct = 10 + Math.round((i / bookList.length) * 86);
+        const pct = 10 + Math.round((i / Math.max(1, bookList.length)) * 60);
         _setSyncProgressUI({
           running: true,
           visible: true,
@@ -2124,7 +2425,7 @@
             }
           } else {
             const reviewMap = detail.bookReviewText ? { [bookObj.title]: detail.bookReviewText } : {};
-            const merged = mergeIncrementalBooksAndNotes([bookObj], syncedNotes, reviewMap);
+            const merged = mergeIncrementalBooksAndNotes([bookObj], syncedNotes, reviewMap, { officialTimestamps: true });
             totalAddedBooks += merged.addedBookCount;
             totalEnrichedBooks += merged.enrichedBookCount;
             totalAddedNotes += merged.addedNoteCount;
@@ -2158,26 +2459,36 @@
         }
       }
 
-      if (processedBooks > 0) {
-        ensureTimestampsAll();
-        applyPrefilledCatalog();
-        saveAll();
-        updateSummary();
-        pickFiveNotes();
-        renderShelf();
-        renderBooks();
-        renderVault();
-        if (typeof renderTrash === "function") renderTrash();
-        const detailEl = document.getElementById("shelfDetailView");
-        const detailHeader = document.getElementById("detailBookHeader");
-        if (detailEl && !detailEl.classList.contains("hidden") && detailHeader && detailHeader.dataset.title && typeof openBookDetail === "function") {
-          openBookDetail(detailHeader.dataset.title, typeof bookDetailReturnContext !== "undefined" ? bookDetailReturnContext : null);
+      // 非单本关键词模式：同步书架上无新笔记但有最新阅读进度/时长的书籍 + 官方累计阅读时长
+      if (!isKeywordSearch && !_wereadSyncCancelled) {
+        const shelfCutoffSec = isAllMode ? 0 : Math.floor(Date.now() / 1000) - days * 86400;
+        const shelfStats = await _syncShelfProgressBooks(creds, _wereadSyncAbortController.signal, {
+          alreadySyncedIds: syncedNotebookIds,
+          cutoffSec: shelfCutoffSec,
+          maxBooks: isAllMode ? 120 : 40,
+          progressStart: 72,
+          progressSpan: 18,
+          aggregatedBookDiffMap
+        });
+        processedBooks += shelfStats.processed;
+        totalAddedBooks += shelfStats.addedBooks;
+        totalEnrichedBooks += shelfStats.enrichedBooks;
+        skippedShortBooks += shelfStats.skippedShort;
+
+        if (!_wereadSyncCancelled) {
+          _setSyncProgressUI({ running: true, visible: true, text: "正在同步微信读书官方累计阅读时长...", percent: 94 });
+          officialStatsUpdated = await _syncOfficialWeReadStats(creds, _wereadSyncAbortController.signal, true);
         }
       }
 
-      // 记录上次同步时间
-      if (processedBooks > 0 || bookList.length === 0) {
+      if (processedBooks > 0 || officialStatsUpdated) {
+        _refreshAllViewsAfterSync();
+      }
+
+      // 记录上次同步时间并标记今日已检查
+      if (!_wereadSyncCancelled) {
         setLastWeReadSyncAt(Date.now());
+        try { window.localStorage.setItem(WR_DAILY_CHECK_DATE_KEY, _todayLocalDateStr()); } catch (_) {}
       }
 
       // 全量模式全部拉取完成且无中断/失败时，自动清除上次进度
@@ -2190,17 +2501,18 @@
       const summaryParts = [];
       if (skippedCheckpointBooks > 0) summaryParts.push(`跳过上次已完成 ${skippedCheckpointBooks} 本`);
       summaryParts.push(`新增 ${totalAddedBooks} 本书`);
-      if (totalEnrichedBooks > 0) summaryParts.push(`补全 ${totalEnrichedBooks} 本书`);
+      if (totalEnrichedBooks > 0) summaryParts.push(`更新 ${totalEnrichedBooks} 本书进度/资料`);
       summaryParts.push(`新增 ${totalAddedNotes} 条笔记`);
       if (totalEnrichedNotes > 0) summaryParts.push(`补全 ${totalEnrichedNotes} 条想法/时间`);
       if (totalSkippedDupNotes > 0) summaryParts.push(`跳过 ${totalSkippedDupNotes} 条重复`);
+      if (officialStatsUpdated) summaryParts.push("已同步官方累计阅读时长");
       if (skippedShortBooks > 0) summaryParts.push(`略过 ${skippedShortBooks} 本短时未读完`);
       if (failedBooks.length > 0) summaryParts.push(`${failedBooks.length} 本拉取失败（已保存进度，下次自动接着同步）`);
 
       const prefix = _wereadSyncCancelled
         ? (isAllMode ? "全量同步已暂停（进度已保存）" : "同步已手动停止")
         : (isAllMode ? "全量初始化完成" : "增量同步完成");
-      const finalMsg = `${prefix}（本次处理 ${processedBooks}/${bookList.length} 本）：${summaryParts.join("，")}`;
+      const finalMsg = `${prefix}：${summaryParts.join("，")}`;
       _setSyncProgressUI({ running: false, visible: true, text: finalMsg, percent: 100 });
       showToast(finalMsg);
 
@@ -2228,6 +2540,286 @@
       const stopBtn = document.getElementById("wereadSyncStopBtn");
       if (startBtn) startBtn.disabled = false;
       if (stopBtn) stopBtn.classList.add("hidden");
+    }
+  }
+
+  // ==================== 4.5 顶栏「一键导入最新数据」与每日首次打开自动检查弹窗 ====================
+
+  async function runWeReadQuickSync() {
+    if (_wereadSyncRunning) {
+      showToast("正在同步最新数据，请稍候...");
+      return;
+    }
+
+    const apiKey = getWeReadApiKey();
+    const token = getWeReadSyncToken();
+    if (!apiKey && !token) {
+      if (typeof openSettingsModal === "function") openSettingsModal("sync");
+      setTimeout(() => {
+        const input = document.getElementById("wereadApiKeyInput");
+        if (input) input.focus();
+      }, 120);
+      showToast("请先粘贴微信读书同步密钥，保存后就能一键导入最新数据");
+      return;
+    }
+
+    const creds = { token, apiKey };
+    const lastSyncAt = getLastWeReadSyncAt();
+    const nowMs = Date.now();
+    const days = lastSyncAt
+      ? Math.min(90, Math.max(3, Math.ceil((nowMs - lastSyncAt) / 86400000) + 1))
+      : 30;
+    const sinceSec = lastSyncAt
+      ? Math.max(0, Math.floor(lastSyncAt / 1000) - 86400)
+      : Math.floor(nowMs / 1000) - 30 * 86400;
+
+    _wereadSyncRunning = true;
+    _wereadSyncCancelled = false;
+    _wereadSyncAbortController = new AbortController();
+
+    _setSyncProgressUI({
+      running: true,
+      visible: true,
+      showBanner: true,
+      text: "正在连接微信读书，检查最新笔记、书架进度与阅读时长...",
+      percent: 8
+    });
+
+    let processedBooks = 0;
+    let totalAddedBooks = 0;
+    let totalEnrichedBooks = 0;
+    let totalAddedNotes = 0;
+    let totalEnrichedNotes = 0;
+    let officialStatsUpdated = false;
+    const syncedIds = new Set();
+    const aggregatedBookDiffMap = new Map();
+    const aggregatedNoteDiffs = [];
+
+    try {
+      // 1. 拉取近期有新划线/想法的书
+      const nbRes = await _callWeReadSyncApi(
+        creds,
+        { action: "notebooks", days, keyword: "" },
+        _wereadSyncAbortController.signal
+      );
+      const nbBooks = Array.isArray(nbRes.books) ? nbRes.books : [];
+
+      for (let i = 0; i < nbBooks.length; i++) {
+        if (_wereadSyncCancelled) break;
+        const nb = nbBooks[i];
+        const bid = String(nb.bookId || "");
+        if (bid) syncedIds.add(bid);
+        const pct = 12 + Math.round((i / Math.max(1, nbBooks.length)) * 48);
+        _setSyncProgressUI({
+          running: true,
+          visible: true,
+          showBanner: true,
+          text: `正在同步最新笔记 (${i + 1}/${nbBooks.length})：《${nb.title || bid}》`,
+          percent: pct
+        });
+        try {
+          const detail = await _callWeReadSyncApi(
+            creds,
+            { action: "book_sync", bookId: nb.bookId, meta: nb },
+            _wereadSyncAbortController.signal
+          );
+          const bookObj = detail?.book;
+          const syncedNotes = Array.isArray(detail?.notes) ? detail.notes : [];
+          if (!bookObj || !bookObj.title) continue;
+          const alreadyInLib = !!_findExistingBookInLibrary(bookObj);
+          if (!alreadyInLib && (bookObj.durationMins || 0) <= 10 && bookObj.status !== "读完") continue;
+          const reviewMap = detail.bookReviewText ? { [bookObj.title]: detail.bookReviewText } : {};
+          const merged = mergeIncrementalBooksAndNotes([bookObj], syncedNotes, reviewMap, { officialTimestamps: true });
+          totalAddedBooks += merged.addedBookCount;
+          totalEnrichedBooks += merged.enrichedBookCount;
+          totalAddedNotes += merged.addedNoteCount;
+          totalEnrichedNotes += merged.enrichedNoteCount;
+          _aggregateBookDiffs(aggregatedBookDiffMap, merged.bookDiffs);
+          if (Array.isArray(merged.noteDiffs) && merged.noteDiffs.length) {
+            aggregatedNoteDiffs.push(...merged.noteDiffs);
+          }
+          processedBooks++;
+        } catch (err) {
+          if (_wereadSyncCancelled || (err && err.name === "AbortError")) break;
+        }
+        if (i < nbBooks.length - 1 && !_wereadSyncCancelled && nbBooks.length >= 8) {
+          await _sleepWithSignal(220, _wereadSyncAbortController.signal);
+        }
+      }
+
+      // 2. 拉取书架上近期阅读过（哪怕没记笔记）的书，补齐进度、阅读时长、开读/读完日期与字数
+      if (!_wereadSyncCancelled) {
+        const shelfStats = await _syncShelfProgressBooks(creds, _wereadSyncAbortController.signal, {
+          alreadySyncedIds: syncedIds,
+          cutoffSec: sinceSec,
+          maxBooks: 35,
+          progressStart: 62,
+          progressSpan: 26,
+          showBanner: true,
+          aggregatedBookDiffMap
+        });
+        processedBooks += shelfStats.processed;
+        totalAddedBooks += shelfStats.addedBooks;
+        totalEnrichedBooks += shelfStats.enrichedBooks;
+      }
+
+      // 3. 拉取微信读书官方累计阅读时长（供年度统计累计时长与日均使用）
+      if (!_wereadSyncCancelled) {
+        _setSyncProgressUI({
+          running: true,
+          visible: true,
+          showBanner: true,
+          text: "正在同步微信读书官方累计阅读时长...",
+          percent: 92
+        });
+        officialStatsUpdated = await _syncOfficialWeReadStats(creds, _wereadSyncAbortController.signal, true);
+      }
+
+      if (processedBooks > 0 || officialStatsUpdated) {
+        _refreshAllViewsAfterSync();
+      }
+      if (!_wereadSyncCancelled) {
+        setLastWeReadSyncAt(Date.now());
+        try { window.localStorage.setItem(WR_DAILY_CHECK_DATE_KEY, _todayLocalDateStr()); } catch (_) {}
+      }
+
+      const parts = [];
+      if (totalAddedBooks > 0) parts.push(`新增 ${totalAddedBooks} 本书`);
+      if (totalEnrichedBooks > 0) parts.push(`更新 ${totalEnrichedBooks} 本书进度/时长`);
+      if (totalAddedNotes > 0) parts.push(`新增 ${totalAddedNotes} 条笔记`);
+      if (totalEnrichedNotes > 0) parts.push(`补全 ${totalEnrichedNotes} 条想法`);
+      if (officialStatsUpdated) parts.push("已更新官方累计阅读时长");
+
+      const finalMsg = _wereadSyncCancelled
+        ? "已停止同步（已完成部分已自动保存）"
+        : (parts.length ? `✅ 导入最新完成：${parts.join("，")}` : "✅ 已是最新数据，暂无新变化");
+      _setSyncProgressUI({ running: false, visible: true, showBanner: false, text: finalMsg, percent: 100 });
+      showToast(finalMsg);
+
+      const finalBookDiffs = Array.from(aggregatedBookDiffMap.values());
+      if (finalBookDiffs.length > 0 || aggregatedNoteDiffs.length > 0) {
+        recordAndShowImportDiffReport({
+          source: "微信读书一键导入最新",
+          bookDiffs: finalBookDiffs,
+          noteDiffs: aggregatedNoteDiffs
+        }, true);
+      }
+    } catch (err) {
+      if (_wereadSyncCancelled || (err && err.name === "AbortError")) {
+        _setSyncProgressUI({ running: false, visible: true, showBanner: false, text: "已停止导入", percent: 100 });
+        showToast("已停止导入");
+      } else {
+        const errMsg = `导入失败：${err && err.message ? err.message : "请检查网络或同步密钥"}`;
+        _setSyncProgressUI({ running: false, visible: true, showBanner: false, text: errMsg, percent: 0 });
+        showToast(errMsg);
+      }
+    } finally {
+      _wereadSyncRunning = false;
+      _wereadSyncAbortController = null;
+    }
+  }
+
+  let _dailyDialogBound = false;
+
+  function _bindDailyDialogOnce() {
+    if (_dailyDialogBound) return;
+    const dlg = document.getElementById("dailyWeReadUpdateDialog");
+    if (!dlg) return;
+    _dailyDialogBound = true;
+
+    dlg.addEventListener("close", () => {
+      const choice = dlg.returnValue;
+      dlg.returnValue = "";
+      if (choice === "import") {
+        runWeReadQuickSync();
+      }
+    });
+
+    // Safari 暂未支持 closedby="any" 时的点击遮罩关闭回退（遵循现代 Dialog 规范）
+    if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype)) {
+      let pressedOutside = false;
+      const isOutside = (e) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dlg.addEventListener("pointerdown", (e) => { pressedOutside = isOutside(e); });
+      dlg.addEventListener("pointerup", (e) => {
+        if (pressedOutside && isOutside(e) && dlg.open) dlg.close("dismiss");
+      });
+    }
+  }
+
+  function openDailyWeReadUpdateDialog(checkInfo) {
+    const dlg = document.getElementById("dailyWeReadUpdateDialog");
+    if (!dlg || dlg.open) return;
+    _bindDailyDialogOnce();
+
+    const msgEl = document.getElementById("dailyUpdateSummaryText");
+    const chipsEl = document.getElementById("dailyUpdateBookChips");
+    const cnt = Number(checkInfo?.newCount || 0);
+    const notesCnt = Number(checkInfo?.updatedNotesCount || 0);
+    const shelfCnt = Number(checkInfo?.updatedShelfCount || 0);
+    const detailParts = [];
+    if (shelfCnt > 0) detailParts.push(`${shelfCnt} 本阅读进度/时长更新`);
+    if (notesCnt > 0) detailParts.push(`${notesCnt} 本笔记划线更新`);
+
+    if (msgEl) {
+      msgEl.textContent = `检测到微信读书有 ${cnt} 本书有新动态${detailParts.length ? `（${detailParts.join("，")}）` : ""}，是否现在一键导入最新数据？`;
+    }
+    if (chipsEl) {
+      const titles = Array.isArray(checkInfo?.sampleTitles) ? checkInfo.sampleTitles.filter(Boolean) : [];
+      if (titles.length) {
+        chipsEl.innerHTML = titles.map((t) => `<span class="daily-update-chip">《${_escHtml(t)}》</span>`).join("")
+          + (cnt > titles.length ? `<span class="daily-update-chip">等共 ${cnt} 本</span>` : "");
+        chipsEl.classList.remove("hidden");
+      } else {
+        chipsEl.innerHTML = "";
+        chipsEl.classList.add("hidden");
+      }
+    }
+
+    if (typeof dlg.showModal === "function") {
+      dlg.showModal();
+    } else {
+      dlg.setAttribute("open", "");
+    }
+  }
+
+  function closeDailyWeReadUpdateDialog() {
+    const dlg = document.getElementById("dailyWeReadUpdateDialog");
+    if (dlg && dlg.open) dlg.close("dismiss");
+  }
+
+  async function runDailyWeReadUpdateCheckIfNeeded(force = false) {
+    if (_wereadSyncRunning) return null;
+    if (!/^https?:$/i.test(window.location.protocol)) return null;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
+
+    const apiKey = getWeReadApiKey();
+    const token = getWeReadSyncToken();
+    if (!apiKey && !token) return null;
+
+    const today = _todayLocalDateStr();
+    if (!force) {
+      try {
+        if (window.localStorage.getItem(WR_DAILY_CHECK_DATE_KEY) === today) return null;
+      } catch (_) {}
+    }
+
+    const lastSyncAt = getLastWeReadSyncAt();
+    const sinceSec = lastSyncAt > 0
+      ? Math.floor(lastSyncAt / 1000)
+      : Math.floor(Date.now() / 1000) - 30 * 86400;
+
+    try {
+      const res = await _callWeReadSyncApi({ token, apiKey }, { action: "check", sinceSec });
+      try { window.localStorage.setItem(WR_DAILY_CHECK_DATE_KEY, today); } catch (_) {}
+      if (res && res.hasNew && Number(res.newCount || 0) > 0) {
+        openDailyWeReadUpdateDialog(res);
+      }
+      return res;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -2644,8 +3236,15 @@
 
   window.onWeReadSyncRangeChange = onWeReadSyncRangeChange;
   window.runWeReadIncrementalSync = runWeReadIncrementalSync;
+  window.runWeReadQuickSync = runWeReadQuickSync;
   window.cancelWeReadSync = cancelWeReadSync;
   window.mergeIncrementalBooksAndNotes = mergeIncrementalBooksAndNotes;
+  window.getWeReadReadingStats = getWeReadReadingStats;
+  window.saveWeReadReadingStats = saveWeReadReadingStats;
+  window.mergeWeReadReadingStats = mergeWeReadReadingStats;
+  window.runDailyWeReadUpdateCheckIfNeeded = runDailyWeReadUpdateCheckIfNeeded;
+  window.openDailyWeReadUpdateDialog = openDailyWeReadUpdateDialog;
+  window.closeDailyWeReadUpdateDialog = closeDailyWeReadUpdateDialog;
 
   window.recordAndShowImportDiffReport = recordAndShowImportDiffReport;
   window.openImportDiffModal = openImportDiffModal;

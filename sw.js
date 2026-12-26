@@ -1,10 +1,22 @@
-const CACHE_NAME = "weread-zettel-pwa-v2.1.0-r4";
-const CORE_ASSETS = ["./", "./index.html", "./sync-and-backup.js", "./feedback.js", "./manifest.json", "./icon-192.svg", "./icon-512.svg"];
+const CACHE_NAME = "weread-zettel-pwa-v2.3.0-r17";
+const CORE_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manual.js", "./annual-report.js", "./sync-and-backup.js", "./feedback.js", "./dev-studio.js", "./manifest.json", "./icon-192.svg", "./icon-512.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        CORE_ASSETS.map((asset) =>
+          cache.add(new Request(asset, { cache: "reload" })).catch(() => cache.add(asset))
+        )
+      )
+    )
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {
@@ -17,8 +29,8 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  // 绝不缓存 /api/ 同步接口与非 GET 请求
-  if (event.request.method !== "GET" || url.pathname.startsWith("/api/")) {
+  // 绝不缓存 /api/ 同步接口、version.json 版本清单与非 GET 请求
+  if (event.request.method !== "GET" || url.pathname.startsWith("/api/") || url.pathname.endsWith("/version.json")) {
     return;
   }
 
