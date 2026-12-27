@@ -914,6 +914,101 @@
     if (typeof showToast === "function") showToast("🗑️ 已清空本地 AI 模型缓存与语义向量库");
   }
 
+  async function exportLocalAiVectors() {
+    await loadAllVectorsFromDb();
+    if (!state.vecMap.size) {
+      if (typeof showToast === "function") showToast("暂无可导出的向量缓存，请先索引卡片与书摘");
+      return;
+    }
+    const vectors = [];
+    let dim = 0;
+    state.vecMap.forEach((entry, key) => {
+      if (!entry || !entry.vec || !entry.vec.length) return;
+      if (!dim) dim = entry.vec.length;
+      const arr = new Array(entry.vec.length);
+      for (let i = 0; i < entry.vec.length; i++) {
+        arr[i] = Math.round(entry.vec[i] * 1e5) / 1e5;
+      }
+      vectors.push({
+        key,
+        kind: entry.kind || (String(key).startsWith("z:") ? "zettel" : "note"),
+        id: entry.id || String(key).slice(2),
+        hash: entry.hash || "",
+        vec: arr
+      });
+    });
+    const payload = {
+      schema: "weread-semantic-vectors/v1",
+      model: MODEL_ID,
+      dim,
+      exportedAt: new Date().toISOString(),
+      count: vectors.length,
+      vectors
+    };
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const filename = `weread-local-ai-vectors-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+    const blob = new Blob([JSON.stringify(payload)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    if (typeof showToast === "function") {
+      showToast(`📤 已导出 ${vectors.length} 条向量缓存（${(blob.size / 1024 / 1024).toFixed(2)} MB）`);
+    }
+  }
+
+  async function importLocalAiVectors(event) {
+    const file = event && event.target && event.target.files ? event.target.files[0] : null;
+    if (event && event.target) event.target.value = "";
+    if (!file) return;
+    let parsed = null;
+    try {
+      const text = await file.text();
+      parsed = JSON.parse(text);
+    } catch {
+      if (typeof showToast === "function") showToast("❌ 读取失败：文件不是有效的 JSON");
+      return;
+    }
+    if (!parsed || parsed.schema !== "weread-semantic-vectors/v1" || !Array.isArray(parsed.vectors)) {
+      if (typeof showToast === "function") showToast("❌ 文件格式不匹配，请选择从本应用导出的向量缓存 JSON");
+      return;
+    }
+    if (parsed.model && parsed.model !== MODEL_ID) {
+      if (typeof showToast === "function") showToast(`⚠️ 模型版本不一致（文件为 ${parsed.model}，当前为 ${MODEL_ID}），无法混用`);
+      return;
+    }
+    await loadAllVectorsFromDb();
+    let imported = 0;
+    let skipped = 0;
+    for (const item of parsed.vectors) {
+      if (!item || !item.key || !Array.isArray(item.vec) || !item.vec.length) {
+        skipped++;
+        continue;
+      }
+      const vec = new Float32Array(item.vec);
+      await saveVectorToDb({
+        key: String(item.key),
+        kind: item.kind === "note" ? "note" : "zettel",
+        id: String(item.id || String(item.key).slice(2)),
+        hash: String(item.hash || ""),
+        vec
+      });
+      imported++;
+    }
+    state.statusText = `已导入 ${imported} 条向量缓存`;
+    refreshLocalAiSettingsUI();
+    if (typeof renderZettelEditorBacklinksAndUnlinked === "function") renderZettelEditorBacklinksAndUnlinked();
+    if (typeof scheduleDraftSemanticRecs === "function") scheduleDraftSemanticRecs(true);
+    if (typeof showToast === "function") {
+      showToast(`📥 已导入 ${imported} 条语义向量缓存${skipped ? `（跳过 ${skipped} 条无效项）` : ""}`);
+    }
+  }
+
   function dismissEditorLocalAiTip() {
     const prefs = getAiPrefs();
     prefs.dismissedEditorTip = true;
@@ -950,6 +1045,8 @@
   window.rebuildLocalAiIndex = rebuildLocalAiIndex;
   window.stopLocalAiIndex = stopLocalAiIndex;
   window.clearLocalAiCache = clearLocalAiCache;
+  window.exportLocalAiVectors = exportLocalAiVectors;
+  window.importLocalAiVectors = importLocalAiVectors;
   window.refreshLocalAiSettingsUI = refreshLocalAiSettingsUI;
   window.scheduleDraftSemanticRecs = scheduleDraftSemanticRecs;
   window.renderEditorSemanticPanel = renderEditorSemanticPanel;
