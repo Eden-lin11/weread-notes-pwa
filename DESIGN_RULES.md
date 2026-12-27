@@ -42,6 +42,7 @@
 - **时间戳精度**：`nowStamp()` 保持到秒（`YYYY-MM-DD HH:MM:SS`），保证按编辑时间排序不出现同分钟并列错乱。
 - **功能说明单一真相源**：全站所有 `❓` 说明浮窗与完整使用手册统一由 [`manual.js`](file:///home/antigravity/Eden-lin11/weread-notes-pwa/manual.js) 驱动，改功能时同步更新手册条目。
 - **关联卡片链与双链交互基线**：全站卡片原地预览统一采用「实体纸卡叠栈 · 上下双端方向版」（点子卡/连出向下翻→旧卡收顶部书脊最多露 2 张，点反链/父卡向上翻→旧卡落底部书脊最多露 1 张并标「刚才」，卡片顶部置祖先路径 + 默认折叠反链上下文条不遮正文，底部展示递归多层子卡树与连出；电脑大屏自动展开「左上游 · 中当前 · 右下游」Andy 横向滑窗）；永久卡列表在非树状排序/筛选时保留 `1 › 1a` 层级面包屑；反向链接一律展示「引用理由 + 正文上下文摘录」，并提供「🔍 发现潜在未链接关联」一键补链（方案 4）。
+- **本地 AI 智能双链（Transformers.js WebGPU / WASM）**：默认关闭按需开启（`⚙️ 设置 → 偏好与工具`），在独立 ES Module Web Worker（[`ai-semantic-worker.js`](file:///home/antigravity/Eden-lin11/weread-notes-pwa/ai-semantic-worker.js)）中加载量化版 `Xenova/bge-small-zh-v1.5`（~24MB，`q8`，CLS 池化归一化），默认优先国内镜像 `hf-mirror.com` 并自动回退官方源，权重永久缓存在浏览器 CacheStorage 断网可用；512 维向量存入独立 IndexedDB（`weread_semantic_vec_db`）绝不膨胀用户 JSON 备份、绝不上传笔记。写新卡时实时推送「🌌 跨书共鸣 / 🧠 内核相通 / ⚡ 观点碰撞」旧卡，并无缝融入未链接关联与智能推荐浮窗。
 
 ---
 

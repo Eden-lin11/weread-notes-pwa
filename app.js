@@ -211,6 +211,12 @@ const DEFAULT_APP_PREFS = {
   zettelFilter: "all",
   shelfViewMode: "list",
   reviewThoughtOnly: false,
+  localAi: {
+    enabled: false,
+    useMirror: true,
+    devicePref: "auto",
+    dismissedEditorTip: false
+  },
   habitLog: {},
   sorts: {
     zettel: { field: "code", dir: "asc" },
@@ -231,6 +237,7 @@ let appPrefs = (() => {
     return {
       ...DEFAULT_APP_PREFS,
       ...raw,
+      localAi: { ...DEFAULT_APP_PREFS.localAi, ...(raw.localAi && typeof raw.localAi === "object" ? raw.localAi : {}) },
       habitLog: (raw.habitLog && typeof raw.habitLog === "object") ? raw.habitLog : {},
       sorts: mergedSorts
     };
@@ -804,7 +811,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
-const APP_BUILD = "20261225-r17";
+const APP_BUILD = "20261227-r18";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -1838,6 +1845,7 @@ function openSettingsModal(initialTab = "") {
   if (typeof refreshLocalDirBackupUI === "function") refreshLocalDirBackupUI();
   if (typeof updateSummary === "function") updateSummary();
   if (typeof syncDevModeSettingsUI === "function") syncDevModeSettingsUI();
+  if (typeof refreshLocalAiSettingsUI === "function") refreshLocalAiSettingsUI();
   switchSettingsTab(initialTab || currentSettingsTab || "sync");
   document.getElementById("settingsModal")?.classList.remove("hidden");
   pushNavState({ tab: currentTabName, view: "modal-settings" });
@@ -3805,6 +3813,10 @@ function saveCardEditorExtra() {
   noteEdits[cardEditorNoteId] = noteEdits[cardEditorNoteId] || { tags: [], extra: "" };
   noteEdits[cardEditorNoteId].extra = document.getElementById("ceExtra").value.trim();
   saveAll();
+  if (typeof queueSingleNoteEmbed === "function") {
+    const noteObj = notes.find((x) => x.id === cardEditorNoteId);
+    if (noteObj) queueSingleNoteEmbed(noteObj);
+  }
   document.getElementById("ceSaveMsg").textContent = "已保存到整理本 ✅";
   renderReviewNoteSearch();
   renderVault();
@@ -7177,12 +7189,20 @@ function scoreZettelsForZettelDraft() {
   const excluded = new Set(draftZettelLinks);
   if (editingZettelId) excluded.add(editingZettelId);
 
+  const semData = typeof getDraftSemanticScores === "function" ? getDraftSemanticScores() : null;
+  const semZMap = semData && semData.enabled ? semData.zettels : null;
+
   const scored = [];
   for (const z of zettelCards) {
     if (excluded.has(z.id)) continue;
     if (parentCard && z.id === parentCard.id) continue;
     let score = 0;
     const reasons = [];
+    const semHit = semZMap ? semZMap.get(z.id) : null;
+    if (semHit) {
+      score += Math.round(semHit.sim * 30);
+      reasons.push(semHit.semanticBadge || `🧠 语义 ${Math.round(semHit.sim * 100)}%`);
+    }
     const zTags = z.tags || [];
     const sharedTags = zTags.filter((t) => ctxTags.has(t));
     if (sharedTags.length) {
@@ -7228,6 +7248,7 @@ function scheduleZettelNoteRecs() {
     zettelRecPage = 0;
     renderZettelNoteRecommendations();
     if (typeof renderZettelEditorBacklinksAndUnlinked === "function") renderZettelEditorBacklinksAndUnlinked();
+    if (typeof scheduleDraftSemanticRecs === "function") scheduleDraftSemanticRecs();
   }, 220);
 }
 
@@ -7340,11 +7361,19 @@ function scoreNotesForZettelDraft() {
   const topFunnelTag = (getVisiblePurposeTags().find((t) => !t.mute) || {}).name || "洞察/观点";
   const hasAnySignal = !!(parentCard || curTitle || curBody || curSourceBook || ctxTags.size || srcNotes.length);
 
+  const semData = typeof getDraftSemanticScores === "function" ? getDraftSemanticScores() : null;
+  const semNMap = semData && semData.enabled ? semData.notes : null;
+
   const scored = [];
   for (const n of notes) {
     if (excluded.has(n.id) || isNoteMuted(n.id)) continue;
     let score = 0;
     const reasons = [];
+    const semHit = semNMap ? semNMap.get(n.id) : null;
+    if (semHit) {
+      score += Math.round(semHit.sim * 26);
+      reasons.push(semHit.reason || `🧠 语义 ${Math.round(semHit.sim * 100)}%`);
+    }
     const bMeta = bookMetaMap.get(n.book) || {};
     const bLow = (n.book || "").toLowerCase();
     const bShort = bLow.split(/[（(:：]/)[0];
@@ -7983,6 +8012,18 @@ function saveZettelModal(opts = {}) {
     });
     saveZettelsOnly();
     if (touchedMoc) saveMocsOnly();
+  }
+
+  // 若已开启本地 AI 智能双链，后台自动增量计算刚保存卡片（及衍生雏形卡）的语义向量
+  if (typeof queueSingleCardEmbed === "function") {
+    const savedObj = savedId ? zettelCards.find((x) => x.id === savedId) : null;
+    if (savedObj) queueSingleCardEmbed(savedObj);
+    if (spawnedIds.length) {
+      spawnedIds.forEach((sid) => {
+        const spObj = zettelCards.find((x) => x.id === sid);
+        if (spObj) queueSingleCardEmbed(spObj);
+      });
+    }
   }
 
   // 判断是否进入连续完善雏形卡队列
@@ -10243,6 +10284,23 @@ function findUnlinkedMentions(cardLike, limit = 5) {
     }
   });
 
+  // 若已开启本地 AI 智能双链，同步融合本机向量库语义共鸣/观点碰撞结果（零字重合也能召回）
+  if (typeof getSemanticZettelMatchesForCard === "function") {
+    const semMatches = getSemanticZettelMatchesForCard(cardLike, limit);
+    const existingMap = new Map(results.map((r) => [r.card.id, r]));
+    semMatches.forEach((sm) => {
+      const hit = existingMap.get(sm.card.id);
+      if (hit) {
+        hit.score = Math.max(hit.score, sm.score + 6);
+        hit.isSemantic = true;
+        hit.semanticBadge = sm.semanticBadge;
+        hit.directionHint = `${sm.semanticBadge} · ${hit.directionHint}`;
+      } else {
+        results.push(sm);
+      }
+    });
+  }
+
   results.sort((a, b) => b.score - a.score);
   return results.slice(0, limit);
 }
@@ -10291,6 +10349,7 @@ function addUnlinkedToZettelDraft(encodedTargetId, encodedReasonHint = "") {
 }
 
 function renderZettelEditorBacklinksAndUnlinked() {
+  if (typeof renderEditorSemanticPanel === "function") renderEditorSemanticPanel();
   const unlinkedBox = document.getElementById("zettelEditorUnlinkedBox");
   const backlinksBox = document.getElementById("zettelEditorBacklinksBox");
   const titleVal = document.getElementById("zettelTitleInput")?.value || "";

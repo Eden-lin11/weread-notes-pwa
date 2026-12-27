@@ -636,6 +636,35 @@
           <div class="muted" id="deletedSummary" style="margin-top: 4px; font-size: 12px;"></div>
         </div>
 
+        <div id="localAiSettingsSection" class="settings-section ai-sem-settings-card">
+          <div class="between" style="gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+            <div class="settings-section-title" style="margin: 0;">🧠 本地 AI 智能双链（断网可用 · 0 费用）</div>
+            <span id="localAiStatusBadge" class="ai-status-pill off">未开启</span>
+          </div>
+          <label class="row" style="gap: 8px; cursor: pointer; font-size: 13.5px; color: #1e293b; flex-wrap: nowrap; align-items: flex-start;">
+            <input type="checkbox" id="prefLocalAiEnabled" onchange="toggleLocalAiSemantic(this.checked)" style="width: 17px; height: 17px; flex-shrink: 0; margin-top: 2px; accent-color: #6366f1;" />
+            <span style="line-height: 1.45;">开启<strong>本地中文语义向量匹配</strong>（WebGPU / WASM）</span>
+          </label>
+          <div id="localAiStatusDetail" class="muted" style="font-size: 11.5px; margin-top: 6px; line-height: 1.55;">
+            开启后首次下载约 24MB 量化版中文语义模型（bge-small-zh-v1.5），永久缓存在本机浏览器，断网可用、0 费用、笔记绝不上传。
+          </div>
+          <div id="localAiProgressWrap" class="ai-sem-progress-wrap hidden">
+            <div class="ai-sem-progress-track"><div id="localAiProgressFill" class="ai-sem-progress-fill" style="width: 0%;"></div></div>
+            <div id="localAiProgressText" class="ai-sem-progress-text">准备中...</div>
+          </div>
+          <div class="row" style="gap: 8px; margin-top: 8px; flex-wrap: nowrap; align-items: flex-start;">
+            <label class="row" style="gap: 6px; cursor: pointer; font-size: 12px; color: #475569; flex-wrap: nowrap; align-items: flex-start;">
+              <input type="checkbox" id="prefLocalAiMirror" checked onchange="setLocalAiMirror(this.checked)" style="width: 15px; height: 15px; flex-shrink: 0; margin-top: 2px; accent-color: #6366f1;" />
+              <span style="line-height: 1.45;">优先使用国内镜像源（hf-mirror.com，不通自动回退官方源）</span>
+            </label>
+          </div>
+          <div id="localAiActionsRow" class="row hidden" style="gap: 6px; margin-top: 9px; flex-wrap: wrap;">
+            <button type="button" id="localAiIndexBtn" class="secondary" style="padding: 5px 10px; font-size: 12px;" onclick="rebuildLocalAiIndex()">⚡ 索引全部卡片与书摘</button>
+            <button type="button" id="localAiStopBtn" class="ghost hidden" style="padding: 5px 10px; font-size: 12px; color: #b45309;" onclick="stopLocalAiIndex()">⏹ 暂停索引</button>
+            <button type="button" class="ghost" style="padding: 5px 10px; font-size: 12px; color: #dc2626;" onclick="clearLocalAiCache()">🗑️ 清理模型缓存</button>
+          </div>
+        </div>
+
         <div class="settings-section">
           <div class="settings-section-title">📝 编辑器保存偏好</div>
           <label class="row" style="gap: 8px; cursor: pointer; font-size: 13.5px; color: #1e293b;">
@@ -714,8 +743,8 @@
           <span class="muted">相对 v2.1.0：同步微信读书时一并补齐书架每本书的进度、阅读时长、开读/读完日期、全书字数与新划线想法，划线和想法时间一律以微信官方为准并自动校准本地不一致的旧时间，年度统计累计时长与日均采用官方统计；顶栏新增「🔄 导入最新」一键同步，每日首次进入自动检查新动态并弹窗询问；修复手机端点「📱 微信读书」只打开 App 不跳书/不搜索的问题。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
-          <b>5. 随机回顾与卢曼卡片笔记盒全面升级（纸卡叠栈 / 反链上下文 / 潜在未链接发现 / 图谱旋转）</b><br/>
-          <span class="muted">相对 v2.1.0：关联卡片链升级为「🃏 实体纸卡叠栈」——手机端顶部露头书脊点击即抽回、支持右滑翻回与防重复套娃，电脑大屏自动展开为 Andy 横向滑窗；反向链接全面升级「引用理由 + 正文上下文摘录」，并新增「🔍 发现潜在未链接关联」一键补链；永久卡编辑器置顶可折叠「📖 书摘来源」与实时未链接发现；关系图谱支持全屏节点筛选、双指无极旋转（文字始终正向）与清晰「🎯 聚焦关联」；主题索引升级紧凑大纲与排序；导入真实数据或新建卡片后自动清理未编辑的示例书目与划线。</span>
+          <b>5. 随机回顾与卢曼卡片笔记盒升级（本地 AI 智能双链 / 纸卡叠栈 / 反链上下文 / 图谱旋转）</b><br/>
+          <span class="muted">相对 v2.1.0：新增可选「🧠 本地 AI 智能双链」（浏览器本地 Transformers.js + 24MB 量化版 bge-small-zh 中文语义模型，下载一次永久缓存、断网可用、0 费用、笔记绝不上传，写新卡几十毫秒即可按思想内核推荐零字重合的跨书共鸣或观点碰撞旧卡）；关联卡片链升级为「🃏 实体纸卡叠栈 · 上下双端方向版」，手机端固定窗口独立滚动且电脑大屏自动展开 Andy 横向滑窗；反向链接全面展示「引用理由 + 正文上下文摘录」，并新增「🔍 发现潜在未链接关联」一键补链；关系图谱支持全屏节点筛选、双指无极旋转（文字始终正向）与清晰「🎯 聚焦关联」；主题索引升级紧凑大纲与排序。</span>
         </div>
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
           <b>6. 顶栏常驻「💬 反馈」「⚙️ 设置」+ 新版本提醒 + 可搜使用手册与可视化开发者模式</b><br/>
@@ -1089,6 +1118,7 @@
         <div class="row" style="gap: 6px; margin-bottom: 6px;" id="zettelSelectedLinks"></div>
         <input type="text" id="zettelLinkSearch" placeholder="🔍 搜索永久卡或书摘建立双链（关联后可写一句理由）..." oninput="renderZettelLinkSearch()" />
         <div id="zettelLinkResults" class="zettel-link-results hidden"></div>
+        <div id="zettelEditorSemanticBox" class="ai-sem-editor-box hidden"></div>
         <div id="zettelEditorUnlinkedBox" class="zettel-unlinked-box hidden"></div>
         <div id="zettelEditorBacklinksBox" class="zettel-editor-backlinks hidden"></div>
       </div>
@@ -1599,6 +1629,7 @@
   <script src="./app.js"></script>
   <script src="./manual.js"></script>
   <script src="./annual-report.js"></script>
+  <script src="./ai-semantic.js"></script>
   <script src="./sync-and-backup.js"></script>
   <script src="./feedback.js"></script>
 <script>

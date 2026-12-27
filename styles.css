@@ -7574,3 +7574,211 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   min-width: 24px;
 }
 
+/* ==================== v2.3.0-r18 本地 AI 智能双链（Transformers.js WebGPU / WASM） ==================== */
+.ai-sem-settings-card {
+  background: linear-gradient(135deg, #f8fafc 0%, #f5f3ff 100%) !important;
+  border-color: #ddd6fe !important;
+}
+.ai-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ai-status-pill.off {
+  background: #e2e8f0;
+  color: #475569;
+}
+.ai-status-pill.loading {
+  background: #fef3c7;
+  color: #b45309;
+}
+.ai-status-pill.ready {
+  background: #d1fae5;
+  color: #047857;
+}
+.ai-status-pill.error {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.ai-sem-progress-wrap {
+  margin-top: 8px;
+}
+.ai-sem-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.14);
+  overflow: hidden;
+}
+.ai-sem-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1 0%, #a855f7 100%);
+  transition: width 0.25s ease;
+}
+.ai-sem-progress-text {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #4338ca;
+  font-weight: 600;
+}
+
+.ai-sem-editor-box {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f5f3ff 0%, #eef2ff 100%);
+  border: 1px solid #c4b5fd;
+}
+.ai-sem-editor-box.hidden {
+  display: none !important;
+}
+.ai-sem-promo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ai-sem-promo-text {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #4c1d95;
+  flex: 1;
+  min-width: 180px;
+}
+.ai-sem-mini-btn {
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 26px;
+  white-space: nowrap;
+}
+.ai-sem-mini-btn.primary {
+  background: #6366f1;
+  color: #ffffff;
+  border: 1px solid #4f46e5;
+}
+.ai-sem-mini-btn.ghost {
+  background: transparent;
+  color: #64748b;
+  border: 1px solid transparent;
+  padding: 2px 6px;
+}
+.ai-sem-status-strip {
+  font-size: 12px;
+  color: #4338ca;
+  font-weight: 600;
+}
+.ai-sem-mini-bar {
+  margin-top: 6px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.16);
+  overflow: hidden;
+}
+.ai-sem-mini-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1, #a855f7);
+  transition: width 0.25s ease;
+}
+.ai-sem-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4c1d95;
+}
+.ai-sem-meta {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #6d28d9;
+  background: rgba(255, 255, 255, 0.72);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.ai-sem-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ai-sem-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #ddd6fe;
+}
+.ai-sem-item.is-contrast {
+  border-color: #fcd34d;
+  background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
+}
+.ai-sem-info {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.ai-sem-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+.ai-sem-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e293b;
+}
+.ai-sem-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: #ede9fe;
+  color: #5b21b6;
+  white-space: nowrap;
+}
+.ai-sem-badge.cross {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+.ai-sem-badge.contrast {
+  background: #fef3c7;
+  color: #b45309;
+}
+.ai-sem-snippet {
+  font-size: 11.5px;
+  color: #475569;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ai-sem-book {
+  color: #6366f1;
+  font-weight: 600;
+  margin-right: 4px;
+}
+.ai-sem-link-btn {
+  background: #ede9fe !important;
+  color: #5b21b6 !important;
+  border-color: #c4b5fd !important;
+}
+
+
