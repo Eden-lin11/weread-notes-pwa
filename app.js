@@ -820,7 +820,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
-const APP_BUILD = "20261230-r21";
+const APP_BUILD = "20261230-r22";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -2982,7 +2982,26 @@ async function handleImport(event) {
   // 若已加载 sync-and-backup.js，直接复用统一增量合并 + 变更清单报告
   if (typeof mergeIncrementalBooksAndNotes === "function") {
     const merged = mergeIncrementalBooksAndNotes(incomingBooks, incomingNotes);
-    ensureTimestampsAll();
+    // 无损迁移旧版父子卡关系为「⬆️ 溯源」连线，确保卸载父子编码包袱时历史关系零丢失
+  let migratedParents = false;
+  (zettelCards || []).forEach((c) => {
+    if (!c || !c.parentCode) return;
+    const p = zettelCards.find((x) => x && x.code === c.parentCode && x.id !== c.id);
+    if (p) {
+      c.links = Array.isArray(c.links) ? c.links : [];
+      if (!c.links.includes(p.id)) {
+        c.links.push(p.id);
+        c.linkReasons = c.linkReasons || {};
+        if (!c.linkReasons[p.id]) c.linkReasons[p.id] = "⬆️ 溯源";
+        migratedParents = true;
+      }
+    }
+    c.parentCode = "";
+    migratedParents = true;
+  });
+  if (migratedParents) saveZettelsOnly();
+
+  ensureTimestampsAll();
     applyPrefilledCatalog();
     saveAll();
     updateSummary();
@@ -5563,8 +5582,38 @@ function openBookDetail(title, returnCtx = null) {
   `;
 
   const bookNotes = notes.filter((n) => n.book === b.title);
+  const bookNoteIdSet = new Set(bookNotes.map((n) => n.id));
+  const bookZettels = zettelCards.filter((z) =>
+    z && (
+      z.sourceBook === b.title ||
+      (z.sourceNoteIds || []).some((nid) => bookNoteIdSet.has(nid)) ||
+      (z.links || []).some((lid) => bookNoteIdSet.has(lid))
+    )
+  );
   const notesEl = document.getElementById("detailBookNotes");
   notesEl.replaceChildren();
+
+  // 整书文献枢纽：自动汇总本书已孵化的永久卡（含概念卡/观点卡），点击直达实体纸卡叠栈
+  const hubCard = document.createElement("div");
+  hubCard.className = "book-zettel-hub";
+  hubCard.innerHTML = `
+    <div class="book-zettel-hub-head">
+      <span style="font-weight: 700; font-size: 13.5px; color: #1e293b;">🧬 本书已孵化 ${bookZettels.length} 张永久卡</span>
+      <button type="button" class="vault-subtle-btn" onclick="openZettelFromBookHub('${escAttr(b.title)}')">＋ 提炼全书卡</button>
+    </div>
+    ${bookZettels.length ? `
+      <div class="book-zettel-hub-list">
+        ${bookZettels.map((z) => `
+          <button type="button" class="book-zettel-hub-chip ${z.cardKind === "concept" ? "concept" : ""}" onclick="openCardPreview('zettel', '${escAttr(z.id)}', true)">
+            <span>${z.cardKind === "concept" ? "📘" : "🧬"}</span>
+            <span style="font-family: ui-monospace, monospace; opacity: 0.78;">${escapeHtml(z.code)}</span>
+            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:210px;">${escapeHtml(z.title || z.body || "未命名观点")}</span>
+          </button>
+        `).join("")}
+      </div>
+    ` : `<div class="muted" style="font-size: 12px;">还没有从这本书孵化永久卡，可以从下方某条划线提炼，或点右上角写一张整书观点/概念卡。</div>`}
+  `;
+  notesEl.appendChild(hubCard);
 
   // 书籍评价卡片（放在划线/想法笔记上方，可随时编辑）
   const reviewText = (edit.review || "").trim();
@@ -6479,11 +6528,101 @@ function syncZettelArchiveSummary() {
   const el = document.getElementById("zettelArchiveSummaryText");
   if (!el) return;
   const code = (document.getElementById("zettelCodeInput")?.value || "").trim() || "1";
-  const parentCode = (document.getElementById("zettelParentSelect")?.value || "").trim();
   const srcBook = (document.getElementById("zettelSourceBookInput")?.value || "").trim();
-  const parentPart = parentCode ? `🌿 父卡 ${parentCode} 下 (${code})` : `🌳 独立主干 ${code}`;
   const bookPart = srcBook ? `《${srcBook.slice(0, 14)}${srcBook.length > 14 ? "…" : ""}》` : "来源书目未填";
-  el.textContent = `${parentPart} · ${bookPart}`;
+  el.textContent = `📖 编号 #${code} · ${bookPart}`;
+}
+
+// ==================== 东西南北罗盘、书摘关系与概念卡轻分类（单一真相源） ====================
+const LINK_COMPASS_DIRS = {
+  N: { key: "N", icon: "⬆️", label: "溯源", full: "⬆️ 溯源", inverse: "S", cls: "dir-n", placeholder: "可补一句：底层原理 / 前置原因 / 名词定义…", colorLight: "#4f46e5", colorDark: "#818cf8" },
+  S: { key: "S", icon: "⬇️", label: "延伸", full: "⬇️ 延伸", inverse: "N", cls: "dir-s", placeholder: "可补一句：具体案例 / 推论结果 / 行动落地…", colorLight: "#059669", colorDark: "#34d399" },
+  W: { key: "W", icon: "⬅️", label: "类比", full: "⬅️ 类比", inverse: "W", cls: "dir-w", placeholder: "可补一句：跨界同构 / 异曲同工 / 概念辨析…", colorLight: "#7c3aed", colorDark: "#a78bfa" },
+  E: { key: "E", icon: "➡️", label: "碰撞", full: "➡️ 碰撞", inverse: "E", cls: "dir-e", placeholder: "可补一句：适用边界 / 反例 / 观点冲突…", colorLight: "#d97706", colorDark: "#fbbf24" }
+};
+const NOTE_LINK_RELATIONS = {
+  EVIDENCE: { key: "EVIDENCE", icon: "📊", label: "论据", full: "📊 论据", placeholder: "可补一句：这段原文支撑或印证了哪一点…" },
+  CRITIQUE: { key: "CRITIQUE", icon: "⚡", label: "批判", full: "⚡ 批判", placeholder: "可补一句：为什么不同意或限定了什么边界…" },
+  SPARK:    { key: "SPARK",    icon: "💡", label: "灵感", full: "💡 灵感", placeholder: "可补一句：读到这句话由此联想到了什么…" }
+};
+
+function parseLinkReason(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return { dir: "", noteRel: "", text: "", raw: "" };
+  for (const d of Object.values(LINK_COMPASS_DIRS)) {
+    const re = new RegExp(`^(?:${d.icon}\\s*(?:${d.label}|北|南|西|东|边界|原理|案例|共鸣)?|\\[${d.key}\\])\\s*[:：]?\\s*(.*)$`);
+    const m = s.match(re);
+    if (m) return { dir: d.key, noteRel: "", text: (m[1] || "").trim(), raw: s };
+  }
+  for (const r of Object.values(NOTE_LINK_RELATIONS)) {
+    const re = new RegExp(`^${r.icon}\\s*(?:${r.label})?\\s*[:：]?\\s*(.*)$`);
+    const m = s.match(re);
+    if (m) return { dir: "", noteRel: r.key, text: (m[1] || "").trim(), raw: s };
+  }
+  return { dir: "", noteRel: "", text: s, raw: s };
+}
+
+function formatLinkReason(tagKey, text, isNote = false) {
+  const cleanText = String(text || "").trim();
+  const meta = isNote ? NOTE_LINK_RELATIONS[tagKey] : LINK_COMPASS_DIRS[tagKey];
+  if (!meta) return cleanText;
+  return cleanText ? `${meta.full}：${cleanText}` : meta.full;
+}
+
+function renderLinkReasonBadgeHtml(raw, invertCompass = false) {
+  const parsed = parseLinkReason(raw);
+  if (parsed.dir) {
+    const dirKey = invertCompass ? LINK_COMPASS_DIRS[parsed.dir].inverse : parsed.dir;
+    const meta = LINK_COMPASS_DIRS[dirKey];
+    const badge = `<span class="compass-badge ${meta.cls}">${meta.full}</span>`;
+    return parsed.text ? `${badge} <span class="link-reason-text">${escapeHtml(parsed.text)}</span>` : badge;
+  }
+  if (parsed.noteRel) {
+    const meta = NOTE_LINK_RELATIONS[parsed.noteRel];
+    const badge = `<span class="compass-badge note-rel">${meta.full}</span>`;
+    return parsed.text ? `${badge} <span class="link-reason-text">${escapeHtml(parsed.text)}</span>` : badge;
+  }
+  return parsed.text ? `<span class="link-reason-text">${escapeHtml(parsed.text)}</span>` : "";
+}
+
+let draftZettelKind = "insight"; // "insight" | "concept"
+function setDraftZettelKind(kind) {
+  draftZettelKind = kind === "concept" ? "concept" : "insight";
+  const insBtn = document.getElementById("zettelKindInsightBtn");
+  const conBtn = document.getElementById("zettelKindConceptBtn");
+  const hintEl = document.getElementById("zettelKindHint");
+  const titleLbl = document.getElementById("zettelTitleFieldLabel");
+  const titleInp = document.getElementById("zettelTitleInput");
+  const bodyInp = document.getElementById("zettelBodyInput");
+  if (insBtn) insBtn.classList.toggle("active", draftZettelKind === "insight");
+  if (conBtn) {
+    conBtn.classList.add("concept");
+    conBtn.classList.toggle("active", draftZettelKind === "concept");
+  }
+  if (draftZettelKind === "concept") {
+    if (hintEl) hintEl.textContent = "公共地基词条：主要供其他观点卡通过「⬆️ 溯源」引用";
+    if (titleLbl) titleLbl.textContent = "核心概念名称";
+    if (titleInp) titleInp.placeholder = "例如：反脆弱 / 自我损耗 / 负反馈回路";
+    if (bodyInp) bodyInp.placeholder = "用自己的话定义这个概念是什么、核心特征与常见误区；保存后它可作为公共地基供多张观点卡「⬆️ 溯源」引用。";
+  } else {
+    if (hintEl) hintEl.textContent = "记录一个独立判断、原理或经验";
+    if (titleLbl) titleLbl.textContent = "一句话观点标题（核心结论）";
+    if (titleInp) titleInp.placeholder = "例如：真正的自由源于内在秩序而非外部选择无限";
+    if (bodyInp) bodyInp.placeholder = "脱离原书语境，用自己的话讲清：结论是什么？为什么成立？下次什么场景能用上？";
+  }
+}
+
+function openZettelFromBookHub(encodedTitle) {
+  const title = decodeURIComponent(encodedTitle || "");
+  if (!title) return;
+  openZettelModal("", "");
+  const sbInp = document.getElementById("zettelSourceBookInput");
+  if (sbInp) sbInp.value = title;
+  const review = (bookEdits[title]?.review || "").trim();
+  const bodyInp = document.getElementById("zettelBodyInput");
+  if (bodyInp && review && !bodyInp.value.trim()) bodyInp.value = review;
+  syncZettelArchiveSummary();
+  zettelInitialSnap = getZettelModalSnapshot();
 }
 
 function toggleZettelArchiveFold(forceOpen) {
@@ -6695,7 +6834,7 @@ function addZettelCustomTag() {
 
 function getLinkTargetLabel(id) {
   const z = zettelCards.find((c) => c.id === id);
-  if (z) return { isZettel: true, label: `🧬 ${z.code} ${(z.title || z.body || "").slice(0, 14)}` };
+  if (z) return { isZettel: true, label: `${z.cardKind === "concept" ? "📘" : "🧬"} ${z.code} ${(z.title || z.body || "").slice(0, 14)}` };
   const n = notes.find((x) => x.id === id);
   if (n) return { isZettel: false, label: `📖 《${n.book}》${n.quote.slice(0, 12)}` };
   return null;
@@ -6711,23 +6850,62 @@ function updateDraftLinkReason(encodedId, val) {
   saveZettelDraft();
 }
 
+function toggleDraftCompassDir(encodedId, dirKey) {
+  const id = decodeURIComponent(encodedId);
+  const parsed = parseLinkReason(draftZettelLinkReasons[id] || "");
+  const nextDir = parsed.dir === dirKey ? "" : dirKey;
+  const formatted = formatLinkReason(nextDir, parsed.text, false);
+  if (formatted) draftZettelLinkReasons[id] = formatted;
+  else delete draftZettelLinkReasons[id];
+  renderZettelSelectedLinks();
+  saveZettelDraft();
+}
+
+function toggleDraftNoteRel(encodedId, relKey) {
+  const id = decodeURIComponent(encodedId);
+  const parsed = parseLinkReason(draftZettelLinkReasons[id] || "");
+  const nextRel = parsed.noteRel === relKey ? "" : relKey;
+  const formatted = formatLinkReason(nextRel, parsed.text, true);
+  if (formatted) draftZettelLinkReasons[id] = formatted;
+  else delete draftZettelLinkReasons[id];
+  renderZettelSourcePreview();
+  saveZettelDraft();
+}
+
+function updateDraftLinkReasonText(encodedId, textVal, isNote = false) {
+  const id = decodeURIComponent(encodedId);
+  const parsed = parseLinkReason(draftZettelLinkReasons[id] || "");
+  const activeKey = isNote ? parsed.noteRel : parsed.dir;
+  const formatted = formatLinkReason(activeKey, textVal, isNote);
+  if (formatted) draftZettelLinkReasons[id] = formatted;
+  else delete draftZettelLinkReasons[id];
+  saveZettelDraft();
+}
+
 function renderZettelSelectedLinks() {
   const box = document.getElementById("zettelSelectedLinks");
   if (!box) return;
   const zettelLinkIds = (draftZettelLinks || []).filter((id) => zettelCards.some((x) => x.id === id));
   if (!zettelLinkIds.length) {
-    box.innerHTML = `<span class="muted" style="font-size:12px;">暂未关联其他永久卡（关联的书摘已统一置顶显示在「📖 书摘来源」）</span>`;
+    box.innerHTML = `<span class="muted" style="font-size:12px;">暂未关联其他永久卡（搜卡关联后，点选东西南北即可标清关系）</span>`;
     return;
   }
   box.innerHTML = zettelLinkIds.map((id) => {
     const info = getLinkTargetLabel(id);
     if (!info) return "";
-    const tz = zettelCards.find((x) => x.id === id);
-    const seedCls = tz && tz.isSeed ? " seed-pill" : "";
-    const reasonVal = (draftZettelLinkReasons && draftZettelLinkReasons[id]) ? draftZettelLinkReasons[id] : "";
-    return `<div class="link-editor-item">
-      <span class="zettel-link-pill${seedCls}" onclick="removeZettelDraftLink('${escAttr(id)}')" title="点击移除关联">${tz && tz.isSeed ? "🌱 " : ""}${escapeHtml(info.label)} ×</span>
-      <input type="text" class="link-reason-input" value="${escapeHtml(reasonVal)}" placeholder="可选：写一句关联理由（如：反例 / 补充论据）..." oninput="updateDraftLinkReason('${escAttr(id)}', this.value)" />
+    const parsed = parseLinkReason((draftZettelLinkReasons && draftZettelLinkReasons[id]) || "");
+    const activeDir = parsed.dir ? LINK_COMPASS_DIRS[parsed.dir] : null;
+    const ph = activeDir ? activeDir.placeholder : "可选：先点上方方位，或直接写一句关联理由…";
+    const chipsHtml = Object.values(LINK_COMPASS_DIRS).map((d) =>
+      `<button type="button" class="compass-chip ${d.cls}${parsed.dir === d.key ? " active" : ""}" onclick="toggleDraftCompassDir('${escAttr(id)}', '${d.key}')">${d.full}</button>`
+    ).join("");
+    return `<div class="link-editor-card">
+      <div class="link-editor-head">
+        <span class="link-dir-flow">本卡 ──▶ <b>${escapeHtml(info.label)}</b></span>
+        <button type="button" class="danger-ghost" style="padding:1px 6px;font-size:11px;flex-shrink:0;" onclick="removeZettelDraftLink('${escAttr(id)}')" title="移除关联">× 移除</button>
+      </div>
+      <div class="compass-chip-row">${chipsHtml}</div>
+      <input type="text" class="link-reason-input" value="${escapeHtml(parsed.text)}" placeholder="${escapeHtml(ph)}" oninput="updateDraftLinkReasonText('${escAttr(id)}', this.value, false)" />
     </div>`;
   }).join("");
 }
@@ -7527,7 +7705,12 @@ function renderZettelSourcePreview() {
   srcBox.innerHTML = foldHead + validIds.map((nid) => {
     const n = notes.find((x) => x.id === nid);
     if (!n) return "";
-    const reasonVal = (draftZettelLinkReasons && draftZettelLinkReasons[nid]) ? draftZettelLinkReasons[nid] : "";
+    const parsed = parseLinkReason((draftZettelLinkReasons && draftZettelLinkReasons[nid]) || "");
+    const activeRel = parsed.noteRel ? NOTE_LINK_RELATIONS[parsed.noteRel] : null;
+    const ph = activeRel ? activeRel.placeholder : "可选：先点上方标签，或补一句关联理由…";
+    const relChips = Object.values(NOTE_LINK_RELATIONS).map((r) =>
+      `<button type="button" class="note-rel-chip${parsed.noteRel === r.key ? " active" : ""}" onclick="toggleDraftNoteRel('${escAttr(nid)}', '${r.key}')">${r.full}</button>`
+    ).join("");
     return `<div class="zettel-source-item">
       <div class="between" style="gap:8px;align-items:flex-start;margin-bottom:4px;">
         <span style="font-weight:700;font-size:12px;color:#92400e;">📖 《${escapeHtml(n.book || "未知书目")}》</span>
@@ -7535,10 +7718,85 @@ function renderZettelSourcePreview() {
       </div>
       ${renderExpandableTextHtml(formatNoteSource(n, { contentFirst: true }), 92, "color:#78350f;line-height:1.55;")}
       ${n.thought ? renderExpandableTextHtml("💭 " + n.thought, 75, "color:#0f766e;font-size:12px;margin-top:4px;line-height:1.45;") : ""}
-      <input type="text" class="link-reason-input" style="margin-top:6px;width:100%;" value="${escapeHtml(reasonVal)}" placeholder="可选：写一句关联理由（如：支撑论据 / 反面案例）..." oninput="updateDraftLinkReason('${escAttr(nid)}', this.value)" />
+      <div class="note-rel-chips" style="margin-top:6px;">${relChips}</div>
+      <input type="text" class="link-reason-input" style="margin-top:5px;width:100%;" value="${escapeHtml(parsed.text)}" placeholder="${escapeHtml(ph)}" oninput="updateDraftLinkReasonText('${escAttr(nid)}', this.value, true)" />
     </div>`;
   }).join("");
   srcBox.classList.remove("hidden");
+}
+
+function renderZettelSimilarAttachBanner(note) {
+  const box = document.getElementById("zettelSimilarAttachBanner");
+  if (!box) return;
+  if (!note || editingZettelId || !zettelCards.length) {
+    box.classList.add("hidden");
+    box.replaceChildren();
+    return;
+  }
+  const matches = zettelCards
+    .filter((z) => !(z.sourceNoteIds || []).includes(note.id) && !(z.links || []).includes(note.id))
+    .map((z) => ({ z, ...scoreZettelForNote(z, note) }))
+    .filter((x) => x.score >= 6)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 2);
+  if (!matches.length) {
+    box.classList.add("hidden");
+    box.replaceChildren();
+    return;
+  }
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="zettel-similar-attach-head">💡 库里已有高度相似的旧卡（可直接改挂，避免写出重复观点）：</div>
+    ${matches.map(({ z, reason }) => `
+      <div class="zettel-similar-attach-item">
+        <div class="between" style="gap:6px;">
+          <span style="font-weight:700;font-size:12.5px;color:#0f172a;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${z.cardKind === "concept" ? "📘" : "🧬"} ${escapeHtml(z.code)} ${escapeHtml(z.title || "未命名观点")}</span>
+          <span style="font-size:10.5px;color:#0369a1;background:#e0f2fe;padding:1px 6px;border-radius:999px;flex-shrink:0;">${escapeHtml(reason || "高相似")}</span>
+        </div>
+        ${z.body ? `<div class="muted" style="font-size:11.5px;line-height:1.45;">${escapeHtml(z.body.slice(0, 72))}${z.body.length > 72 ? "…" : ""}</div>` : ""}
+        <div class="row" style="gap:6px;margin-top:2px;">
+          <button type="button" class="secondary" style="padding:3px 9px;font-size:11.5px;" onclick="redirectDraftNoteToExistingZettel('${escAttr(z.id)}')">📎 直接改挂到此卡</button>
+          <button type="button" class="ghost" style="padding:3px 9px;font-size:11.5px;" onclick="linkSimilarZettelInDraft('${escAttr(z.id)}')">🔗 仍建新卡并关联</button>
+        </div>
+      </div>
+    `).join("")}
+  `;
+}
+
+function redirectDraftNoteToExistingZettel(encodedZId) {
+  const zId = decodeURIComponent(encodedZId);
+  const z = zettelCards.find((c) => c.id === zId);
+  const nid = draftZettelSourceNoteIds[0] || draftZettelSourceNoteId;
+  const n = nid ? notes.find((x) => x.id === nid) : null;
+  if (!z || !n) return;
+  z.sourceNoteIds = Array.isArray(z.sourceNoteIds) ? z.sourceNoteIds : [];
+  if (!z.sourceNoteIds.includes(n.id)) z.sourceNoteIds.push(n.id);
+  z.linkReasons = z.linkReasons || {};
+  const chosenReason = (draftZettelLinkReasons && draftZettelLinkReasons[n.id]) || "📊 论据";
+  z.linkReasons[n.id] = chosenReason;
+  z.updatedAt = nowStamp();
+  saveZettelsOnly();
+  recordHabitAction("note", n.id);
+  recordHabitAction("link", `${z.id}_${n.id}`, 1);
+  closeZettelModal(true, true);
+  refreshAllCardViews();
+  if (currentTabName === "review") renderCarousel();
+  if (typeof renderReviewNoteSearch === "function") renderReviewNoteSearch();
+  showToast(`📎 已直接改挂到 [${z.code}] ${(z.title || "").slice(0, 14)}`);
+  openCardPreview("zettel", z.id, true);
+}
+
+function linkSimilarZettelInDraft(encodedZId) {
+  const zId = decodeURIComponent(encodedZId);
+  if (!draftZettelLinks.includes(zId)) {
+    draftZettelLinks.push(zId);
+    if (!draftZettelLinkReasons[zId]) draftZettelLinkReasons[zId] = "⬅️ 类比";
+    renderZettelSelectedLinks();
+    saveZettelDraft();
+  }
+  const box = document.getElementById("zettelSimilarAttachBanner");
+  if (box) { box.classList.add("hidden"); box.replaceChildren(); }
+  showToast("🔗 已关联该旧卡（可点选东西南北调整关系）");
 }
 
 function removeDraftSourceNote(encodedId) {
@@ -7572,16 +7830,17 @@ function openZettelModal(zId = "", parentCode = "", focusField = "", caretOffset
     : "";
   document.getElementById("zettelModalTitle").textContent = isEditingSeed
     ? `🌱 完善雏形卡${queueLabel}`
-    : (existing ? "✏️ 编辑永久卡片" : (parentCode ? `🌿 衍生子卡（挂在 ${parentCode} 下）` : "🧬 新建永久卡片"));
+    : (existing ? "✏️ 编辑永久卡片" : "🧬 新建永久卡片");
   const saveAsSeedBtn = document.getElementById("zettelSaveAsSeedBtn");
   const primarySaveBtn = document.getElementById("zettelPrimarySaveBtn");
   if (saveAsSeedBtn) saveAsSeedBtn.classList.toggle("hidden", !!(existing && !isEditingSeed));
   if (primarySaveBtn) primarySaveBtn.textContent = isEditingSeed ? "✨ 完善并转正" : "保存永久卡";
-  populateZettelParentOptions(existing ? existing.parentCode : parentCode, zId);
+  populateZettelParentOptions("", zId);
   populateBookTitleDatalist();
-  document.getElementById("zettelCodeInput").value = existing ? existing.code : generateNextZettelCode(parentCode);
+  document.getElementById("zettelCodeInput").value = existing ? existing.code : generateNextZettelCode("");
   const advFold = document.getElementById("zettelCodeAdvanced");
   if (advFold) advFold.open = false;
+  setDraftZettelKind(existing && existing.cardKind === "concept" ? "concept" : "insight");
   document.getElementById("zettelTitleInput").value = existing ? (existing.title || "") : "";
   document.getElementById("zettelBodyInput").value = existing ? (existing.body || "") : "";
   const sbInp = document.getElementById("zettelSourceBookInput");
@@ -7591,6 +7850,15 @@ function openZettelModal(zId = "", parentCode = "", focusField = "", caretOffset
   toggleZettelArchiveFold(focusField === "sourceBook" || focusField === "code");
   draftZettelTags = existing ? [...(existing.tags || [])] : [];
   draftZettelLinks = existing ? [...(existing.links || [])] : [];
+  // 兼容旧入口传入的 parentCode：自动转成一条「⬆️ 溯源」连线，彻底统一到东西南北体系
+  if (!existing && parentCode) {
+    const pCard = zettelCards.find((c) => c.code === parentCode);
+    if (pCard && !draftZettelLinks.includes(pCard.id)) {
+      draftZettelLinks.push(pCard.id);
+      draftZettelLinkReasons[pCard.id] = "⬆️ 溯源";
+    }
+  }
+  renderZettelSimilarAttachBanner(null);
   zettelTagsExpanded = false;
   renderZettelTagPicker();
   renderZettelSelectedLinks();
@@ -7640,6 +7908,7 @@ function openZettelFromNote(encodedNoteId) {
   document.getElementById("zettelCodeInput").value = generateNextZettelCode("");
   const advFold = document.getElementById("zettelCodeAdvanced");
   if (advFold) advFold.open = false;
+  setDraftZettelKind("insight");
   document.getElementById("zettelTitleInput").value = "";
   document.getElementById("zettelBodyInput").value = [ne.extra, n.thought].filter(Boolean).join("\n");
   const sbInp = document.getElementById("zettelSourceBookInput");
@@ -7661,6 +7930,7 @@ function openZettelFromNote(encodedNoteId) {
   if (typeof renderZettelEditorBacklinksAndUnlinked === "function") renderZettelEditorBacklinksAndUnlinked();
 
   renderZettelSourcePreview();
+  renderZettelSimilarAttachBanner(n);
 
   checkZettelDraftBanner();
   zettelInitialSnap = getZettelModalSnapshot();
@@ -7767,7 +8037,8 @@ function saveZettelModal(opts = {}) {
       }
       const oldCode = card.code;
       card.code = code;
-      card.parentCode = parentCode;
+      card.parentCode = "";
+      card.cardKind = draftZettelKind;
       card.title = title;
       card.body = body;
       card.tags = tags;
@@ -7797,7 +8068,8 @@ function saveZettelModal(opts = {}) {
     zettelCards.push({
       id: savedId,
       code,
-      parentCode,
+      parentCode: "",
+      cardKind: draftZettelKind,
       title,
       body,
       tags,
@@ -8081,28 +8353,23 @@ function renderZettelBox() {
   updateZettelBadge();
   updateZettelDraftBadge();
   const seedCnt = zettelCards.filter((c) => !!c.isSeed).length;
+  const conceptCnt = zettelCards.filter((c) => c.cardKind === "concept").length;
+  const insightCnt = zettelCards.length - conceptCnt;
   const orphanCnt = zettelCards.filter((c) => getZettelLinkCount(c) === 0).length;
   const unindexedCnt = zettelCards.filter((c) => !isZettelInAnyMoc(c)).length;
-  const trunkCnt = zettelCards.filter((c) => !c.parentCode).length;
-  const curFilter = appPrefs.zettelFilter || "all";
+  const curFilter = (appPrefs.zettelFilter === "trunk" ? "all" : appPrefs.zettelFilter) || "all";
   renderSeedReminderBanner(seedCnt);
   renderMocEmergenceBanner();
 
-  const filterMetaMap = {
-    all: `全部 (${zettelCards.length})`,
-    seed: `🌱 雏形待完善 (${seedCnt})`,
-    orphan: `🏝️ 孤立未连 (${orphanCnt})`,
-    unindexed: `📂 未归主题 (${unindexedCnt})`,
-    trunk: `🌳 主干父卡 (${trunkCnt})`
-  };
   const filterBar = document.getElementById("zettelFilterBar");
   if (filterBar) {
     const filters = [
       { id: "all", label: `全部 (${zettelCards.length})` },
+      { id: "insight", label: `💡 观点卡 (${insightCnt})` },
+      { id: "concept", label: `📘 概念卡 (${conceptCnt})` },
       { id: "seed", label: `🌱 雏形卡 (${seedCnt})` },
       { id: "orphan", label: `🏝️ 孤立卡 (${orphanCnt})` },
-      { id: "unindexed", label: `📂 未归主题 (${unindexedCnt})` },
-      { id: "trunk", label: `🌳 主干父卡 (${trunkCnt})` }
+      { id: "unindexed", label: `📂 未归主题 (${unindexedCnt})` }
     ];
     filterBar.innerHTML = filters.map((f) => `<button type="button" class="filter-pill-btn ${curFilter === f.id ? "active" : ""}" onclick="setZettelFilter('${f.id}')">${f.label}</button>`).join("");
   }
@@ -8118,16 +8385,16 @@ function renderZettelBox() {
     toolsBtn.innerHTML = renderSortTriggerHtml(sortLabelMap[zSort.field] || "排序", zSort.dir, curFilter !== "all");
   }
   const sortMul = zSort.dir === "asc" ? 1 : -1;
-  const isTreeMode = zSort.field === "code" && zSort.dir === "asc" && curFilter === "all";
 
   const kw = (document.getElementById("zettelSearch")?.value || "").trim().toLowerCase();
   const tokens = kw ? kw.split(/\s+/).filter(Boolean) : [];
   const sorted = [...zettelCards]
     .filter((c) => {
       if (curFilter === "seed" && !c.isSeed) return false;
+      if (curFilter === "concept" && c.cardKind !== "concept") return false;
+      if (curFilter === "insight" && c.cardKind === "concept") return false;
       if (curFilter === "orphan" && getZettelLinkCount(c) > 0) return false;
       if (curFilter === "unindexed" && isZettelInAnyMoc(c)) return false;
-      if (curFilter === "trunk" && c.parentCode) return false;
       if (!tokens.length) return true;
       const hay = `${c.code} ${c.title || ""} ${c.body || ""} ${c.sourceBook || ""} ${(c.tags || []).join(" ")}`.toLowerCase();
       return tokens.every((tk) => hay.includes(tk));
@@ -8186,87 +8453,10 @@ function renderZettelBox() {
     return;
   }
 
-  // 计算每张卡的子孙数量，支持父卡树状折叠（兼容手动改编号的父子推断）
-  const allZettelCodeSet = new Set(zettelCards.map((x) => x.code).filter(Boolean));
-  const codeParentMap = new Map(zettelCards.map((x) => [x.code, resolveZettelParentCode(x, allZettelCodeSet)]));
-  const hasCollapsedAncestor = (code) => {
-    if (tokens.length) return false; // 搜索时自动展开全部匹配结果
-    let cur = codeParentMap.get(code) || "";
-    const guard = new Set();
-    while (cur && !guard.has(cur)) {
-      if (collapsedZettelCodes.has(cur)) return true;
-      guard.add(cur);
-      cur = codeParentMap.get(cur) || "";
-    }
-    return false;
-  };
-  const countDescendants = (rootCode) => {
-    let cnt = 0;
-    for (const item of zettelCards) {
-      let cur = codeParentMap.get(item.code) || "";
-      const guard = new Set();
-      while (cur && !guard.has(cur)) {
-        if (cur === rootCode) { cnt++; break; }
-        guard.add(cur);
-        cur = codeParentMap.get(cur) || "";
-      }
-    }
-    return cnt;
-  };
-
-  let orderedEntries = [];
-  if (isTreeMode && !tokens.length) {
-    const codeSet = new Set(sorted.map((x) => x.code));
-    const childrenMap = new Map();
-    const roots = [];
-    sorted.forEach((c) => {
-      const p = codeParentMap.get(c.code) || "";
-      if (p && p !== c.code && codeSet.has(p)) {
-        if (!childrenMap.has(p)) childrenMap.set(p, []);
-        childrenMap.get(p).push(c);
-      } else {
-        roots.push(c);
-      }
-    });
-    const visited = new Set();
-    const walk = (node, depth) => {
-      if (visited.has(node.id)) return;
-      visited.add(node.id);
-      if (!hasCollapsedAncestor(node.code)) {
-        orderedEntries.push({ c: node, depth });
-      }
-      const kids = (childrenMap.get(node.code) || []).toSorted((a, b) => compareZettelCodes(a.code, b.code));
-      kids.forEach((k) => walk(k, depth + 1));
-    };
-    roots.sort((a, b) => compareZettelCodes(a.code, b.code)).forEach((r) => walk(r, 0));
-    sorted.forEach((c) => { if (!visited.has(c.id)) orderedEntries.push({ c, depth: 0 }); });
-  } else {
-    orderedEntries = (isTreeMode ? sorted.filter((c) => !hasCollapsedAncestor(c.code)) : sorted).map((c) => ({ c, depth: 0 }));
-  }
-
-  const rowsHtml = orderedEntries.map(({ c, depth }) => {
-    const indentPx = Math.min(54, depth * 18);
-    const padLeftPx = 14 + indentPx;
-    const descCount = countDescendants(c.code);
-    const isCollapsed = collapsedZettelCodes.has(c.code);
+  // 扁平原子化列表（彻底卸载父子编码树缩进负担，改由东西南北双链 + MOC 索引构建知识结构）
+  const rowsHtml = sorted.map((c) => {
     const isExpanded = expandedZettelIds.has(c.id);
-    const foldBtn = descCount > 0 && isTreeMode && !tokens.length
-      ? `<button type="button" class="tree-fold-btn" onclick="event.stopPropagation(); toggleZettelFold('${escapeHtml(c.code)}')" title="展开或折叠子卡">${isCollapsed ? `▸ ${descCount}` : `▾ ${descCount}`}</button>`
-      : "";
-
-    // 非树状模式下（按编辑/创建时间排序、筛选、搜索）保留 1 › 1a 层级面包屑，点击祖先可向上游叠栈查看
-    let hierCrumbHtml = "";
-    if (!isTreeMode || tokens.length > 0) {
-      const ancestors = getZettelAncestorChain(c);
-      if (ancestors.length) {
-        hierCrumbHtml = `<div class="zettel-hier-crumb" onclick="event.stopPropagation()">
-          <span class="zettel-hier-ico">🌳</span>
-          ${ancestors.map((anc) => `<button type="button" class="zettel-hier-btn" title="${escapeHtml(anc.title || anc.code)}" onclick="openCardPreview('zettel', '${escAttr(anc.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'parent', viaLabel: '上级祖先', fromCode: '${escAttr(c.code)}' })">${escapeHtml(anc.code)}${anc.title ? ` ${escapeHtml(anc.title.slice(0, 6))}` : ""}</button>`).join(`<span class="zettel-hier-sep">›</span>`)}
-          <span class="zettel-hier-sep">›</span>
-          <span class="zettel-hier-cur">${escapeHtml(c.code)}</span>
-        </div>`;
-      }
-    }
+    const isConcept = c.cardKind === "concept";
 
     const allLinkedNoteIds = [];
     [...(c.sourceNoteIds || []), ...(c.links || [])].forEach((nid) => {
@@ -8278,10 +8468,6 @@ function renderZettelBox() {
     const bookLabel = srcNote?.book || c.sourceBook || "";
     const shortDate = (c.updatedAt || c.createdAt || "").slice(5, 10);
 
-    const guideLinesHtml = depth > 0
-      ? `<span class="outline-tree-rail" style="left: ${14 + Math.max(0, indentPx - 12)}px;"></span><span class="outline-tree-branch" style="left: ${14 + Math.max(0, indentPx - 12)}px;"></span>`
-      : "";
-
     const previewText = c.body
       ? highlightText(c.body, tokens)
       : (srcNote ? `“${highlightText(srcNote.quote || "", tokens)}”` : (c.isSeed ? "尚未填写观点正文，点击下方「去完善」继续补充" : ""));
@@ -8289,9 +8475,9 @@ function renderZettelBox() {
     const collapsedHtml = `
       ${previewText ? `<div class="outline-preview" data-dbl-field="body">${previewText}</div>` : ""}
       <div class="outline-meta-line">
-        ${bookLabel ? `<span style="max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📖 《${escapeHtml(bookLabel)}》</span><span class="outline-meta-sep">·</span>` : ""}
+        ${isConcept ? `<span class="zettel-concept-badge">📘 概念</span><span class="outline-meta-sep">·</span>` : ""}
+        ${bookLabel ? `<span style="max-width: 165px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📖 《${escapeHtml(bookLabel)}》</span><span class="outline-meta-sep">·</span>` : ""}
         <span>🔗 ${totalLinkCount}</span>
-        ${descCount > 0 && (!isTreeMode || tokens.length > 0) ? `<span class="outline-meta-sep">·</span><span>🌿 ${descCount}子卡</span>` : ""}
         ${(c.tags || []).slice(0, 2).map((t) => `<span class="outline-meta-sep">·</span><span>#${escapeHtml(t)}</span>`).join("")}
         ${c.isSeed ? `<span class="outline-meta-sep">·</span><span class="outline-meta-seed">🌱 待完善</span>` : ""}
         ${totalLinkCount === 0 ? `<span class="outline-meta-sep">·</span><span class="outline-meta-orphan">孤立</span>` : ""}
@@ -8306,7 +8492,8 @@ function renderZettelBox() {
         ? `<div class="zettel-source-stack" style="margin-top:8px;margin-bottom:6px;">${allLinkedNoteIds.map((nid) => {
             const sn = notes.find((n) => n.id === nid);
             if (!sn) return "";
-            const rTxt = lrMap[nid] ? `<div class="muted" style="font-size:11px;margin-top:3px;">🔗 关联理由：${escapeHtml(lrMap[nid])}</div>` : "";
+            const rBadge = lrMap[nid] ? renderLinkReasonBadgeHtml(lrMap[nid], false) : "";
+            const rTxt = rBadge ? `<div style="margin-top:4px;font-size:11.5px;">${rBadge}</div>` : "";
             return `<div class="zettel-source-item" style="padding:8px 10px;font-size:12.5px;">
               <div style="font-weight:700;font-size:11.5px;color:#92400e;margin-bottom:2px;">📖 书摘来源</div>
               ${renderExpandableTextHtml(formatNoteSource(sn, { contentFirst: true }), 110, "color:#78350f;line-height:1.55;")}
@@ -8318,8 +8505,12 @@ function renderZettelBox() {
         const tz = zettelCards.find((x) => x.id === tid);
         if (!tz) return "";
         const rawReason = lrMap[tid] || "";
-        const reasonHtml = rawReason ? `<span class="link-reason-text">(${escapeHtml(rawReason)})</span>` : "";
-        return `<span class="zettel-link-pill${tz.isSeed ? " seed-pill" : ""}" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(tz.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'out', viaLabel: '${escAttr(rawReason.slice(0, 12))}', fromCode: '${escAttr(c.code)}' })">↗ ${tz.isSeed ? "🌱 " : ""}${escapeHtml(tz.code)} ${escapeHtml((tz.title || tz.body || "").slice(0, 12))}${reasonHtml}</span>`;
+        const parsedR = parseLinkReason(rawReason);
+        const dirMeta = parsedR.dir ? LINK_COMPASS_DIRS[parsedR.dir] : null;
+        const dirCls = dirMeta ? ` ${dirMeta.cls}` : "";
+        const prefixIco = dirMeta ? `${dirMeta.icon} ` : "↗ ";
+        const subTxt = parsedR.text ? `<span class="link-reason-text">(${escapeHtml(parsedR.text)})</span>` : "";
+        return `<span class="zettel-link-pill${tz.isSeed ? " seed-pill" : ""}${dirCls}" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(tz.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'out', viaLabel: '${escAttr(rawReason.slice(0, 14))}', fromCode: '${escAttr(c.code)}' })">${prefixIco}${tz.cardKind === "concept" ? "📘 " : (tz.isSeed ? "🌱 " : "")}${escapeHtml(tz.code)} ${escapeHtml((tz.title || tz.body || "").slice(0, 12))}${subTxt}</span>`;
       }).filter(Boolean);
       const backLinkCards = zettelCards.filter((x) => x.id !== c.id && (x.links || []).includes(c.id));
       const backLinksCtxHtml = backLinkCards.length
@@ -8327,30 +8518,17 @@ function renderZettelBox() {
             <div class="zettel-backlink-ctx-head">↩ 反向引用上下文 (${backLinkCards.length})</div>
             ${backLinkCards.map((x) => {
               const rawBr = (x.linkReasons && x.linkReasons[c.id]) ? x.linkReasons[c.id] : "";
+              const invReasonHtml = rawBr ? renderLinkReasonBadgeHtml(rawBr, true) : "";
               const ctxHtml = getBacklinkContextHtml(x, c);
-              return `<div class="zettel-backlink-ctx-card" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(x.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'back', viaLabel: '${escAttr(rawBr.slice(0, 12))}', fromCode: '${escAttr(c.code)}' })">
+              return `<div class="zettel-backlink-ctx-card" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(x.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'back', viaLabel: '${escAttr(rawBr.slice(0, 14))}', fromCode: '${escAttr(c.code)}' })">
                 <div class="zettel-backlink-ctx-top">
-                  <span>↩ ${x.isSeed ? "🌱 " : ""}${escapeHtml(x.code)} ${escapeHtml(x.title || "未命名观点")}</span>
+                  <span>↩ ${x.cardKind === "concept" ? "📘 " : (x.isSeed ? "🌱 " : "")}${escapeHtml(x.code)} ${escapeHtml(x.title || "未命名观点")}</span>
                   <span style="font-size:11px;font-weight:500;color:#0f766e;">向上叠卡 ↗</span>
                 </div>
-                ${rawBr ? `<div class="zettel-backlink-ctx-reason">💬 ${escapeHtml(rawBr)}</div>` : ""}
+                ${invReasonHtml ? `<div class="zettel-backlink-ctx-reason">${invReasonHtml}</div>` : ""}
                 <div class="zettel-backlink-ctx-excerpt">${ctxHtml}</div>
               </div>`;
             }).join("")}
-          </div>`
-        : "";
-      const descendantsTree = getZettelDescendantsTree(c);
-      const childTreeHtml = descendantsTree.length
-        ? `<div class="zettel-child-tree-wrap">
-            <div class="zettel-child-tree-head">🌿 下级子卡层级 (${descendantsTree.length})</div>
-            ${descendantsTree.map(({ card: ch, depth: chDepth }) => `
-              <div class="zettel-child-tree-item" style="margin-left:${Math.min(28, (chDepth - 1) * 14)}px;" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(ch.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'child', viaLabel: '衍生子卡', fromCode: '${escAttr(c.code)}' })">
-                <span class="zettel-child-branch">↳</span>
-                <span class="zettel-child-code">${escapeHtml(ch.code)}</span>
-                <span class="zettel-child-title">${ch.isSeed ? "🌱 " : ""}${escapeHtml(ch.title || ch.body || "未命名观点")}</span>
-                <span class="zettel-child-cue">叠卡 →</span>
-              </div>
-            `).join("")}
           </div>`
         : "";
       const unlinkedList = findUnlinkedMentions(c, 4);
@@ -8366,7 +8544,7 @@ function renderZettelBox() {
             ${unlinkedList.map((u) => `
               <div class="zettel-unlinked-item">
                 <div class="zettel-unlinked-info" onclick="openCardPreview('zettel', '${escAttr(u.card.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'out', viaLabel: '${escAttr(u.directionHint)}', fromCode: '${escAttr(c.code)}' })">
-                  <div class="zettel-unlinked-title">🧬 ${escapeHtml(u.card.code)} ${escapeHtml(u.card.title || "未命名观点")}</div>
+                  <div class="zettel-unlinked-title">${u.card.cardKind === "concept" ? "📘" : "🧬"} ${escapeHtml(u.card.code)} ${escapeHtml(u.card.title || "未命名观点")}</div>
                   <div class="zettel-unlinked-snippet"><b>${escapeHtml(u.directionHint)}：</b>${u.snippetHtml}</div>
                 </div>
                 <button type="button" class="unlinked-quick-btn" onclick="event.stopPropagation(); quickAddUnlinkedMention('${escAttr(c.id)}', '${escAttr(u.card.id)}', '${escAttr(u.directionHint)}', 'vault')">＋ 补链</button>
@@ -8377,12 +8555,11 @@ function renderZettelBox() {
       const linksHtml = (outLinks.length || unlinkedPillHtml)
         ? `<div class="row" style="margin-top: 8px; gap: 5px;">${outLinks.join("")}${unlinkedPillHtml}</div>`
         : "";
-      const resolvedP = codeParentMap.get(c.code) || "";
       const rolePill = c.isSeed
         ? `<span class="seed-badge">🌱 雏形待完善</span>`
-        : (resolvedP
-          ? `<span class="zettel-role-pill">🌿 衍生自 ${escapeHtml(resolvedP)}</span>`
-          : `<span class="zettel-role-pill parent">🌳 主干父卡</span>`);
+        : (isConcept
+          ? `<span class="zettel-concept-badge">📘 概念卡 · 公共地基</span>`
+          : `<span class="zettel-role-pill parent">💡 观点卡</span>`);
       const fullBodyHtml = (!c.body && c.isSeed && srcNote)
         ? `<div data-dbl-field="body" style="margin-top: 6px; font-size: 13.5px; line-height: 1.6; color: #64748b; font-style: italic; white-space: pre-wrap;">“${escapeHtml(srcNote.quote)}”</div>`
         : (c.body ? `<div data-dbl-field="body" style="margin-top: 6px; font-size: 14px; line-height: 1.65; color: #334155; white-space: pre-wrap;">${highlightText(c.body, tokens)}</div>` : "");
@@ -8393,7 +8570,6 @@ function renderZettelBox() {
           ${fullBodyHtml}
           ${srcHtml}
           ${tagsHtml ? `<div class="row" style="margin-top: 8px; gap: 5px;">${tagsHtml}</div>` : ""}
-          ${childTreeHtml}
           ${linksHtml}
           ${unlinkedBoxHtml}
           ${backLinksCtxHtml}
@@ -8402,26 +8578,23 @@ function renderZettelBox() {
             ${c.updatedAt ? `<span>编辑 ${escapeHtml(c.updatedAt)}</span>` : ""}
           </div>
           <div class="outline-actions-bar">
-            <button type="button" class="outline-act-primary${c.isSeed ? " seed" : ""}" onclick="event.stopPropagation(); openZettelModal('${escAttr(c.id)}')">${c.isSeed ? "✨ 去完善" : "✏️ 编辑"}</button>
-            <button type="button" class="outline-act-secondary" onclick="event.stopPropagation(); openZettelModal('', '${escAttr(c.code)}')" title="在此卡片下衍生子卡">＋ 衍生子卡</button>
+            <button type="button" class="outline-act-primary${c.isSeed ? " seed" : ""}" onclick="event.stopPropagation(); openZettelModal('${escAttr(c.id)}')">${c.isSeed ? "✨ 去完善" : "✏️ 编辑 / 双链"}</button>
+            <button type="button" class="outline-act-secondary" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(c.id)}', true)">🗂️ 叠栈漫游</button>
             <button type="button" class="outline-act-danger" onclick="event.stopPropagation(); deleteZettelCard('${escAttr(c.id)}')" title="删除卡片">🗑️ 删除</button>
           </div>
         </div>
       `;
     }
 
-    return `<div class="zettel-card outline-row${c.isSeed ? " seed-card" : ""}${isExpanded ? " is-expanded" : ""}" id="zcard-${escapeHtml(c.id)}" data-dbl-action="zettel" data-dbl-id="${escapeHtml(c.id)}" style="padding-left: ${padLeftPx}px;" onclick="onZettelRowClick(event, '${escAttr(c.id)}')">
-      ${guideLinesHtml}
+    return `<div class="zettel-card outline-row${c.isSeed ? " seed-card" : ""}${isExpanded ? " is-expanded" : ""}" id="zcard-${escapeHtml(c.id)}" data-dbl-action="zettel" data-dbl-id="${escapeHtml(c.id)}" style="padding-left: 14px;" onclick="onZettelRowClick(event, '${escAttr(c.id)}')">
       <div class="outline-row-inner">
         <div class="outline-code-col">
           <span class="zettel-code-badge">${highlightText(c.code, tokens)}</span>
         </div>
         <div class="outline-main-col">
-          ${hierCrumbHtml}
           <div class="outline-title-line">
-            <div class="card-full-title" data-dbl-field="title">${highlightText(c.title || "未命名观点", tokens)}</div>
+            <div class="card-full-title" data-dbl-field="title">${isConcept ? "📘 " : ""}${highlightText(c.title || "未命名观点", tokens)}</div>
             <div class="outline-right-ctrl">
-              ${foldBtn}
               <span class="outline-chevron" aria-hidden="true">${isExpanded ? "▴" : "▾"}</span>
             </div>
           </div>
@@ -8432,13 +8605,6 @@ function renderZettelBox() {
   }).join("");
 
   box.innerHTML = `<div class="zettel-outline-list">${rowsHtml}</div>`;
-
-  const foldAllBtn = document.getElementById("zettelFoldAllBtn");
-  if (foldAllBtn) {
-    const hasAnyParent = zettelCards.some((c) => !c.parentCode && countDescendants(c.code) > 0);
-    const allFolded = hasAnyParent && zettelCards.filter((c) => !c.parentCode && countDescendants(c.code) > 0).every((c) => collapsedZettelCodes.has(c.code));
-    foldAllBtn.textContent = allFolded ? "展开全部" : "折叠子卡";
-  }
 }
 
 const collapsedZettelCodes = new Set();
@@ -9359,19 +9525,19 @@ function buildGraphData() {
     const key = `${a}->${b}:${kind}`;
     if (edgeSeen.has(key)) return;
     edgeSeen.add(key);
-    edges.push({ a, b, kind });
+    edges.push({ a, b, kind, compassDir: "" });
   };
 
-  // 1. 永久卡节点（区分父卡 / 子卡）
+  // 1. 永久卡节点（区分 📘 概念卡 与 💡 观点卡）
   const sortedZ = zettelCards.toSorted((a, b) => compareZettelCodes(a.code, b.code));
   const goldenAngle = 2.399963229728653;
   sortedZ.forEach((z, idx) => {
-    const isParent = !z.parentCode;
-    const rad = (isParent ? 110 : 180) + Math.sqrt(idx + 1) * 58;
+    const isConcept = z.cardKind === "concept";
+    const rad = (isConcept ? 105 : 165) + Math.sqrt(idx + 1) * 58;
     const ang = idx * goldenAngle;
     nodesMap.set(z.id, {
       id: z.id,
-      type: isParent ? "parent" : "zettel",
+      type: isConcept ? "concept" : "zettel",
       code: z.code || "",
       title: z.title || "未命名观点",
       body: z.body || "",
@@ -9381,7 +9547,7 @@ function buildGraphData() {
       vx: 0,
       vy: 0,
       degree: 0,
-      r: isParent ? 15 : 11
+      r: isConcept ? 14 : 11
     });
   });
 
@@ -9417,7 +9583,12 @@ function buildGraphData() {
     }
     (z.links || []).forEach((tid) => {
       if (nodesMap.has(tid)) {
+        const beforeLen = edges.length;
         addEdge(z.id, tid, "link");
+        if (edges.length > beforeLen) {
+          const parsedR = parseLinkReason((z.linkReasons && z.linkReasons[tid]) || "");
+          edges[edges.length - 1].compassDir = parsedR.dir || "";
+        }
       } else if (opts.showLit) {
         const n = notes.find((x) => x.id === tid);
         if (n) {
@@ -9639,6 +9810,7 @@ function zoomGraphBy(factor, centerSx, centerSy) {
 
 function getGraphNodeColor(n) {
   if (n.type === "moc") return "#14b8a6";
+  if (n.type === "concept") return "#0ea5e9";
   if (n.type === "parent") return "#818cf8";
   if (n.type === "zettel") return "#60a5fa";
   return "#f59e0b";
@@ -9710,7 +9882,7 @@ function drawZettelGraph() {
   }
   const hasFocus = focusSet.size > 0;
 
-  // 1. 绘制连线
+  // 1. 绘制连线（全图低透明保持干净克制，点选或聚焦时亮起清晰东西南北 4 色）
   graphEdges.forEach((e) => {
     const na = byId.get(e.a);
     const nb = byId.get(e.b);
@@ -9719,29 +9891,46 @@ function drawZettelGraph() {
     const pb = worldToScreen(nb.x, nb.y);
     const isFocusEdge = hasFocus && (e.a === graphSelectedId || e.b === graphSelectedId);
     const isSearchEdge = matchSet && (matchSet.has(e.a) && matchSet.has(e.b));
+    const dirMeta = e.compassDir ? LINK_COMPASS_DIRS[e.compassDir] : null;
+    const showCompassColor = isFocusEdge || Boolean(graphLocalCenterId);
 
-    let alpha = graphDarkTheme ? 0.42 : 0.45;
-    if (hasFocus) alpha = isFocusEdge ? 0.92 : 0.08;
-    else if (matchSet) alpha = isSearchEdge ? 0.85 : 0.1;
+    let alpha = graphDarkTheme ? 0.28 : 0.3;
+    if (hasFocus) alpha = isFocusEdge ? 0.94 : 0.07;
+    else if (matchSet) alpha = isSearchEdge ? 0.85 : 0.09;
+    else if (graphLocalCenterId && dirMeta) alpha = 0.78;
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.beginPath();
-    ctx.moveTo(pa.x, pa.y);
-    ctx.lineTo(pb.x, pb.y);
     if (e.kind === "tree") {
       ctx.strokeStyle = graphDarkTheme ? "#818cf8" : "#4f46e5";
-      ctx.lineWidth = isFocusEdge ? 2.4 : 1.6;
+      ctx.lineWidth = isFocusEdge ? 2.4 : 1.5;
     } else if (e.kind === "moc") {
       ctx.strokeStyle = graphDarkTheme ? "#2dd4bf" : "#0d9488";
-      ctx.lineWidth = isFocusEdge ? 2.2 : 1.4;
+      ctx.lineWidth = isFocusEdge ? 2.2 : 1.3;
     } else if (e.kind === "lit") {
       ctx.strokeStyle = graphDarkTheme ? "#fbbf24" : "#d97706";
-      ctx.lineWidth = isFocusEdge ? 2.0 : 1.25;
+      ctx.lineWidth = isFocusEdge ? 2.0 : 1.2;
+    } else if (dirMeta && showCompassColor) {
+      ctx.strokeStyle = graphDarkTheme ? dirMeta.colorDark : dirMeta.colorLight;
+      ctx.lineWidth = isFocusEdge ? 2.5 : 1.7;
+      if (e.compassDir === "E") ctx.setLineDash([6, 4]);
     } else {
-      ctx.strokeStyle = graphDarkTheme ? "#38bdf8" : "#0284c7";
-      ctx.lineWidth = isFocusEdge ? 2.2 : 1.4;
-      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = dirMeta && e.compassDir === "E"
+        ? (graphDarkTheme ? "#fbbf24" : "#d97706")
+        : (dirMeta && e.compassDir === "W" ? (graphDarkTheme ? "#a78bfa" : "#7c3aed") : (graphDarkTheme ? "#94a3b8" : "#64748b"));
+      ctx.lineWidth = isFocusEdge ? 2.2 : 1.35;
+      if (e.compassDir === "E") ctx.setLineDash([5, 4]);
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(pa.x, pa.y);
+    if (e.compassDir === "W") {
+      // 类比/跨界连线用轻微弧线，一眼识别跨区连接
+      const mx = (pa.x + pb.x) / 2 - (pb.y - pa.y) * 0.14;
+      const my = (pa.y + pb.y) / 2 + (pb.x - pa.x) * 0.14;
+      ctx.quadraticCurveTo(mx, my, pb.x, pb.y);
+    } else {
+      ctx.lineTo(pb.x, pb.y);
     }
     ctx.stroke();
     ctx.setLineDash([]);
@@ -9895,8 +10084,9 @@ function renderGraphNodeCard() {
   }
   const badgeMap = {
     moc: `<span style="background:#0d9488;color:#fff;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">🗺️ 主题索引</span>`,
-    parent: `<span style="background:#4f46e5;color:#fff;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">🌳 父卡 ${escapeHtml(n.code)}</span>`,
-    zettel: `<span style="background:#2563eb;color:#fff;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">🧬 永久卡 ${escapeHtml(n.code)}</span>`,
+    concept: `<span style="background:#0284c7;color:#fff;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">📘 概念卡 ${escapeHtml(n.code)}</span>`,
+    parent: `<span style="background:#4f46e5;color:#fff;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">💡 观点卡 ${escapeHtml(n.code)}</span>`,
+    zettel: `<span style="background:#2563eb;color:#fff;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">💡 观点卡 ${escapeHtml(n.code)}</span>`,
     lit: `<span style="background:#d97706;color:#fff;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">📖 文献书摘</span>`
   };
   const isLocalThis = graphLocalCenterId === n.id;
@@ -10844,22 +11034,25 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
     badgeHtml = `<span class="zettel-code-badge" style="margin-right:0;">${escapeHtml(z.code)}</span>` +
       (z.isSeed
         ? `<span class="seed-badge">🌱 雏形待完善</span>`
-        : (resolvedP ? `<span class="zettel-role-pill">🌿 衍生自 ${escapeHtml(resolvedP)}</span>` : `<span class="zettel-role-pill parent">🌳 主干父卡</span>`));
+        : (z.cardKind === "concept"
+          ? `<span class="zettel-concept-badge">📘 概念卡 · 公共地基</span>`
+          : `<span class="zettel-role-pill parent">💡 观点卡</span>`));
     fullTitle = z.title || "未命名观点";
     fullBody = (z.body || "（暂无正文）") + (z.sourceBook ? `\n\n📖 来源书目：《${z.sourceBook}》` : "");
     tags = z.tags || [];
 
     const lrMap = z.linkReasons || {};
 
-    // 上游反向链接（方案 4：引用理由 + 正文上下文摘录）
+    // 上游反向链接（引用理由自动换算南北视角 + 正文上下文摘录）
     zettelCards.filter((x) => x.id !== z.id && (x.links || []).includes(z.id)).forEach((bl) => {
       const lr = (bl.linkReasons && bl.linkReasons[z.id]) ? bl.linkReasons[z.id] : "";
       backlinkItems.push({
         rType: "zettel",
         rId: bl.id,
-        badge: `↩ ${bl.isSeed ? "🌱 " : ""}${bl.code}`,
+        badge: `↩ ${bl.cardKind === "concept" ? "📘 " : (bl.isSeed ? "🌱 " : "")}${bl.code}`,
         name: bl.title || "未命名观点",
         reason: lr,
+        reasonHtml: lr ? renderLinkReasonBadgeHtml(lr, true) : "",
         excerptHtml: getBacklinkContextHtml(bl, z),
         viaDir: "back",
         viaLabel: lr ? lr.slice(0, 12) : "反向引用"
@@ -10878,7 +11071,7 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
       });
     });
 
-    // 下游主动连出（永久卡 + 书摘）
+    // 下游主动连出（永久卡 + 书摘，保留东西南北色标）
     const seenLit = new Set();
     (z.links || []).forEach((tid) => {
       const tz = zettelCards.find((x) => x.id === tid);
@@ -10887,9 +11080,10 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
         outlinkItems.push({
           rType: "zettel",
           rId: tz.id,
-          badge: `↗ ${tz.isSeed ? "🌱 " : ""}${tz.code}`,
+          badge: `↗ ${tz.cardKind === "concept" ? "📘 " : (tz.isSeed ? "🌱 " : "")}${tz.code}`,
           name: tz.title || "未命名观点",
           reason: lr,
+          reasonHtml: lr ? renderLinkReasonBadgeHtml(lr, false) : "",
           excerpt: (tz.body || "").replace(/\s+/g, " ").slice(0, 72),
           viaDir: "out",
           viaLabel: lr ? lr.slice(0, 12) : "横向双链",
@@ -10899,12 +11093,14 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
         const tn = notes.find((x) => x.id === tid);
         if (tn && !seenLit.has(tn.id)) {
           seenLit.add(tn.id);
+          const nLr = lrMap[tid] || "";
           litItems.push({
             rType: "note",
             rId: tn.id,
             badge: "📖 书摘",
             name: `《${tn.book}》`,
-            reason: lrMap[tid] || "关联书摘论据",
+            reason: nLr || "关联书摘论据",
+            reasonHtml: nLr ? renderLinkReasonBadgeHtml(nLr, false) : "",
             excerpt: (tn.quote || "").slice(0, 76),
             viaDir: "lit",
             viaLabel: "关联书摘"
@@ -10916,12 +11112,14 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
       const sn = notes.find((x) => x.id === nid);
       if (sn && !seenLit.has(sn.id)) {
         seenLit.add(sn.id);
+        const sLr = lrMap[nid] || "";
         litItems.push({
           rType: "note",
           rId: sn.id,
           badge: "📖 溯源",
           name: `《${sn.book}》`,
-          reason: lrMap[nid] || "孵化出本卡的原书划线",
+          reason: sLr || "孵化出本卡的原书划线",
+          reasonHtml: sLr ? renderLinkReasonBadgeHtml(sLr, false) : "",
           excerpt: (sn.quote || "").slice(0, 76),
           viaDir: "lit",
           viaLabel: "原书溯源"
@@ -10940,6 +11138,9 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
     const excerptPart = r.excerptHtml
       ? `<div class="deck-rel-excerpt">${r.excerptHtml}</div>`
       : (r.excerpt ? `<div class="deck-rel-excerpt">${escapeHtml(r.excerpt)}</div>` : "");
+    const reasonBlock = r.reasonHtml
+      ? `<div class="deck-rel-reason">${r.reasonHtml}</div>`
+      : (r.reason ? `<div class="deck-rel-reason">💬 ${escapeHtml(r.reason)}</div>` : "");
     const indentStyle = r.indentDepth > 0 ? `style="margin-left:${Math.min(28, r.indentDepth * 14)}px; width:auto;"` : "";
     return `
       <button type="button" class="deck-rel-card ${cls}" ${indentStyle} onclick="previewFlipFromPane(${paneIdx}, '${r.rType}', '${escAttr(r.rId)}', '${r.viaDir}', '${escAttr(r.viaLabel || "")}')">
@@ -10950,7 +11151,7 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
           </div>
           <span class="deck-rel-cue">${cue}</span>
         </div>
-        ${r.reason ? `<div class="deck-rel-reason">💬 ${escapeHtml(r.reason)}</div>` : ""}
+        ${reasonBlock}
         ${excerptPart}
       </button>
     `;
@@ -12434,17 +12635,34 @@ function submitQuickCapture() {
   }
 }
 
-// --- 📎 文献卡一键挂入已有永久卡（带智能推荐） ---
+// --- 📎 文献卡一键挂入已有永久卡（接入本地 AI 语义 + 中文分词，存入 sourceNoteIds + linkReasons 不污染正文） ---
 let attachingNoteId = "";
+let attachNoteSelectedRel = "EVIDENCE";
+
+function toggleAttachNoteRel(relKey) {
+  attachNoteSelectedRel = attachNoteSelectedRel === relKey ? "" : relKey;
+  document.querySelectorAll("#attachNoteRelChips .note-rel-chip").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.rel === attachNoteSelectedRel);
+  });
+  const inp = document.getElementById("attachNoteComment");
+  if (inp) {
+    const meta = attachNoteSelectedRel ? NOTE_LINK_RELATIONS[attachNoteSelectedRel] : null;
+    inp.placeholder = meta ? meta.placeholder : "可选：补一句具体理由（存为来源关联理由，绝不污染原卡正文）...";
+  }
+}
 
 function openAttachZettelModal(encodedNoteId) {
   const noteId = decodeURIComponent(encodedNoteId);
   const n = notes.find((x) => x.id === noteId);
   if (!n) return;
   attachingNoteId = noteId;
+  attachNoteSelectedRel = "EVIDENCE";
   document.getElementById("attachNotePreview").textContent = `待挂载书摘：《${n.book}》— ${n.quote.slice(0, 110)}${n.quote.length > 110 ? "…" : ""}`;
   document.getElementById("attachNoteComment").value = "";
   document.getElementById("attachZettelSearch").value = "";
+  document.querySelectorAll("#attachNoteRelChips .note-rel-chip").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.rel === attachNoteSelectedRel);
+  });
   renderAttachZettelList();
   document.getElementById("attachZettelModal").classList.remove("hidden");
   pushNavState({ tab: currentTabName, view: "modal-attach-zettel" });
@@ -12462,22 +12680,43 @@ function createNewZettelFromAttach() {
 }
 
 function scoreZettelForNote(z, note) {
-  const ne = noteEdits[note.id] || { tags: [] };
-  const noteTags = ne.tags || [];
-  const zTags = z.tags || [];
-  const sharedTags = zTags.filter((t) => noteTags.includes(t));
-
-  const noteText = `${note.book} ${note.quote || ""} ${note.thought || ""} ${note.chapter || ""}`;
-  const zText = `${z.title || ""} ${z.body || ""}`;
-  const sharedConcepts = THEME_CONCEPTS.filter((w) => noteText.includes(w) && zText.includes(w));
-  const bookMentioned = zText.includes(note.book.split("（")[0].split("：")[0]);
-
-  const score = sharedTags.length * 6 + sharedConcepts.length * 4 + (bookMentioned ? 8 : 0);
+  let score = 0;
   const reasons = [];
-  if (bookMentioned) reasons.push("书名命中");
-  if (sharedTags.length) reasons.push(`同标签 #${sharedTags[0]}`);
-  if (sharedConcepts.length) reasons.push(`同主题【${sharedConcepts[0]}】`);
-  return { score, reason: reasons.join(" · ") };
+
+  // 1. 优先融合本地 AI 语义向量相似度（零字重合也能精准召回）
+  if (typeof getSemanticZettelMatchesForNote === "function") {
+    const semHits = getSemanticZettelMatchesForNote(note, 8);
+    const hit = semHits.find((h) => h.card && h.card.id === z.id);
+    if (hit) {
+      score += Math.round(hit.sim * 26);
+      reasons.push(hit.reason);
+    }
+  }
+
+  // 2. 中文分词关键词重合（解决书摘用途标签与永久卡主题标签词表不相交问题）
+  const noteText = `${note.quote || ""} ${note.thought || ""} ${note.chapter || ""}`;
+  const zText = `${z.title || ""} ${z.body || ""} ${(z.tags || []).join(" ")}`;
+  const zLow = zText.toLowerCase();
+  const noteKws = typeof _extractChineseKeywords === "function" ? _extractChineseKeywords(noteText) : [];
+  const hitKws = noteKws.filter((k) => k.length >= 2 && zLow.includes(k.toLowerCase()));
+  if (hitKws.length) {
+    score += Math.min(18, hitKws.length * 4);
+    reasons.push(`关键词「${hitKws.slice(0, 2).join("/")}」`);
+  }
+
+  // 3. 主题词与同书匹配
+  const sharedConcepts = THEME_CONCEPTS.filter((w) => noteText.includes(w) && zText.includes(w));
+  if (sharedConcepts.length) {
+    score += sharedConcepts.length * 4;
+    if (!reasons.length) reasons.push(`同主题【${sharedConcepts[0]}】`);
+  }
+  const cleanBook = String(note.book || "").split("（")[0].split("：")[0];
+  if (cleanBook && (z.sourceBook === note.book || zText.includes(cleanBook))) {
+    score += 5;
+    reasons.push("同书相关");
+  }
+
+  return { score, reason: reasons.slice(0, 2).join(" · ") };
 }
 
 function renderAttachZettelList() {
@@ -12502,7 +12741,6 @@ function renderAttachZettelList() {
     items = items.filter(({ z }) => tokens.every((tk) => `${z.code} ${z.title || ""} ${z.body || ""} ${(z.tags || []).join(" ")}`.toLowerCase().includes(tk)));
   }
 
-  // 智能推荐排最前，其次按卢曼编号排
   items.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
     return compareZettelCodes(a.z.code, b.z.code);
@@ -12518,13 +12756,13 @@ function renderAttachZettelList() {
       onclick="confirmAttachNoteToZettel('${escapeHtml(z.id)}')">
       <div class="between" style="width:100%; gap:6px;">
         <span style="font-weight:700; font-size:13px;">
-          <span class="zettel-code-badge">${highlightText(z.code, tokens)}</span>${highlightText(z.title || "未命名观点", tokens)}
+          <span class="zettel-code-badge">${highlightText(z.code, tokens)}</span>${z.cardKind === "concept" ? "📘 " : ""}${highlightText(z.title || "未命名观点", tokens)}
         </span>
         <span style="font-size:11px; flex-shrink:0; color:${already ? "#6b7280" : "#4f46e5"}; font-weight:600;">
           ${already ? "✅ 已挂入" : (score > 0 ? `✨ 推荐 · ${escapeHtml(reason)}` : "点此挂入")}
         </span>
       </div>
-      ${z.body ? `<div class="muted" style="font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%;">${highlightText(z.body.slice(0, 60), tokens)}</div>` : ""}
+      ${z.body ? `<div class="muted" style="font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%;">${highlightText(z.body.slice(0, 68), tokens)}</div>` : ""}
     </button>
   `).join("");
 }
@@ -12533,15 +12771,17 @@ function confirmAttachNoteToZettel(zId) {
   const z = zettelCards.find((c) => c.id === zId);
   const n = notes.find((x) => x.id === attachingNoteId);
   if (!z || !n) return;
-  z.sourceNoteIds = z.sourceNoteIds || [];
-  z.links = z.links || [];
+  z.sourceNoteIds = Array.isArray(z.sourceNoteIds) ? z.sourceNoteIds : [];
+  z.links = Array.isArray(z.links) ? z.links : [];
   const already = z.sourceNoteIds.includes(n.id) || z.links.includes(n.id);
-  if (!already) z.links.push(n.id);
+  if (!z.sourceNoteIds.includes(n.id)) z.sourceNoteIds.push(n.id);
 
+  // 统一把书摘关系标签与备注写入 linkReasons，不再粗暴污染原卡正文 z.body
   const comment = (document.getElementById("attachNoteComment")?.value || "").trim();
-  if (comment) {
-    const line = `· [佐证《${n.book}》] ${comment}`;
-    z.body = z.body ? `${z.body}\n${line}` : line;
+  const formattedReason = formatLinkReason(attachNoteSelectedRel, comment, true);
+  if (formattedReason) {
+    z.linkReasons = z.linkReasons || {};
+    z.linkReasons[n.id] = formattedReason;
   }
   z.updatedAt = nowStamp();
 
@@ -13252,8 +13492,12 @@ function renderRevisitZettelCard() {
     const tz = zettelCards.find((x) => x.id === tid);
     if (!tz) return "";
     const rawR = revLrMap[tid] || "";
-    const rHtml = rawR ? `<span class="link-reason-text">(${escapeHtml(rawR)})</span>` : "";
-    return `<span class="zettel-link-pill${tz.isSeed ? " seed-pill" : ""}" onclick="openCardPreview('zettel', '${escAttr(tz.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'out', viaLabel: '${escAttr(rawR.slice(0, 12))}', fromCode: '${escAttr(c.code)}' })">↗ ${tz.isSeed ? "🌱 " : ""}${escapeHtml(tz.code)} ${escapeHtml((tz.title || tz.body || "").slice(0, 12))}${rHtml}</span>`;
+    const parsedR = parseLinkReason(rawR);
+    const dirMeta = parsedR.dir ? LINK_COMPASS_DIRS[parsedR.dir] : null;
+    const dirCls = dirMeta ? ` ${dirMeta.cls}` : "";
+    const prefixIco = dirMeta ? `${dirMeta.icon} ` : "↗ ";
+    const rHtml = parsedR.text ? `<span class="link-reason-text">(${escapeHtml(parsedR.text)})</span>` : "";
+    return `<span class="zettel-link-pill${tz.isSeed ? " seed-pill" : ""}${dirCls}" onclick="openCardPreview('zettel', '${escAttr(tz.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'out', viaLabel: '${escAttr(rawR.slice(0, 12))}', fromCode: '${escAttr(c.code)}' })">${prefixIco}${tz.cardKind === "concept" ? "📘 " : (tz.isSeed ? "🌱 " : "")}${escapeHtml(tz.code)} ${escapeHtml((tz.title || tz.body || "").slice(0, 12))}${rHtml}</span>`;
   }).filter(Boolean);
   const revBackCards = zettelCards.filter((x) => x.id !== c.id && (x.links || []).includes(c.id));
   const revBackHtml = revBackCards.length
@@ -13261,13 +13505,14 @@ function renderRevisitZettelCard() {
         <div class="zettel-backlink-ctx-head">↩ 反向引用上下文 (${revBackCards.length})</div>
         ${revBackCards.map((x) => {
           const rawBr = (x.linkReasons && x.linkReasons[c.id]) ? x.linkReasons[c.id] : "";
+          const invReasonHtml = rawBr ? renderLinkReasonBadgeHtml(rawBr, true) : "";
           const ctxHtml = getBacklinkContextHtml(x, c);
           return `<div class="zettel-backlink-ctx-card" onclick="openCardPreview('zettel', '${escAttr(x.id)}', true, false, { originType: 'zettel', originId: '${escAttr(c.id)}', viaDir: 'back', viaLabel: '${escAttr(rawBr.slice(0, 12))}', fromCode: '${escAttr(c.code)}' })">
             <div class="zettel-backlink-ctx-top">
-              <span>↩ ${escapeHtml(x.code)} ${escapeHtml(x.title || "未命名观点")}</span>
+              <span>↩ ${x.cardKind === "concept" ? "📘 " : ""}${escapeHtml(x.code)} ${escapeHtml(x.title || "未命名观点")}</span>
               <span style="font-size:11px;font-weight:500;color:#0f766e;">叠卡查看 →</span>
             </div>
-            ${rawBr ? `<div class="zettel-backlink-ctx-reason">💬 ${escapeHtml(rawBr)}</div>` : ""}
+            ${invReasonHtml ? `<div class="zettel-backlink-ctx-reason">${invReasonHtml}</div>` : ""}
             <div class="zettel-backlink-ctx-excerpt">${ctxHtml}</div>
           </div>`;
         }).join("")}
@@ -13311,7 +13556,7 @@ function renderRevisitZettelCard() {
       <div class="review-slide-footer">
         <button type="button" class="review-act-primary" style="background:#059669;" onclick="markRevisitCardConsolidated('${escapeHtml(c.id)}')">✓ 已巩固</button>
         <button type="button" class="review-act-secondary" onclick="openZettelModal('${escapeHtml(c.id)}')">✏️ 补充/双链</button>
-        <button type="button" class="outline-act-secondary" onclick="openZettelModal('', '${escapeHtml(c.code)}')">＋子卡</button>
+        <button type="button" class="outline-act-secondary" onclick="openCardPreview('zettel', '${escAttr(c.id)}', true)">🗂️ 叠栈漫游</button>
       </div>
     </div>
   `;
@@ -14532,6 +14777,25 @@ async function initApp() {
     trashBooks = await loadKey("wr_trash_books", trashBooks);
     trashNotes = await loadKey("wr_trash_notes", trashNotes);
   }
+  // 无损迁移旧版父子卡关系为「⬆️ 溯源」连线，确保卸载父子编码包袱时历史关系零丢失
+  let migratedParents = false;
+  (zettelCards || []).forEach((c) => {
+    if (!c || !c.parentCode) return;
+    const p = zettelCards.find((x) => x && x.code === c.parentCode && x.id !== c.id);
+    if (p) {
+      c.links = Array.isArray(c.links) ? c.links : [];
+      if (!c.links.includes(p.id)) {
+        c.links.push(p.id);
+        c.linkReasons = c.linkReasons || {};
+        if (!c.linkReasons[p.id]) c.linkReasons[p.id] = "⬆️ 溯源";
+        migratedParents = true;
+      }
+    }
+    c.parentCode = "";
+    migratedParents = true;
+  });
+  if (migratedParents) saveZettelsOnly();
+
   ensureTimestampsAll();
   syncAutoSavePrefUI();
   syncReviewThoughtOnlyUI();
@@ -14567,6 +14831,7 @@ initApp();
 })();
 
 // --- 可视化开发者模式（Dev Studio）按需懒加载入口 ---
+// 仅当前会话（sessionStorage）或显式带 ?dev=1 时开启，彻底杜绝每次打开普通网址自动进入开发者模式
 const DEV_STUDIO_ENABLE_KEY = "weread_dev_mode_enabled";
 let _devStudioLoading = false;
 
@@ -14574,7 +14839,7 @@ function isDevStudioActive() {
   const root = document.getElementById("devStudioRoot");
   if (root && !root.classList.contains("ds-hidden")) return true;
   try {
-    return window.localStorage.getItem(DEV_STUDIO_ENABLE_KEY) === "1";
+    return window.sessionStorage.getItem(DEV_STUDIO_ENABLE_KEY) === "1";
   } catch (_) {
     return false;
   }
@@ -14614,13 +14879,21 @@ function loadDevStudioScript() {
 
 function toggleDevStudioMode() {
   if (isDevStudioActive()) {
-    try { window.localStorage.removeItem(DEV_STUDIO_ENABLE_KEY); } catch (_) {}
+    try {
+      window.localStorage.removeItem(DEV_STUDIO_ENABLE_KEY);
+      window.sessionStorage.removeItem(DEV_STUDIO_ENABLE_KEY);
+      const u = new URL(window.location.href);
+      if (u.searchParams.has("dev")) {
+        u.searchParams.delete("dev");
+        window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+      }
+    } catch (_) {}
     if (window.WeReadDevStudio && typeof window.WeReadDevStudio.close === "function") {
       window.WeReadDevStudio.close();
     }
     syncDevModeSettingsUI();
   } else {
-    try { window.localStorage.setItem(DEV_STUDIO_ENABLE_KEY, "1"); } catch (_) {}
+    try { window.sessionStorage.setItem(DEV_STUDIO_ENABLE_KEY, "1"); } catch (_) {}
     if (typeof closeSettingsModal === "function") closeSettingsModal();
     loadDevStudioScript();
     syncDevModeSettingsUI();
@@ -14654,16 +14927,18 @@ window.copyDevStudioLink = copyDevStudioLink;
 
 (function bootstrapDevStudioIfEnabled() {
   try {
+    // 清理旧版本误写入 localStorage 的永久粘滞标志，避免普通打开自动弹出开发者浮条
+    window.localStorage.removeItem(DEV_STUDIO_ENABLE_KEY);
     const params = new URLSearchParams(window.location.search);
     const devParam = params.get("dev");
     if (devParam === "0") {
-      window.localStorage.removeItem(DEV_STUDIO_ENABLE_KEY);
+      window.sessionStorage.removeItem(DEV_STUDIO_ENABLE_KEY);
       return;
     }
-    const shouldLoad = devParam === "1" || window.localStorage.getItem(DEV_STUDIO_ENABLE_KEY) === "1";
+    const shouldLoad = devParam === "1" || window.sessionStorage.getItem(DEV_STUDIO_ENABLE_KEY) === "1";
     if (shouldLoad) {
       if (devParam === "1") {
-        window.localStorage.setItem(DEV_STUDIO_ENABLE_KEY, "1");
+        window.sessionStorage.setItem(DEV_STUDIO_ENABLE_KEY, "1");
       }
       if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", loadDevStudioScript, { once: true });

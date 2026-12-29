@@ -2592,7 +2592,16 @@
   }
 
   function exitDevStudio() {
-    try { window.localStorage.removeItem(ENABLE_KEY); } catch (_) {}
+    try {
+      window.localStorage.removeItem(ENABLE_KEY);
+      window.sessionStorage.removeItem(ENABLE_KEY);
+      // 同步擦除地址栏 ?dev=1，避免页面刷新后幽灵复活
+      const u = new URL(window.location.href);
+      if (u.searchParams.has("dev")) {
+        u.searchParams.delete("dev");
+        window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+      }
+    } catch (_) {}
     if (observer) {
       observer.disconnect();
       observer = null;

@@ -361,10 +361,7 @@
       </div>
 
       <div class="vault-outline-head">
-        <span>点击卡片展开详情与操作 · 双击直达编辑</span>
-        <div class="row" style="gap: 4px; flex-shrink: 0;">
-          <button type="button" class="vault-outline-link-btn" id="zettelFoldAllBtn" onclick="toggleFoldAllZettels()">折叠子卡</button>
-        </div>
+        <span>点击卡片展开详情与双链 · 双击直达编辑</span>
       </div>
       <div id="zettelList"></div>
     </div>
@@ -1095,10 +1092,20 @@
       <!-- 置顶：可折叠书摘来源区（边对照原文边用自己话转述） -->
       <div id="zettelSourcePreview" class="zettel-source-stack hidden"></div>
 
+      <!-- 智能防重：提炼书摘时检测到相似旧卡，支持一键改挂或带关联新建 -->
+      <div id="zettelSimilarAttachBanner" class="zettel-similar-attach-box hidden"></div>
+
+      <!-- 卡片类型轻量双选：观点卡 vs 概念卡 -->
+      <div class="zettel-kind-bar" role="radiogroup" aria-label="永久卡类型">
+        <button type="button" class="zettel-kind-btn active" id="zettelKindInsightBtn" onclick="setDraftZettelKind('insight')">💡 观点卡</button>
+        <button type="button" class="zettel-kind-btn" id="zettelKindConceptBtn" onclick="setDraftZettelKind('concept')">📘 概念卡</button>
+        <span class="zettel-kind-hint" id="zettelKindHint">记录一个独立判断、原理或经验</span>
+      </div>
+
       <!-- ① 核心结论 + 用自己话正文 -->
       <div class="form-group">
-        <label class="field-label">一句话观点标题（核心结论）</label>
-        <input type="text" id="zettelTitleInput" placeholder="例如：真正的自由源于内在秩序而非外部选择无限" oninput="saveZettelDraft();renderZettelParentRecs();scheduleZettelNoteRecs()" onblur="autoSaveZettelOnBlur()" />
+        <label class="field-label" id="zettelTitleFieldLabel">一句话观点标题（核心结论）</label>
+        <input type="text" id="zettelTitleInput" placeholder="例如：真正的自由源于内在秩序而非外部选择无限" oninput="saveZettelDraft();scheduleZettelNoteRecs()" onblur="autoSaveZettelOnBlur()" />
       </div>
       <div class="form-group">
         <div class="between" style="margin-bottom: 5px; gap: 6px; flex-wrap: wrap;">
@@ -1109,18 +1116,18 @@
             <button type="button" class="prompt-chip" onclick="appendZettelPrompt('【应用场景】')">+ 场景</button>
           </div>
         </div>
-        <textarea id="zettelBodyInput" placeholder="脱离原书语境，用自己的话讲清：结论是什么？为什么成立？下次什么场景能用上？" oninput="saveZettelDraft();renderZettelParentRecs();scheduleZettelNoteRecs()" onblur="autoSaveZettelOnBlur()" style="min-height: 112px; font-size: 14px; line-height: 1.65;"></textarea>
+        <textarea id="zettelBodyInput" placeholder="脱离原书语境，用自己的话讲清：结论是什么？为什么成立？下次什么场景能用上？" oninput="saveZettelDraft();scheduleZettelNoteRecs()" onblur="autoSaveZettelOnBlur()" style="min-height: 112px; font-size: 14px; line-height: 1.65;"></textarea>
       </div>
 
-      <!-- ② 紧接：卡片关联、智能推荐与连续衍生雏形卡 -->
+      <!-- ② 紧接：东西南北双链与智能推荐 -->
       <div id="zettelSpawnQueueBox" class="v2-banner seed-warn hidden" style="margin-top: 0;"></div>
       <div class="form-group">
         <div class="zettel-action-row">
           <button type="button" class="zettel-action-indigo" id="openZettelRecModalBtn" onclick="openZettelRecModal('notes')">✨ 智能推荐（书摘/卡片）</button>
-          <button type="button" class="zettel-action-amber" onclick="openSpawnSeedModal('blank', '')">↳ 衍生下一张雏形卡</button>
+          <button type="button" class="zettel-action-amber" onclick="openSpawnSeedModal('blank', '')">🌱 顺手记下一张雏形</button>
         </div>
         <div class="row" style="gap: 6px; margin-bottom: 6px;" id="zettelSelectedLinks"></div>
-        <input type="text" id="zettelLinkSearch" placeholder="🔍 搜索永久卡或书摘建立双链（关联后可写一句理由）..." oninput="renderZettelLinkSearch()" />
+        <input type="text" id="zettelLinkSearch" placeholder="🔍 搜索永久卡/概念卡/书摘建立双链（点选方位即可标清关系）..." oninput="renderZettelLinkSearch()" />
         <div id="zettelLinkResults" class="zettel-link-results hidden"></div>
         <div id="zettelEditorSemanticBox" class="ai-sem-editor-box hidden"></div>
         <div id="zettelEditorUnlinkedBox" class="zettel-unlinked-box hidden"></div>
@@ -1135,36 +1142,26 @@
       </div>
       <div id="zettelMocHintRow" class="hidden" style="margin-bottom: 8px; padding: 7px 10px; border-radius: 8px; background: #f0fdfa; border: 1px dashed #5eead4; font-size: 12px; color: #0f766e;"></div>
 
-      <!-- ④ 低频归档与父卡折叠条（来源书目书架联想 + 选父卡 + 手动编号） -->
+      <!-- ④ 低频归档折叠条（来源书目书架联想 + 编号） -->
       <div class="zettel-archive-fold" id="zettelArchiveFold">
         <button type="button" class="zettel-archive-head" id="zettelArchiveToggleBtn" onclick="toggleZettelArchiveFold()" aria-expanded="false" aria-controls="zettelArchiveBody">
-          <span id="zettelArchiveSummaryText" style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🌳 归属：独立主干 1 · 来源书目未填</span>
+          <span id="zettelArchiveSummaryText" style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📖 编号 #1 · 来源书目未填</span>
           <span id="zettelArchiveChev" class="muted" style="flex-shrink: 0;">展开设置 ▾</span>
         </button>
         <div id="zettelArchiveBody" class="zettel-archive-body hidden">
+          <input type="hidden" id="zettelParentSelect" value="" />
           <div class="form-group" style="margin-bottom: 10px;">
             <label class="field-label">📖 来源书目（输入自动推荐你书架上的对应书目）</label>
-            <input type="text" id="zettelSourceBookInput" autocomplete="off" placeholder="输入书名或作者关键词，自动匹配书架书籍..." onfocus="renderZettelSourceBookRecs()" oninput="saveZettelDraft();renderZettelSourceBookRecs();syncZettelArchiveSummary();renderZettelParentRecs();scheduleZettelNoteRecs()" onblur="hideZettelSourceBookRecsDelayed();autoSaveZettelOnBlur()" />
+            <input type="text" id="zettelSourceBookInput" autocomplete="off" placeholder="输入书名或作者关键词，自动匹配书架书籍..." onfocus="renderZettelSourceBookRecs()" oninput="saveZettelDraft();renderZettelSourceBookRecs();syncZettelArchiveSummary();scheduleZettelNoteRecs()" onblur="hideZettelSourceBookRecsDelayed();autoSaveZettelOnBlur()" />
             <div id="zettelSourceBookRecs" class="zettel-book-recs hidden"></div>
             <datalist id="bookTitleDatalist"></datalist>
           </div>
 
-          <div class="form-group" style="margin-bottom: 8px;">
-            <label class="field-label">🌳 选父卡或留空（自动编号 <span id="zettelAutoCodeBadge" style="font-family: ui-monospace, monospace; color: #4338ca; background: #eef2ff; padding: 1px 6px; border-radius: 6px;">1</span>）</label>
-            <input type="hidden" id="zettelParentSelect" value="" />
-            <div id="zettelParentCurrent" style="margin-bottom: 7px;"></div>
-            <div class="parent-picker-box">
-              <input type="text" id="zettelParentSearch" placeholder="🔍 搜索已有卡片编号、标题作为父卡（留空即独立主干）..." oninput="renderZettelParentSearch()" style="background: #fff; font-size: 13px; padding: 6px 10px;" />
-              <div id="zettelParentResults" class="zettel-link-results hidden" style="margin-top: 6px;"></div>
-              <div id="zettelParentRecs" style="margin-top: 7px;"></div>
-            </div>
-          </div>
-
-          <details id="zettelCodeAdvanced" class="advanced-fold" style="margin-top: 6px;">
-            <summary><span>⚙️ 高级：手动修改卢曼编号（当前：<b id="zettelCodeSummaryVal" style="font-family: ui-monospace, monospace; color: #3730a3;">1</b>）</span><span style="font-size: 11px; color: #64748b;">展开/收起</span></summary>
+          <details id="zettelCodeAdvanced" class="advanced-fold" style="margin-top: 4px;">
+            <summary><span>⚙️ 卡片编号（当前：<b id="zettelCodeSummaryVal" style="font-family: ui-monospace, monospace; color: #3730a3;">1</b>）</span><span style="font-size: 11px; color: #64748b;">展开/收起</span></summary>
             <div style="margin-top: 8px;">
-              <input type="text" id="zettelCodeInput" placeholder="如 1a1" oninput="syncZettelCodeDisplay();saveZettelDraft()" style="font-family: ui-monospace, monospace; font-weight: 700; max-width: 180px;" />
-              <span class="muted" style="font-size: 11.5px; margin-left: 6px;">默认自动生成，仅需自定义时修改</span>
+              <input type="text" id="zettelCodeInput" placeholder="默认自动递增" oninput="syncZettelCodeDisplay();saveZettelDraft()" style="font-family: ui-monospace, monospace; font-weight: 700; max-width: 180px;" />
+              <span class="muted" style="font-size: 11.5px; margin-left: 6px;">系统自动编号，仅需自定义时修改</span>
             </div>
           </details>
         </div>
@@ -1336,8 +1333,13 @@
         <div class="row" style="gap: 6px;"><button type="button" class="help-chip-btn" onclick="openHelpGuide('attach')">ⓘ 挂入vs新建</button><button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeAttachZettelModal()">关闭</button></div>
       </div>
       <div id="attachNotePreview" class="zettel-source-box" style="cursor: default; margin-top: 0; margin-bottom: 10px;"></div>
+      <div class="note-rel-chips" id="attachNoteRelChips" style="margin-bottom: 8px;">
+        <button type="button" class="note-rel-chip" data-rel="EVIDENCE" onclick="toggleAttachNoteRel('EVIDENCE')">📊 论据</button>
+        <button type="button" class="note-rel-chip" data-rel="CRITIQUE" onclick="toggleAttachNoteRel('CRITIQUE')">⚡ 批判</button>
+        <button type="button" class="note-rel-chip" data-rel="SPARK" onclick="toggleAttachNoteRel('SPARK')">💡 灵感</button>
+      </div>
       <div class="form-group" style="margin-bottom: 8px;">
-        <input type="text" id="attachNoteComment" placeholder="可选：写一句挂载理由（如：印证了这一点 / 反例参考）..." />
+        <input type="text" id="attachNoteComment" placeholder="可选：补一句具体理由（存为来源关联理由，绝不污染原卡正文）..." />
       </div>
       <div class="form-group" style="margin-bottom: 8px;">
         <input type="text" id="attachZettelSearch" placeholder="🔍 搜索永久卡编号、标题或标签..." oninput="renderAttachZettelList()" />

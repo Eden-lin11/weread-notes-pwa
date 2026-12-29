@@ -618,6 +618,26 @@
     return computeSemanticZettelMatchesFromVec(selfVecEntry.vec, cardLike, limit);
   }
 
+  // 为单条书摘零延迟匹配已索引的语义相似永久卡（供挂入弹窗与提炼智能改挂使用）
+  function getSemanticZettelMatchesForNote(note, limit = 4) {
+    if (!isLocalAiEnabled() || !note || !note.id || !state.vecMap.size) return [];
+    const noteVecEntry = state.vecMap.get(`n:${note.id}`);
+    if (!noteVecEntry || !noteVecEntry.vec || !noteVecEntry.vec.length) return [];
+    const curZettels = typeof zettelCards !== "undefined" && Array.isArray(zettelCards) ? zettelCards : [];
+    const hits = [];
+    for (const z of curZettels) {
+      if (!z || !z.id) continue;
+      const entry = state.vecMap.get(`z:${z.id}`);
+      if (!entry || !entry.vec || entry.vec.length !== noteVecEntry.vec.length) continue;
+      const sim = dotProduct(noteVecEntry.vec, entry.vec);
+      if (sim < SIM_THRESHOLD_NOTE) continue;
+      const pct = Math.min(99, Math.round(sim * 100));
+      hits.push({ card: z, sim, pct, reason: `🧠 AI 语义 ${pct}%` });
+    }
+    hits.sort((a, b) => b.sim - a.sim);
+    return hits.slice(0, limit);
+  }
+
   function computeSemanticZettelMatchesFromVec(queryVec, cardLike, limit = 5) {
     if (!queryVec || !queryVec.length) return [];
     const curZettels = typeof zettelCards !== "undefined" && Array.isArray(zettelCards) ? zettelCards : [];
@@ -827,18 +847,22 @@
         <span class="ai-sem-meta">${esc(msBadge)}${esc((state.device || "WASM").toUpperCase())} 本机离线</span>
       </div>
       <div class="ai-sem-list">
-        ${visibleHits.map((m) => `
+        ${visibleHits.map((m) => {
+          const compassPrefix = m.relation === "contrast" ? "➡️ 碰撞：" : "⬅️ 类比：";
+          const prefillReason = `${compassPrefix}${m.directionHint || ""}`;
+          return `
           <div class="ai-sem-item ${m.relation === "contrast" ? "is-contrast" : ""}">
             <div class="ai-sem-info" onclick="openCardPreview('zettel', '${eAttr(m.card.id)}', true)">
               <div class="ai-sem-title-row">
-                <span class="ai-sem-title">🧬 ${esc(m.card.code)} ${esc(m.card.title || "未命名观点")}</span>
+                <span class="ai-sem-title">${m.card.cardKind === "concept" ? "📘" : "🧬"} ${esc(m.card.code)} ${esc(m.card.title || "未命名观点")}</span>
                 <span class="ai-sem-badge ${m.relation === "contrast" ? "contrast" : (m.isCrossBook ? "cross" : "")}">${esc(m.semanticBadge)}</span>
               </div>
               <div class="ai-sem-snippet">${m.card.sourceBook ? `<span class="ai-sem-book">《${esc(m.card.sourceBook)}》</span>` : ""}${m.snippetHtml}</div>
             </div>
-            <button type="button" class="unlinked-quick-btn ai-sem-link-btn" onclick="addUnlinkedToZettelDraft('${eAttr(m.card.id)}', '${eAttr(m.directionHint)}'); scheduleDraftSemanticRecs(true);">＋ 关联</button>
+            <button type="button" class="unlinked-quick-btn ai-sem-link-btn" onclick="addUnlinkedToZettelDraft('${eAttr(m.card.id)}', '${eAttr(prefillReason)}'); scheduleDraftSemanticRecs(true);">＋ 关联</button>
           </div>
-        `).join("")}
+        `;
+        }).join("")}
       </div>
     `;
   }
@@ -1125,6 +1149,7 @@
   window.scheduleDraftSemanticRecs = scheduleDraftSemanticRecs;
   window.renderEditorSemanticPanel = renderEditorSemanticPanel;
   window.getSemanticZettelMatchesForCard = getSemanticZettelMatchesForCard;
+  window.getSemanticZettelMatchesForNote = getSemanticZettelMatchesForNote;
   window.getDraftSemanticScores = getDraftSemanticScores;
   window.queueSingleCardEmbed = queueSingleCardEmbed;
   window.queueSingleNoteEmbed = queueSingleNoteEmbed;

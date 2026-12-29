@@ -1,5 +1,5 @@
 {
   "version": "v2.3.0",
-  "build": "20261230-r21",
-  "summary": "现代 Web 原生 API 升级（replaceChildren / structuredClone / toSorted / AbortSignal.timeout）与长列表屏外延迟渲染（content-visibility: auto），进一步提升大书库滚动与切页流畅度"
+  "build": "20261230-r22",
+  "summary": "卢曼卡片盒链接与卡片系统升级：新增东西南北 4 色罗盘（含碰撞）、观点卡/概念卡轻分类、书摘 3 标签与提炼防重智能改挂、单书已孵化永久卡文献枢纽，卸载父子编码包袱无损转为溯源连线，并修复每次打开自动进入开发者模式的问题"
 }
