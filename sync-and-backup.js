@@ -539,7 +539,7 @@
       if (!iz || !iz.id) return;
       const cur = localZById.get(iz.id);
       if (!cur) {
-        const clone = JSON.parse(JSON.stringify(iz));
+        const clone = structuredClone(iz);
         const codeStr = String(clone.code || "").trim();
         if (!codeStr || usedCodes.has(codeStr)) {
           clone.code = typeof generateNextZettelCode === "function"
@@ -584,7 +584,7 @@
       if (!im || !im.id) return;
       const cur = localMocById.get(im.id);
       if (!cur) {
-        const clone = JSON.parse(JSON.stringify(im));
+        const clone = structuredClone(im);
         mocCards.push(clone);
         localMocById.set(clone.id, clone);
         addedMocs++;
@@ -605,7 +605,7 @@
       if (!idraft || !idraft.id) return;
       const cur = localDraftById.get(idraft.id);
       if (!cur) {
-        zettelDrafts.push(JSON.parse(JSON.stringify(idraft)));
+        zettelDrafts.push(structuredClone(idraft));
       } else if (_tsGreater(idraft.updatedAt, cur.updatedAt)) {
         Object.assign(cur, idraft);
       }
@@ -626,7 +626,7 @@
         if (!incH || typeof incH !== "object") return;
         const curH = appPrefs.habitLog[day];
         if (!curH) {
-          appPrefs.habitLog[day] = JSON.parse(JSON.stringify(incH));
+          appPrefs.habitLog[day] = structuredClone(incH);
         } else {
           curH.notes = [...new Set([...(Array.isArray(curH.notes) ? curH.notes : []), ...(Array.isArray(incH.notes) ? incH.notes : [])])];
           curH.zettels = Math.max(Number(curH.zettels || 0), Number(incH.zettels || 0));
@@ -994,7 +994,7 @@
       await refreshLocalDirBackupUI();
       const listEl = document.getElementById("localDirBackupList");
       if (listEl) {
-        listEl.innerHTML = "";
+        listEl.replaceChildren();
         listEl.classList.add("hidden");
       }
       const displayPath = handle.name === LOCAL_DIR_SUBFOLDER_NAME
@@ -1971,7 +1971,7 @@
 
     // 1. 书籍更新概览卡片
     if (!bookDiffs.length) {
-      booksWrap.innerHTML = "";
+      booksWrap.replaceChildren();
     } else {
       booksWrap.innerHTML = `
         <div style="font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">📚 涉及书籍（点击书卡可筛选下方新增笔记）</div>
@@ -2012,7 +2012,7 @@
     // 2. 筛选栏
     const booksWithNotes = [...new Set(noteDiffs.map((n) => n.book).filter(Boolean))];
     if (!noteDiffs.length) {
-      filterBar.innerHTML = "";
+      filterBar.replaceChildren();
       notesWrap.innerHTML = `<div class="muted" style="font-size: 13px; padding: 14px; text-align: center; background: #f8fafc; border-radius: 10px; border: 1px dashed #cbd5e1;">本次主要是书籍元数据补全（出版社、字数、时长、日期或书评），没有新增划线或想法。</div>`;
       return;
     }
@@ -2791,7 +2791,7 @@
           + (cnt > titles.length ? `<span class="daily-update-chip">等共 ${cnt} 本</span>` : "");
         chipsEl.classList.remove("hidden");
       } else {
-        chipsEl.innerHTML = "";
+        chipsEl.replaceChildren();
         chipsEl.classList.add("hidden");
       }
     }

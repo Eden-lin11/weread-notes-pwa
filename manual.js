@@ -898,7 +898,7 @@
       _manualSearchHits = [];
       _manualHitCursor = -1;
       resPanel.classList.add("hidden");
-      hitList.innerHTML = "";
+      hitList.replaceChildren();
       return;
     }
 

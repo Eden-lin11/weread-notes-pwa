@@ -238,7 +238,7 @@ const DEFAULT_APP_PREFS = {
 let appPrefs = (() => {
   try {
     const raw = JSON.parse(safeStorage.getItem("wr_app_prefs") || "null");
-    if (!raw || typeof raw !== "object") return JSON.parse(JSON.stringify(DEFAULT_APP_PREFS));
+    if (!raw || typeof raw !== "object") return structuredClone(DEFAULT_APP_PREFS);
     const mergedSorts = { ...DEFAULT_APP_PREFS.sorts, ...(raw.sorts || {}) };
     if (mergedSorts.shelf && mergedSorts.shelf.field === "default") {
       mergedSorts.shelf = { field: "date", dir: "desc" };
@@ -251,7 +251,7 @@ let appPrefs = (() => {
       sorts: mergedSorts
     };
   } catch {
-    return JSON.parse(JSON.stringify(DEFAULT_APP_PREFS));
+    return structuredClone(DEFAULT_APP_PREFS);
   }
 })();
 
@@ -735,7 +735,7 @@ function getRememberedSortDir(scope, field, defaultDir = "desc") {
 }
 
 function toggleSortPref(scope, field, defaultDir = "desc") {
-  if (!appPrefs.sorts) appPrefs.sorts = JSON.parse(JSON.stringify(DEFAULT_APP_PREFS.sorts));
+  if (!appPrefs.sorts) appPrefs.sorts = structuredClone(DEFAULT_APP_PREFS.sorts);
   if (!appPrefs.sortDirs) appPrefs.sortDirs = {};
   if (!appPrefs.sortDirs[scope]) appPrefs.sortDirs[scope] = {};
   const cur = appPrefs.sorts[scope] || { field, dir: defaultDir };
@@ -820,7 +820,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
-const APP_BUILD = "20261230-r20";
+const APP_BUILD = "20261230-r21";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -2329,7 +2329,7 @@ function renderTrashModal() {
   });
 
   const container = document.getElementById("trashListContainer");
-  container.innerHTML = "";
+  container.replaceChildren();
 
   if (activeTrashTab === "zettels") {
     if (!trashZettels.length) {
@@ -3672,7 +3672,7 @@ function renderReviewNoteSearch() {
   if (clrBtn) clrBtn.classList.toggle("hidden", !kw);
   if (!kw) {
     box.classList.add("hidden");
-    box.innerHTML = "";
+    box.replaceChildren();
     return;
   }
   const tokens = kw.split(/\s+/).filter(Boolean);
@@ -3762,7 +3762,7 @@ function renderCardEditorModalBody() {
         `</div>`;
     } else {
       blRow.classList.add("hidden");
-      blRow.innerHTML = "";
+      blRow.replaceChildren();
     }
   }
 
@@ -3823,8 +3823,8 @@ function renderCarousel() {
 
   const carousel = document.getElementById("noteCarousel");
   const dots = document.getElementById("carouselDots");
-  carousel.innerHTML = "";
-  dots.innerHTML = "";
+  carousel.replaceChildren();
+  dots.replaceChildren();
 
   currentBatch.forEach((note, idx) => {
     const edit = noteEdits[note.id] || { tags: [], extra: "" };
@@ -4431,7 +4431,7 @@ function getNoteEditSnap() {
     q: (document.getElementById("editNoteQuote")?.value || "").trim(),
     t: (document.getElementById("editNoteThought")?.value || "").trim(),
     e: (document.getElementById("editNoteExtra")?.value || "").trim(),
-    tags: [...draftNoteEditTags].sort()
+    tags: draftNoteEditTags.toSorted()
   });
 }
 
@@ -5413,7 +5413,7 @@ function renderShelf() {
   const grid = document.getElementById("shelfGrid");
   if (!grid) return;
   grid.classList.toggle("is-cover-wall", viewMode === "wall");
-  grid.innerHTML = "";
+  grid.replaceChildren();
 
   if (!filtered.length) {
     grid.innerHTML = `<div class="muted" style="grid-column: 1 / -1; text-align: center; padding: 24px 8px;">当前筛选下暂无书籍，可切换上方年份、状态看板或评分筛选查看。</div>`;
@@ -5564,7 +5564,7 @@ function openBookDetail(title, returnCtx = null) {
 
   const bookNotes = notes.filter((n) => n.book === b.title);
   const notesEl = document.getElementById("detailBookNotes");
-  notesEl.innerHTML = "";
+  notesEl.replaceChildren();
 
   // 书籍评价卡片（放在划线/想法笔记上方，可随时编辑）
   const reviewText = (edit.review || "").trim();
@@ -5842,7 +5842,7 @@ function renderYearlyStats() {
   const titleEl = document.getElementById("periodChartTitle");
   const container = document.getElementById("yearlyStats");
   if (!container) return;
-  container.innerHTML = "";
+  container.replaceChildren();
 
   const officialStats = typeof getWeReadReadingStats === "function" ? getWeReadReadingStats() : null;
   const isMonthlyMode = /^\d{4}$/.test(selectedYear);
@@ -6419,7 +6419,7 @@ function renderZettelTagPicker() {
 
   const selectedSet = new Set(draftZettelTags);
   // ① 已选标签自动前置（固定字母序）
-  const selectedSorted = [...draftZettelTags].sort((a, b) => a.localeCompare(b, "zh-CN"));
+  const selectedSorted = draftZettelTags.toSorted((a, b) => a.localeCompare(b, "zh-CN"));
   // ② 智能推荐 2-3 个标签
   const recTags = getSmartZettelTagRecs(allTags, selectedSet);
   const recSet = new Set(recTags);
@@ -6534,7 +6534,7 @@ function renderZettelSourceBookRecs() {
 
   if (!candidates.length) {
     box.classList.add("hidden");
-    box.innerHTML = "";
+    box.replaceChildren();
     return;
   }
 
@@ -6561,7 +6561,7 @@ function renderZettelSourceBookRecs() {
   const top = scored.slice(0, kw ? 8 : 6);
   if (!top.length) {
     box.classList.add("hidden");
-    box.innerHTML = "";
+    box.replaceChildren();
     return;
   }
 
@@ -6634,7 +6634,7 @@ function renderZettelMocHint() {
 
   if (!best) {
     row.classList.add("hidden");
-    row.innerHTML = "";
+    row.replaceChildren();
     return;
   }
   const m = best.moc;
@@ -6763,7 +6763,7 @@ function renderZettelLinkSearch() {
   const kw = inp.value.trim().toLowerCase();
   if (!kw) {
     box.classList.add("hidden");
-    box.innerHTML = "";
+    box.replaceChildren();
     return;
   }
   const tokens = kw.split(/\s+/).filter(Boolean);
@@ -6917,7 +6917,7 @@ function populateZettelParentOptions(selectedParent = "", excludeId = "") {
   const sInp = document.getElementById("zettelParentSearch");
   if (sInp) sInp.value = "";
   const resBox = document.getElementById("zettelParentResults");
-  if (resBox) { resBox.innerHTML = ""; resBox.classList.add("hidden"); }
+  if (resBox) { resBox.replaceChildren(); resBox.classList.add("hidden"); }
   renderZettelParentCurrent();
   renderZettelParentRecs();
 }
@@ -6952,7 +6952,7 @@ function selectZettelParent(code) {
   const sInp = document.getElementById("zettelParentSearch");
   if (sInp) sInp.value = "";
   const resBox = document.getElementById("zettelParentResults");
-  if (resBox) { resBox.innerHTML = ""; resBox.classList.add("hidden"); }
+  if (resBox) { resBox.replaceChildren(); resBox.classList.add("hidden"); }
   renderZettelParentCurrent();
   renderZettelParentRecs();
   onZettelParentChange();
@@ -6982,7 +6982,7 @@ function renderZettelParentSearch() {
   const box = document.getElementById("zettelParentResults");
   if (!box) return;
   if (!kw) {
-    box.innerHTML = "";
+    box.replaceChildren();
     box.classList.add("hidden");
     return;
   }
@@ -7509,7 +7509,7 @@ function renderZettelSourcePreview() {
   const validIds = _getAllDraftNoteSourceIds();
   draftZettelSourceNoteId = validIds[0] || "";
   if (!validIds.length) {
-    srcBox.innerHTML = "";
+    srcBox.replaceChildren();
     srcBox.classList.add("hidden");
     return;
   }
@@ -7964,7 +7964,7 @@ function deleteZettelCard(id) {
         ch.parentCode = card.parentCode || "";
       });
       trashZettels.unshift({
-        card: JSON.parse(JSON.stringify(card)),
+        card: structuredClone(card),
         restoreSnapshot: { incomingLinkIds, mocRefs, reparentedChildIds },
         deletedAt: nowStamp()
       });
@@ -8056,7 +8056,7 @@ function getZettelDescendantsTree(rootCard) {
   const res = [];
   const visited = new Set([rootCard.id]);
   const walk = (parentCode, depth) => {
-    const kids = (childrenMap.get(parentCode) || []).slice().sort((a, b) => compareZettelCodes(a.code, b.code));
+    const kids = (childrenMap.get(parentCode) || []).toSorted((a, b) => compareZettelCodes(a.code, b.code));
     kids.forEach((k) => {
       if (visited.has(k.id)) return;
       visited.add(k.id);
@@ -8235,7 +8235,7 @@ function renderZettelBox() {
       if (!hasCollapsedAncestor(node.code)) {
         orderedEntries.push({ c: node, depth });
       }
-      const kids = (childrenMap.get(node.code) || []).slice().sort((a, b) => compareZettelCodes(a.code, b.code));
+      const kids = (childrenMap.get(node.code) || []).toSorted((a, b) => compareZettelCodes(a.code, b.code));
       kids.forEach((k) => walk(k, depth + 1));
     };
     roots.sort((a, b) => compareZettelCodes(a.code, b.code)).forEach((r) => walk(r, 0));
@@ -8663,7 +8663,7 @@ function renderMocCardRecommendations() {
   const candidates = zettelCards.filter((z) => !selectedSet.has(z.id));
   if (!candidates.length) {
     box.classList.add("hidden");
-    box.innerHTML = "";
+    box.replaceChildren();
     return;
   }
 
@@ -8777,7 +8777,7 @@ function renderMocCardSearch() {
   const kw = inp.value.trim().toLowerCase();
   if (!kw) {
     box.classList.add("hidden");
-    box.innerHTML = "";
+    box.replaceChildren();
     return;
   }
   const tokens = kw.split(/\s+/).filter(Boolean);
@@ -8833,7 +8833,7 @@ function deleteMocCard(id) {
   const m = mocCards.find((x) => x.id === id);
   if (!m) return;
   openConfirmModal("移入回收站", `确定删除主题索引「${m.title}」吗？（不会删除里面的卡片，可随时从回收站恢复）`, () => {
-    trashMocs.unshift({ moc: JSON.parse(JSON.stringify(m)), deletedAt: nowStamp() });
+    trashMocs.unshift({ moc: structuredClone(m), deletedAt: nowStamp() });
     mocCards = mocCards.filter((x) => x.id !== id);
     saveMocsOnly();
     refreshAllCardViews();
@@ -9363,7 +9363,7 @@ function buildGraphData() {
   };
 
   // 1. 永久卡节点（区分父卡 / 子卡）
-  const sortedZ = [...zettelCards].sort((a, b) => compareZettelCodes(a.code, b.code));
+  const sortedZ = zettelCards.toSorted((a, b) => compareZettelCodes(a.code, b.code));
   const goldenAngle = 2.399963229728653;
   sortedZ.forEach((z, idx) => {
     const isParent = !z.parentCode;
@@ -9814,7 +9814,7 @@ function drawZettelGraph() {
   });
 
   // 3. Obsidian 风格智能文字标签（缩放渐显 + 屏幕空间碰撞防重叠）
-  const labelPriority = [...graphNodes].sort((a, b) => {
+  const labelPriority = graphNodes.toSorted((a, b) => {
     const score = (n) => {
       if (n.id === graphSelectedId) return 1000;
       if (matchSet && matchSet.has(n.id)) return 900;
@@ -9890,7 +9890,7 @@ function renderGraphNodeCard() {
   const n = graphSelectedId ? graphNodes.find((x) => x.id === graphSelectedId) : null;
   if (!n) {
     box.classList.add("hidden");
-    box.innerHTML = "";
+    box.replaceChildren();
     return;
   }
   const badgeMap = {
@@ -10274,7 +10274,7 @@ function renderZettelEditorBacklinksAndUnlinked() {
       `;
     } else {
       unlinkedBox.classList.add("hidden");
-      unlinkedBox.innerHTML = "";
+      unlinkedBox.replaceChildren();
     }
   }
 
@@ -10306,7 +10306,7 @@ function renderZettelEditorBacklinksAndUnlinked() {
       `;
     } else {
       backlinksBox.classList.add("hidden");
-      backlinksBox.innerHTML = "";
+      backlinksBox.replaceChildren();
     }
   }
 }
@@ -12140,14 +12140,14 @@ function seedStarterZettelkasten(isAuto = true) {
   const existCodes = new Set(zettelCards.map((c) => c.code));
   STARTER_ZETTEL_CARDS.forEach((sc) => {
     if (!existZIds.has(sc.id) && !existCodes.has(sc.code)) {
-      zettelCards.push(JSON.parse(JSON.stringify(sc)));
+      zettelCards.push(structuredClone(sc));
       addedZ++;
     }
   });
   const existMIds = new Set(mocCards.map((m) => m.id));
   STARTER_MOC_CARDS.forEach((sm) => {
     if (!existMIds.has(sm.id)) {
-      mocCards.push(JSON.parse(JSON.stringify(sm)));
+      mocCards.push(structuredClone(sm));
       addedM++;
     }
   });
@@ -12255,7 +12255,7 @@ function selectQcParent(code) {
   const sInp = document.getElementById("qcParentSearch");
   if (sInp) sInp.value = "";
   const resBox = document.getElementById("qcParentResults");
-  if (resBox) { resBox.innerHTML = ""; resBox.classList.add("hidden"); }
+  if (resBox) { resBox.replaceChildren(); resBox.classList.add("hidden"); }
   renderQcParentCurrent();
   renderQcParentRecs();
   onQcParentChange();
@@ -12265,7 +12265,7 @@ function renderQcParentSearch() {
   const kw = (document.getElementById("qcParentSearch")?.value || "").trim().toLowerCase();
   const box = document.getElementById("qcParentResults");
   if (!box) return;
-  if (!kw) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+  if (!kw) { box.replaceChildren(); box.classList.add("hidden"); return; }
   const tokens = kw.split(/\s+/).filter(Boolean);
   const matches = zettelCards
     .filter((c) => tokens.every((tk) => `${c.code} ${c.title || ""} ${c.body || ""} ${(c.tags || []).join(" ")}`.toLowerCase().includes(tk)))
@@ -12326,7 +12326,7 @@ function setQuickCaptureMode(mode) {
     const sInp = document.getElementById("qcParentSearch");
     if (sInp) sInp.value = "";
     const resBox = document.getElementById("qcParentResults");
-    if (resBox) { resBox.innerHTML = ""; resBox.classList.add("hidden"); }
+    if (resBox) { resBox.replaceChildren(); resBox.classList.add("hidden"); }
     renderQcParentCurrent();
     renderQcParentRecs();
     document.getElementById("qcCodeInput").value = generateNextZettelCode("");
@@ -12660,7 +12660,7 @@ function renderVault() {
   const pendingBanner = document.getElementById("vaultPendingBanner");
   if (pendingBanner) {
     pendingBanner.classList.add("hidden");
-    pendingBanner.innerHTML = "";
+    pendingBanner.replaceChildren();
   }
 
   const filtered = allOrg.filter((n) => {
@@ -12688,7 +12688,7 @@ function renderVault() {
   });
 
   const container = document.getElementById("vaultList");
-  container.innerHTML = "";
+  container.replaceChildren();
 
   if (filtered.length === 0) {
     container.innerHTML = `<div class="muted" style="text-align: center; padding: 20px 8px;">暂无匹配的已整理书摘，去「随机回顾」将书摘挂入永久卡、打标签或写备注后会自动归集到这里。</div>`;
@@ -12842,7 +12842,7 @@ function exportZettelKnowledgeBaseMd() {
   }
   const today = new Date().toISOString().slice(0, 10);
   const todayCompact = today.replace(/-/g, "");
-  const sortedZ = [...zettelCards].sort((a, b) => compareZettelCodes(a.code, b.code));
+  const sortedZ = zettelCards.toSorted((a, b) => compareZettelCodes(a.code, b.code));
   const zById = new Map(zettelCards.map((c) => [c.id, c]));
   const zByCode = new Map(zettelCards.map((c) => [c.code, c]));
   const nById = new Map(notes.map((n) => [n.id, n]));
@@ -13840,7 +13840,7 @@ function _getZettelsWithTag(tagName) {
 function switchTagManagerTab(tab) {
   activeTagManagerTab = tab === "zettel" ? "zettel" : "note";
   const box = document.getElementById("tagManagerActionBox");
-  if (box) { box.classList.add("hidden"); box.innerHTML = ""; }
+  if (box) { box.classList.add("hidden"); box.replaceChildren(); }
   const noteBtn = document.getElementById("tagMgrTabNoteBtn");
   const zetBtn = document.getElementById("tagMgrTabZettelBtn");
   if (noteBtn) noteBtn.classList.toggle("active", activeTagManagerTab === "note");
@@ -13892,7 +13892,7 @@ function renderTagManagerModal() {
         warnEl.innerHTML = `💡 当前启用的永久卡主题词已有 <b>${activeTopicCount}</b> 个。把含义相近的词合并（例如“习惯养成”合并到“习惯与行动”），能让同主题卡片更容易攒够 3 张自然涌现主题索引。`;
       } else {
         warnEl.classList.add("hidden");
-        warnEl.innerHTML = "";
+        warnEl.replaceChildren();
       }
     }
     if (!allTopicTags.length) {
@@ -13929,7 +13929,7 @@ function renderTagManagerModal() {
       warnEl.innerHTML = `⚠️ 当前启用的书摘标签已有 <b>${activeCount}</b> 个。书摘标签的作用是“1 秒快速分流”，太多会导致打标纠结、漏斗失焦——建议将不常用的标签隐藏或合并，保持在 4~6 个最佳。`;
     } else {
       warnEl.classList.add("hidden");
-      warnEl.innerHTML = "";
+      warnEl.replaceChildren();
     }
   }
   listEl.innerHTML = allTags.map((t) => {
@@ -14324,7 +14324,7 @@ function renderZettelSpawnQueueBox() {
   if (!box) return;
   if (!draftPendingSpawns.length) {
     box.classList.add("hidden");
-    box.innerHTML = "";
+    box.replaceChildren();
     return;
   }
   box.classList.remove("hidden");
@@ -14366,7 +14366,7 @@ function renderSeedReminderBanner(seedCnt) {
   const showFive = seedCnt >= 5;
   if (!showFive && !showWeekend) {
     box.classList.add("hidden");
-    box.innerHTML = "";
+    box.replaceChildren();
     return;
   }
   const msg = showFive
@@ -14483,7 +14483,7 @@ function renderMocEmergenceBanner() {
   const cands = getMocEmergenceCandidates();
   if (!cands.length) {
     box.classList.add("hidden");
-    box.innerHTML = "";
+    box.replaceChildren();
     return;
   }
   const top = cands[0];

@@ -56,13 +56,7 @@ export function isBlockedResponse(status, url = "", bodyText = "") {
 }
 
 async function fetchWithTimeout(url, init = {}, timeoutMs = 6000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...init, signal: ctrl.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+  return fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
 }
 
 export function extractSubjectIdFromUrl(url) {

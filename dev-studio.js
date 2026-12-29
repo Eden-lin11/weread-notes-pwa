@@ -1482,7 +1482,7 @@
   function renderPins() {
     if (!pinLayerEl || pinLayerEl.classList.contains("ds-hidden")) return;
     if (!state.showPins) {
-      pinLayerEl.innerHTML = "";
+      pinLayerEl.replaceChildren();
       return;
     }
     const frag = document.createDocumentFragment();
@@ -1508,7 +1508,7 @@
       };
       frag.appendChild(pin);
     });
-    pinLayerEl.innerHTML = "";
+    pinLayerEl.replaceChildren();
     pinLayerEl.appendChild(frag);
   }
 
@@ -1518,7 +1518,7 @@
     selectedEl = null;
     selectionStack = [];
     currentEditingId = null;
-    if (drawerHostEl) drawerHostEl.innerHTML = "";
+    if (drawerHostEl) drawerHostEl.replaceChildren();
     if (hoverBoxEl && state.mode !== "pick") hoverBoxEl.style.display = "none";
     renderToolbar();
   }
@@ -1564,7 +1564,7 @@
       draft = getOrCreateEditForElement(el);
     } else {
       // clone for live editing
-      draft = JSON.parse(JSON.stringify(draft));
+      draft = structuredClone(draft);
     }
     currentEditingId = draft.id;
 

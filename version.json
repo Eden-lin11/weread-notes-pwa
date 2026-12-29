@@ -1,5 +1,5 @@
 {
   "version": "v2.3.0",
-  "build": "20261230-r20",
-  "summary": "全仓 ponytail 体检与加固：修复永久卡标签与本地 AI 偏好保存失效、7 天自动快照漏统计、粘贴导入 ID 碰撞、AI 推理并发与崩溃恢复、年度报告 AI JSON 防护、飞书反馈防注入与 GET 误建单、Toast 遮挡及多项安全与性能问题"
+  "build": "20261230-r21",
+  "summary": "现代 Web 原生 API 升级（replaceChildren / structuredClone / toSorted / AbortSignal.timeout）与长列表屏外延迟渲染（content-visibility: auto），进一步提升大书库滚动与切页流畅度"
 }

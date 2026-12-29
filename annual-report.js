@@ -411,7 +411,7 @@
     });
 
     // P2: 阅读总览与月度节奏
-    const peakMonth = [...data.monthlyData].sort((a, b) =>
+    const peakMonth = data.monthlyData.toSorted((a, b) =>
       data.monthlyMode === "hours" ? b.hours - a.hours : b.booksCount - a.booksCount
     )[0];
     const maxVal = Math.max(

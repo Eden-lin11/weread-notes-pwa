@@ -494,8 +494,7 @@ export async function onRequest(context) {
         const bmId = String(bm.bookmarkId);
         const chap = chapMap.get(String(bm.chapterUid))?.title || "";
         const linkedRevs = (bmReviewMap.get(bmId) || [])
-          .slice()
-          .sort((a, b) => Number(a.createTime || 0) - Number(b.createTime || 0));
+          .toSorted((a, b) => Number(a.createTime || 0) - Number(b.createTime || 0));
         const thought = linkedRevs
           .map((rv) => String(rv.content || "").trim())
           .filter(Boolean)

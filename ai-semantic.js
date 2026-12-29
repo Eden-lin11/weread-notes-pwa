@@ -768,7 +768,7 @@
     if (!prefs.enabled) {
       if (prefs.dismissedEditorTip) {
         box.classList.add("hidden");
-        box.innerHTML = "";
+        box.replaceChildren();
         return;
       }
       box.classList.remove("hidden");
@@ -814,7 +814,7 @@
         `;
       } else {
         box.classList.add("hidden");
-        box.innerHTML = "";
+        box.replaceChildren();
       }
       return;
     }
