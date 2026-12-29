@@ -189,10 +189,10 @@
     // Check open modals/overlays
     const openModalChecks = [
       ["settingsModal", "设置弹窗"],
-      ["quickScoreModal", "快捷评分弹窗"],
+      ["quickScoreDialog", "快捷评分弹窗"],
       ["bookEditModal", "书籍编辑弹窗"],
       ["zettelModal", "永久卡编辑器"],
-      ["helpGuideModal", "完整使用手册"],
+      ["manualOverlay", "完整使用手册"],
       ["changelogModal", "更新日志弹窗"],
       ["feedbackModal", "用户反馈弹窗"],
       ["tagManagerModal", "标签管理弹窗"],
@@ -464,6 +464,7 @@
       }
       el.removeAttribute("data-ds-hidden-preview");
       el.removeAttribute("data-ds-edit-id");
+      mutatedElements.delete(el);
     } finally {
       isApplyingMutations = false;
     }
@@ -480,6 +481,7 @@
 
   function applyAllEdits() {
     if (isApplyingMutations) return;
+    mutatedElements.forEach((el) => { if (!el.isConnected) mutatedElements.delete(el); });
     state.edits.forEach((edit) => {
       const el = findElementForEdit(edit);
       if (el) applyEditToElement(el, edit);
@@ -1478,7 +1480,7 @@
   }
 
   function renderPins() {
-    if (!pinLayerEl) return;
+    if (!pinLayerEl || pinLayerEl.classList.contains("ds-hidden")) return;
     if (!state.showPins) {
       pinLayerEl.innerHTML = "";
       return;
@@ -2137,11 +2139,13 @@
 
     document.getElementById("dsSimBatchBarBtn").onclick = () => {
       const bar = document.getElementById("batchDoubanBar");
-      const txt = document.getElementById("batchDoubanProgressText");
+      const titleEl = document.getElementById("batchDoubanTitle");
+      const statsEl = document.getElementById("batchDoubanStats");
       const fill = document.getElementById("batchDoubanFill");
       if (bar) {
         if (typeof window.switchTab === "function") window.switchTab("shelf");
-        if (txt) txt.textContent = "【模拟】正在查询第 4 / 12 本：《原则》...（已成功 3 · 暂无评分 1）";
+        if (titleEl) titleEl.textContent = "【模拟】正在查询第 4 / 12 本：《原则》...";
+        if (statsEl) statsEl.textContent = "已成功 3 · 暂无评分 1";
         if (fill) fill.style.width = "35%";
         bar.classList.remove("hidden");
         bar.setAttribute("data-ds-simulated", "1");
@@ -2338,10 +2342,10 @@
                   <button type="button" class="ds-btn ds-sm" id="dsJumpThemeBtn">编辑</button>
                 </div>
                 <div style="font-size:12px; color:#475569;">
-                  字号 ${state.globalTheme.fontScale || 100}%
-                  ${state.globalTheme.accentColor ? ` · 主色 ${state.globalTheme.accentColor}` : ""}
-                  ${state.globalTheme.cardRadius !== null && state.globalTheme.cardRadius !== "" ? ` · 圆角 ${state.globalTheme.cardRadius}px` : ""}
-                  ${state.globalTheme.cardPadding !== null && state.globalTheme.cardPadding !== "" ? ` · 留白 ${state.globalTheme.cardPadding}px` : ""}
+                  字号 ${escHtml(state.globalTheme.fontScale || 100)}%
+                  ${state.globalTheme.accentColor ? ` · 主色 ${escHtml(state.globalTheme.accentColor)}` : ""}
+                  ${state.globalTheme.cardRadius !== null && state.globalTheme.cardRadius !== "" ? ` · 圆角 ${escHtml(state.globalTheme.cardRadius)}px` : ""}
+                  ${state.globalTheme.cardPadding !== null && state.globalTheme.cardPadding !== "" ? ` · 留白 ${escHtml(state.globalTheme.cardPadding)}px` : ""}
                 </div>
                 ${state.globalTheme.comment ? `<div style="font-size:12px; color:#0f172a;">💬 ${escHtml(state.globalTheme.comment)}</div>` : ""}
               </div>
@@ -2449,7 +2453,9 @@
         const a = document.createElement("a");
         a.href = url;
         a.download = `weread-ui-change-order-${Date.now()}.json`;
+        document.body.appendChild(a);
         a.click();
+        a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         notify("💾 已下载修改单 .json");
       };
@@ -2569,8 +2575,9 @@
 
   function startObserver() {
     if (observer) return;
-    observer = new MutationObserver(() => {
+    observer = new MutationObserver((mutations) => {
       if (isApplyingMutations) return;
+      if (mutations.every((m) => isStudioNode(m.target))) return;
       clearTimeout(applyTimer);
       applyTimer = setTimeout(() => {
         applyAllEdits();
@@ -2586,6 +2593,11 @@
 
   function exitDevStudio() {
     try { window.localStorage.removeItem(ENABLE_KEY); } catch (_) {}
+    if (observer) {
+      observer.disconnect();
+      observer = null;
+    }
+    clearTimeout(applyTimer);
     state.mode = "browse";
     state.viewport = "full";
     saveState();
@@ -2603,6 +2615,7 @@
     if (!rootEl) mountDOM();
     if (rootEl) rootEl.classList.remove("ds-hidden");
     if (pinLayerEl) pinLayerEl.classList.remove("ds-hidden");
+    startObserver();
     applyAllEdits();
     renderToolbar();
     if (typeof window.syncDevModeSettingsUI === "function") window.syncDevModeSettingsUI();

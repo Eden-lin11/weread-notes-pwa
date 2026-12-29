@@ -232,7 +232,10 @@ export function parseRexxarBookRating(data, subjectId, fallbackMeta = {}) {
   const year = String(
     (Array.isArray(data.pubdate) ? data.pubdate[0] : data.pubdate) || fallbackMeta.year || ""
   ).trim();
-  const url = String(data.url || `https://book.douban.com/subject/${subjectId}/`);
+  const rawUrl = String(data.url || "");
+  const url = /^https:\/\/(book|m)\.douban\.com\//.test(rawUrl)
+    ? rawUrl
+    : `https://book.douban.com/subject/${subjectId}/`;
   const r = data.rating || {};
   const rv = parseFloat(r.value);
   const rc = parseInt(r.count, 10) || 0;
@@ -334,6 +337,9 @@ async function fetchSubjectRating(subjectId, fallbackMeta = {}) {
         "Referer": `https://m.douban.com/book/subject/${subjectId}/`
       }
     });
+    if (isBlockedResponse(rxRes.status, rxRes.url, "")) {
+      return { ok: false, status: "blocked", reason: "豆瓣暂限制云端自动查询" };
+    }
     if (rxRes.ok) {
       const data = await rxRes.json().catch(() => null);
       const parsed = parseRexxarBookRating(data, subjectId, fallbackMeta);
@@ -367,9 +373,9 @@ async function fetchSubjectRating(subjectId, fallbackMeta = {}) {
 export async function onRequestGet(context) {
   try {
     const reqUrl = new URL(context.request.url);
-    const rawTitle = (reqUrl.searchParams.get("title") || "").trim();
-    const rawAuthor = (reqUrl.searchParams.get("author") || "").trim();
-    const rawIsbn = (reqUrl.searchParams.get("isbn") || "").trim();
+    const rawTitle = (reqUrl.searchParams.get("title") || "").trim().slice(0, 120);
+    const rawAuthor = (reqUrl.searchParams.get("author") || "").trim().slice(0, 120);
+    const rawIsbn = (reqUrl.searchParams.get("isbn") || "").trim().slice(0, 32);
 
     const isbn = normalizeIsbn(rawIsbn);
     const cleanedTitle = cleanBookTitle(rawTitle);
@@ -426,8 +432,8 @@ export async function onRequestGet(context) {
         if (probe.status === "found" && probe.subjectId) {
           subjectId = probe.subjectId;
           matchedBy = "isbn";
-        } else {
-          // ISBN 确实在豆瓣查无条目，进入第二阶段书名查询
+        } else if (sRes.status === "ok") {
+          // 仅在 suggest 正常返回且直探也未命中时，才判定 ISBN 查无条目并降级书名查询
           isbnNotFound = true;
         }
       }

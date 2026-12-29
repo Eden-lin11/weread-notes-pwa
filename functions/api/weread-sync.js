@@ -122,28 +122,51 @@ async function callWeReadGateway(apiKey, payload, secrets = [], maxAttempts = 3)
           "Authorization": `Bearer ${apiKey}`,
           "Content-Type": "application/json; charset=utf-8"
         },
-        body: bodyStr
+        body: bodyStr,
+        signal: AbortSignal.timeout(12000)
       });
       if (res.status === 429 || res.status === 499 || res.status >= 500) {
         throw new Error(`微信读书网关限流或繁忙 (HTTP ${res.status})`);
       }
       if (res.status === 401 || res.status === 403) {
-        throw new Error(`微信读书 API Key 无效或已过期 (HTTP ${res.status})`);
+        const authErr = new Error(`微信读书 API Key 无效或已过期 (HTTP ${res.status})`);
+        authErr.noRetry = true;
+        authErr.httpStatus = res.status;
+        throw authErr;
+      }
+      if (!res.ok) {
+        const httpErr = new Error(`微信读书网关请求失败 (HTTP ${res.status})`);
+        httpErr.noRetry = true;
+        httpErr.httpStatus = res.status;
+        throw httpErr;
       }
       const data = await res.json();
       if (data && typeof data.errcode === "number" && data.errcode !== 0) {
         const safeErrMsg = sanitizeSecretText(data.errmsg || "未知错误", secrets);
-        throw new Error(`微信读书接口返回错误 (${data.errcode}): ${safeErrMsg}`);
+        const bizErr = new Error(`微信读书接口返回错误 (${data.errcode}): ${safeErrMsg}`);
+        bizErr.noRetry = true;
+        throw bizErr;
       }
       return data;
     } catch (err) {
       lastErr = new Error(sanitizeSecretText(err && err.message ? err.message : String(err), secrets));
+      if (err && err.httpStatus) lastErr.httpStatus = err.httpStatus;
+      if (err && err.noRetry) throw lastErr;
       if (attempt < maxAttempts) {
         await new Promise((r) => setTimeout(r, 450 * attempt));
       }
     }
   }
   throw lastErr || new Error("调用微信读书网关失败");
+}
+
+function timingSafeEqualStr(a, b) {
+  const s1 = String(a || "");
+  const s2 = String(b || "");
+  if (s1.length !== s2.length) return false;
+  let diff = 0;
+  for (let i = 0; i < s1.length; i++) diff |= s1.charCodeAt(i) ^ s2.charCodeAt(i);
+  return diff === 0;
 }
 
 function resolveApiKeyAuth(request, env) {
@@ -172,7 +195,7 @@ function resolveApiKeyAuth(request, env) {
   }
 
   // 3. 服务端配置了 SYNC_TOKEN：必须校验通过且配置了 WEREAD_API_KEY 才回退服务端 Key
-  if (!gotToken || gotToken !== expectedToken) {
+  if (!gotToken || !timingSafeEqualStr(gotToken, expectedToken)) {
     return {
       ok: false,
       status: 401,
@@ -275,13 +298,27 @@ export async function onRequest(context) {
       if (!bookId) return jsonRes({ ok: false, error: "缺少 bookId" }, 400);
 
       // 并发拉取单书核心接口（lite 模式仅拉取书籍信息/阅读明细/章节目录，省去划线和想法请求）
+      let firstAuthErr = null;
+      const safeCall = (p) => p.catch((err) => {
+        if (!firstAuthErr && (err?.httpStatus === 401 || err?.httpStatus === 403)) firstAuthErr = err;
+        return null;
+      });
       const [bookInfo, readInfo, chapInfo, bmList, reviewRes] = await Promise.all([
-        callWeReadGateway(auth.apiKey, { api_name: "/book/info", bookId }, auth.secrets).catch(() => null),
-        callWeReadGateway(auth.apiKey, { api_name: "/book/readinfo", bookId }, auth.secrets).catch(() => null),
-        callWeReadGateway(auth.apiKey, { api_name: "/book/chapterinfo", bookId }, auth.secrets).catch(() => null),
-        liteMode ? Promise.resolve(null) : callWeReadGateway(auth.apiKey, { api_name: "/book/bookmarklist", bookId }, auth.secrets).catch(() => null),
-        liteMode ? Promise.resolve(null) : callWeReadGateway(auth.apiKey, { api_name: "/review/list/mine", bookid: bookId, count: 500, synckey: 0 }, auth.secrets).catch(() => null)
+        safeCall(callWeReadGateway(auth.apiKey, { api_name: "/book/info", bookId }, auth.secrets)),
+        safeCall(callWeReadGateway(auth.apiKey, { api_name: "/book/readinfo", bookId }, auth.secrets)),
+        safeCall(callWeReadGateway(auth.apiKey, { api_name: "/book/chapterinfo", bookId }, auth.secrets)),
+        liteMode ? Promise.resolve(null) : safeCall(callWeReadGateway(auth.apiKey, { api_name: "/book/bookmarklist", bookId }, auth.secrets)),
+        liteMode ? Promise.resolve(null) : safeCall(callWeReadGateway(auth.apiKey, { api_name: "/review/list/mine", bookid: bookId, count: 500, synckey: 0 }, auth.secrets))
       ]);
+      if (firstAuthErr) {
+        return jsonRes({ ok: false, error: firstAuthErr.message }, firstAuthErr.httpStatus);
+      }
+      if (!bookInfo && !readInfo && !bmList) {
+        return jsonRes({ ok: false, error: "微信读书上游接口暂时不可用，请稍后重试" }, 502);
+      }
+      if (!liteMode && bmList === null) {
+        return jsonRes({ ok: false, error: "拉取该书划线列表失败，已跳过写入以便重试" }, 502);
+      }
 
       // 若 readinfo 缺失时长或进度，兜底补一次 /book/getprogress
       let progressInfo = null;
@@ -421,20 +458,25 @@ export async function onRequest(context) {
         }
       }
 
-      // 5. 配对划线与想法，并为每条划线与每条想法分别保留精确创建时间（YYYY-MM-DD HH:mm）
+      // 5. 配对划线与想法（预建 Map 避免大部头书籍 O(n*m) 匹配），保留精确创建时间（YYYY-MM-DD HH:mm）
+      const bmByRange = new Map();
+      const bmByText = new Map();
+      for (const bm of bms) {
+        const uid = String(bm.chapterUid);
+        const rng = String(bm.range || "");
+        if (rng && !bmByRange.has(`${uid}|${rng}`)) bmByRange.set(`${uid}|${rng}`, bm);
+        const txt = bm.markText ? String(bm.markText).trim() : "";
+        if (txt && !bmByText.has(`${uid}|${txt}`)) bmByText.set(`${uid}|${txt}`, bm);
+      }
       const bmReviewMap = new Map();
       const standaloneReviews = [];
       for (const rv of chapterReviews) {
         const rvUid = String(rv.chapterUid);
         const rvRange = String(rv.range || "");
         const rvAbs = String(rv.abstract || "").trim();
-        let matchedBm = null;
-        for (const bm of bms) {
-          if (String(bm.chapterUid) === rvUid) {
-            if (rvRange && String(bm.range || "") === rvRange) { matchedBm = bm; break; }
-            if (rvAbs && bm.markText && String(bm.markText).trim() === rvAbs) { matchedBm = bm; break; }
-          }
-        }
+        const matchedBm = (rvRange && bmByRange.get(`${rvUid}|${rvRange}`))
+          || (rvAbs && bmByText.get(`${rvUid}|${rvAbs}`))
+          || null;
         if (matchedBm) {
           const bmId = String(matchedBm.bookmarkId);
           if (!bmReviewMap.has(bmId)) bmReviewMap.set(bmId, []);

@@ -186,6 +186,8 @@
     _setStatus("");
     _setSubmittingState(true);
 
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
     try {
       const res = await fetch(FEEDBACK_ENDPOINT, {
         method: "POST",
@@ -198,7 +200,8 @@
           page: _detectCurrentPageContext(),
           userAgent: typeof navigator !== "undefined" ? (navigator.userAgent || "") : "",
           appVersion: _detectAppVersion()
-        })
+        }),
+        signal: ctrl ? ctrl.signal : undefined
       });
 
       const data = await res.json().catch(() => null);
@@ -214,9 +217,10 @@
       _setSubmittingState(false);
       closeFeedbackModal();
       _notify("✅ 反馈已收到，感谢你的建议！");
-    } catch (_) {
-      _setStatus("网络请求失败，请检查网络连接后重试", true);
+    } catch (err) {
+      _setStatus(err && err.name === "AbortError" ? "请求超时，请检查网络后重试" : "网络请求失败，请检查网络连接后重试", true);
     } finally {
+      if (timer) clearTimeout(timer);
       if (_submitting) _setSubmittingState(false);
     }
   }

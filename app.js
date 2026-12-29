@@ -188,24 +188,33 @@ const PREFILLED_CATALOG = {
   "钢铁是怎样炼成的（名家译、深度注释、人物关系图）当你觉得撑不下去时，这本书就是一记耳光加拥抱。": { words: "", douban: "8.4" }
 };
 
-let books = JSON.parse(safeStorage.getItem("wr_books") || "[]");
-let notes = JSON.parse(safeStorage.getItem("wr_notes") || "[]");
-let noteEdits = JSON.parse(safeStorage.getItem("wr_note_edits") || "{}");
-let bookEdits = JSON.parse(safeStorage.getItem("wr_book_edits") || "{}");
-let seenNoteIds = JSON.parse(safeStorage.getItem("wr_seen_notes") || "[]");
-let deletedBooks = JSON.parse(safeStorage.getItem("wr_deleted_books") || "[]");
-let deletedNotes = JSON.parse(safeStorage.getItem("wr_deleted_notes") || "[]");
-let droppedBooks = JSON.parse(safeStorage.getItem("wr_dropped_books") || "[]");
-let customTags = JSON.parse(safeStorage.getItem("wr_custom_tags") || "[]");
-let modifiedBooks = JSON.parse(safeStorage.getItem("wr_modified_books") || "[]");
-let modifiedNotes = JSON.parse(safeStorage.getItem("wr_modified_notes") || "[]");
-let trashBooks = JSON.parse(safeStorage.getItem("wr_trash_books") || "[]");
-let trashNotes = JSON.parse(safeStorage.getItem("wr_trash_notes") || "[]");
-let trashZettels = JSON.parse(safeStorage.getItem("wr_trash_zettels") || "[]");
-let trashMocs = JSON.parse(safeStorage.getItem("wr_trash_mocs") || "[]");
-let zettelCards = JSON.parse(safeStorage.getItem("wr_zettel_cards") || "[]");
-let mocCards = JSON.parse(safeStorage.getItem("wr_moc_cards") || "[]");
-let zettelDrafts = JSON.parse(safeStorage.getItem("wr_zettel_drafts") || "[]");
+function readJsonStorage(key, fallback) {
+  try {
+    const raw = safeStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+let books = readJsonStorage("wr_books", []);
+let notes = readJsonStorage("wr_notes", []);
+let noteEdits = readJsonStorage("wr_note_edits", {});
+let bookEdits = readJsonStorage("wr_book_edits", {});
+let seenNoteIds = readJsonStorage("wr_seen_notes", []);
+let deletedBooks = readJsonStorage("wr_deleted_books", []);
+let deletedNotes = readJsonStorage("wr_deleted_notes", []);
+let droppedBooks = readJsonStorage("wr_dropped_books", []);
+let customTags = readJsonStorage("wr_custom_tags", []);
+let modifiedBooks = readJsonStorage("wr_modified_books", []);
+let modifiedNotes = readJsonStorage("wr_modified_notes", []);
+let trashBooks = readJsonStorage("wr_trash_books", []);
+let trashNotes = readJsonStorage("wr_trash_notes", []);
+let trashZettels = readJsonStorage("wr_trash_zettels", []);
+let trashMocs = readJsonStorage("wr_trash_mocs", []);
+let zettelCards = readJsonStorage("wr_zettel_cards", []);
+let mocCards = readJsonStorage("wr_moc_cards", []);
+let zettelDrafts = readJsonStorage("wr_zettel_drafts", []);
 const DEFAULT_APP_PREFS = {
   autoSaveOnClose: false,
   zettelFilter: "all",
@@ -811,7 +820,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.3.0";
-const APP_BUILD = "20261227-r19";
+const APP_BUILD = "20261230-r20";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -905,7 +914,11 @@ let isPeriodExpanded = false;
 
 function persistLargeKey(key, value) {
   if (idbStore.isAvailable()) {
-    idbStore.set(key, value);
+    idbStore.set(key, value).then((ok) => {
+      if (!ok && !safeStorage.setItem(key, JSON.stringify(value))) {
+        notifyStorageQuotaExceeded();
+      }
+    });
   } else {
     safeStorage.setItem(key, JSON.stringify(value));
   }
@@ -927,6 +940,11 @@ function saveMocsOnly() {
 
 function savePrefsOnly() {
   safeStorage.setItem("wr_app_prefs", JSON.stringify(appPrefs));
+}
+window.saveAppPrefs = savePrefsOnly;
+
+function saveCustomTagsOnly() {
+  safeStorage.setItem("wr_custom_tags", JSON.stringify(customTags));
 }
 
 function saveNoteEditsOnly() {
@@ -1802,24 +1820,6 @@ function syncFullscreenBtnIcon() {
 document.addEventListener("fullscreenchange", syncFullscreenBtnIcon);
 document.addEventListener("webkitfullscreenchange", syncFullscreenBtnIcon);
 
-// 动态注入 PWA Manifest：添加到主屏幕后以 standalone 全屏独立应用启动，隐藏 Chrome 网址栏
-(function injectInlineManifest() {
-  const manifestEl = document.getElementById("inlineManifest");
-  if (!manifestEl) return;
-  const manifest = {
-    name: "微信读书笔记整理与书架",
-    short_name: "读书笔记",
-    start_url: location.href.split("#")[0],
-    display: "standalone",
-    background_color: "#f5f6f8",
-    theme_color: "#f5f6f8",
-    orientation: "portrait"
-  };
-  try {
-    manifestEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
-  } catch {}
-})();
-
 let currentSettingsTab = "sync";
 function switchSettingsTab(tab = "sync") {
   currentSettingsTab = (tab === "backup" || tab === "tools") ? tab : "sync";
@@ -2165,12 +2165,12 @@ function escAttr(str) {
   return encodeURIComponent(String(str || "")).replace(/'/g, "%27");
 }
 
-function showToast(msg) {
+function showToast(msg, duration = 2200) {
   const el = document.getElementById("toastBar");
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add("hidden"), 2200);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), Number(duration) > 0 ? Number(duration) : 2200);
 }
 
 let pendingCancelCallback = null;
@@ -2395,7 +2395,7 @@ function renderTrashModal() {
         <div class="between">
           <div>
             <div style="font-weight: 700; font-size: 14px;">《${escapeHtml(b.title)}》</div>
-            <div class="muted">${escapeHtml(b.author || "未知作者")} · 时长 ${b.duration || "-"} · ${getBookDateDisplay(b)}</div>
+            <div class="muted">${escapeHtml(b.author || "未知作者")} · 时长 ${escapeHtml(b.duration || "-")} · ${escapeHtml(getBookDateDisplay(b))}</div>
           </div>
           <div class="row" style="gap: 6px;">
             <button class="secondary" style="padding: 5px 10px; font-size: 12px;" onclick="restoreDroppedBook('${escAttr(b.title)}')">↩️ 恢复阅读</button>
@@ -2418,7 +2418,7 @@ function renderTrashModal() {
         <div class="between">
           <div>
             <div style="font-weight: 700; font-size: 14px;">《${escapeHtml(b.title)}》</div>
-            <div class="muted">${escapeHtml(b.author || "未知作者")} · 时长 ${b.duration || "-"} · 含 ${nCount} 条笔记</div>
+            <div class="muted">${escapeHtml(b.author || "未知作者")} · 时长 ${escapeHtml(b.duration || "-")} · 含 ${nCount} 条笔记</div>
           </div>
           <button class="secondary" style="padding: 5px 10px; font-size: 12px;" onclick="restoreDeletedBook('${escAttr(b.title)}')">↩️ 恢复到书架</button>
         </div>
@@ -3649,11 +3649,12 @@ let cardEditorTagsExpanded = false;
 
 function highlightText(text, tokens) {
   const raw = String(text || "");
-  const arr = Array.isArray(tokens) ? tokens : String(tokens || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const arr = [...new Set((Array.isArray(tokens) ? tokens : String(tokens || "").trim().toLowerCase().split(/\s+/)).filter(Boolean))]
+    .sort((a, b) => b.length - a.length);
   if (!arr.length || !raw) return escapeHtml(raw);
   const escaped = arr.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const re = new RegExp(`(${escaped.join("|")})`, "gi");
-  return escapeHtml(raw).replace(re, `<mark class="hl-match">$1</mark>`);
+  return raw.split(re).map((part, i) => (i % 2 === 1 ? `<mark class="hl-match">${escapeHtml(part)}</mark>` : escapeHtml(part))).join("");
 }
 
 function clearReviewNoteSearch() {
@@ -3787,27 +3788,6 @@ function toggleCardEditorTag(encodedTag) {
   renderVault();
 }
 
-function addCardEditorCustomTag() {
-  const inp = document.getElementById("ceNewTag");
-  if (!inp || !cardEditorNoteId) return;
-  const tag = inp.value.trim().replace(/^#+/, "");
-  if (!tag) return;
-  if (!["金句", "启发", "待实践"].includes(tag)) {
-    const idx = customTags.indexOf(tag);
-    if (idx !== -1) customTags.splice(idx, 1);
-    customTags.unshift(tag);
-    syncVaultTagOptions();
-  }
-  noteEdits[cardEditorNoteId] = noteEdits[cardEditorNoteId] || { tags: [], extra: "" };
-  const tags = noteEdits[cardEditorNoteId].tags || [];
-  if (!tags.includes(tag)) tags.push(tag);
-  noteEdits[cardEditorNoteId].tags = tags;
-  saveAll();
-  renderCardEditorModalBody();
-  renderReviewNoteSearch();
-  renderVault();
-}
-
 function saveCardEditorExtra() {
   if (!cardEditorNoteId) return;
   noteEdits[cardEditorNoteId] = noteEdits[cardEditorNoteId] || { tags: [], extra: "" };
@@ -3934,7 +3914,8 @@ function escapeHtml(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function toggleCardTag(idx, encodedTag) {
@@ -3969,113 +3950,6 @@ function toggleCardTag(idx, encodedTag) {
   if (turnedOnMute && currentBatch.length > 1) {
     setTimeout(() => slideBy(1), 240);
   }
-}
-
-function toggleTagExpand(idx) {
-  expandedTagSlides[idx] = !expandedTagSlides[idx];
-  renderCarousel();
-}
-
-function renderTagSuggestions(idx, rawQuery) {
-  const box = document.getElementById(`tagSuggest-${idx}`);
-  if (!box) return;
-  const q = (rawQuery || "").trim().toLowerCase();
-  const allTags = getAllAvailableTags();
-  const note = currentBatch[idx];
-  const activeTags = (note && noteEdits[note.id]?.tags) || [];
-
-  let matched = [];
-  if (!q) {
-    matched = allTags.slice(0, 8);
-  } else {
-    const qChars = Array.from(q);
-    matched = allTags
-      .map((t) => {
-        const tl = t.toLowerCase();
-        let score = 0;
-        if (tl === q) score = 100;
-        else if (tl.includes(q) || q.includes(tl)) score = 60;
-        else {
-          const hit = qChars.filter((ch) => tl.includes(ch)).length;
-          if (hit > 0) score = hit * 10;
-        }
-        return { tag: t, score };
-      })
-      .filter((x) => x.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 8)
-      .map((x) => x.tag);
-  }
-
-  const itemsHtml = matched.map((t) => {
-    const chosen = activeTags.includes(t);
-    return `<div class="tag-suggest-item" onmousedown="pickSuggestedTag(${idx}, '${encodeURIComponent(t)}')">
-      <span>🏷️ ${escapeHtml(t)}</span>
-      <span class="muted" style="font-size:11px;">${chosen ? "已选 ✓" : "选用"}</span>
-    </div>`;
-  }).join("");
-
-  const exactExists = allTags.some((t) => t.toLowerCase() === q);
-  const createHtml = q && !exactExists
-    ? `<div class="tag-suggest-item" style="border-top:1px solid #f1f5f9; color:#2563eb; font-weight:600;" onmousedown="addCustomTag(${idx})">
-        <span>+ 创建新标签「${escapeHtml(rawQuery.trim())}」</span>
-      </div>`
-    : "";
-
-  if (!itemsHtml && !createHtml) {
-    box.classList.add("hidden");
-    return;
-  }
-  box.innerHTML = itemsHtml + createHtml;
-  box.classList.remove("hidden");
-}
-
-function hideTagSuggestions(idx) {
-  const box = document.getElementById(`tagSuggest-${idx}`);
-  if (box) box.classList.add("hidden");
-}
-
-function pickSuggestedTag(idx, encodedTag) {
-  const tag = decodeURIComponent(encodedTag);
-  const note = currentBatch[idx];
-  if (!note) return;
-  const edit = noteEdits[note.id] || { tags: [], extra: "" };
-  if (!edit.tags.includes(tag)) edit.tags.push(tag);
-  const ts = nowStamp();
-  edit.updatedAt = ts;
-  note.updatedAt = ts;
-  noteEdits[note.id] = edit;
-  saveNoteEditsOnly();
-  recordHabitAction("note", note.id);
-  renderWeeklyPipeline();
-  renderCarousel();
-}
-
-function addCustomTag(idx) {
-  const inputEl = document.getElementById(`newTag-${idx}`);
-  const val = (inputEl?.value || "").trim();
-  if (!val) return;
-
-  if (!DEFAULT_TAGS.includes(val) && !PRESET_TOPIC_TAGS.includes(val)) {
-    const existIdx = customTags.indexOf(val);
-    if (existIdx !== -1) customTags.splice(existIdx, 1);
-    customTags.unshift(val);
-  }
-
-  const note = currentBatch[idx];
-  if (note) {
-    const edit = noteEdits[note.id] || { tags: [], extra: "" };
-    if (!edit.tags.includes(val)) edit.tags.push(val);
-    const ts = nowStamp();
-    edit.updatedAt = ts;
-    note.updatedAt = ts;
-    noteEdits[note.id] = edit;
-  }
-
-  saveNoteEditsOnly();
-  persistLargeKey(TAGS_KEY, customTags);
-  syncVaultTagOptions();
-  renderCarousel();
 }
 
 function syncVaultTagOptions() {
@@ -4388,7 +4262,7 @@ function refreshEditCoverPreview() {
   const urlVal = document.getElementById("editBookCoverUrl").value.trim();
   const src = editingBookCustomCover || urlVal;
   if (src) {
-    box.innerHTML = `<img class="book-cover" src="${escapeHtml(src)}" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=\'book-cover-fallback\'>📖</div>'" />`;
+    box.innerHTML = `<img class="book-cover" src="${escapeHtml(src)}" referrerpolicy="no-referrer" onerror="onCoverImgError(this, false)" />`;
   } else {
     box.innerHTML = `<div class="book-cover-fallback" onclick="triggerEditModalCoverUpload()"><span>🖼️</span><span>+ 封面</span></div>`;
   }
@@ -4426,9 +4300,15 @@ function saveBookEditModal() {
   const durStr = document.getElementById("editBookDuration").value.trim();
   const coverUrlVal = document.getElementById("editBookCoverUrl").value.trim();
 
-  // 书名变更时同步迁移关联数据
+  // 书名变更时校验重名并同步迁移关联数据
   if (newTitle !== oldTitle) {
+    if (books.some((x) => x !== b && x.title === newTitle)) {
+      showToast(`书架中已存在《${newTitle}》，请换一个书名`);
+      return;
+    }
     notes.forEach((n) => { if (n.book === oldTitle) n.book = newTitle; });
+    zettelCards.forEach((z) => { if (z.sourceBook === oldTitle) z.sourceBook = newTitle; });
+    trashNotes.forEach((n) => { if (n && n.book === oldTitle) n.book = newTitle; });
     if (bookEdits[oldTitle]) {
       bookEdits[newTitle] = bookEdits[oldTitle];
       delete bookEdits[oldTitle];
@@ -5317,7 +5197,7 @@ function renderUnifiedBookCardHtml(b, noteCountMap, thoughtCountMap) {
       <div style="flex: 1; min-width: 0;">
         <div class="shelf-book-title">${badge}${escapeHtml(b.title)}</div>
         <div class="shelf-book-meta">${escapeHtml(b.author || "未知作者")}${b.publisher ? ` · ${escapeHtml(b.publisher)}` : ""}</div>
-        <div class="shelf-book-meta sub">${b.duration || "-"} · ${getBookDateDisplay(b)}</div>
+        <div class="shelf-book-meta sub">${escapeHtml(b.duration || "-")} · ${escapeHtml(getBookDateDisplay(b))}</div>
         ${pctNum !== null ? `
           <div class="shelf-mini-prog">
             <div class="shelf-mini-track"><div class="shelf-mini-fill ${isDone ? "done" : ""}" style="width: ${pctNum}%;"></div></div>
@@ -5603,7 +5483,7 @@ function openBookDetail(title, returnCtx = null) {
   if (b.startDate) dateDetailParts.push(`开读 ${escapeHtml(b.startDate)}`);
   if (b.finishDate) dateDetailParts.push(`读完 ${escapeHtml(b.finishDate)}`);
   if (b.lastReadDate && b.lastReadDate !== b.finishDate) dateDetailParts.push(`最近 ${escapeHtml(b.lastReadDate)}`);
-  if (!dateDetailParts.length) dateDetailParts.push(getBookDateDisplay(b));
+  if (!dateDetailParts.length) dateDetailParts.push(escapeHtml(getBookDateDisplay(b)));
 
   const hasMyScore = rateable && edit.myScore !== "" && edit.myScore !== undefined;
   const isAutoScore = hasMyScore && edit.myScoreSource === "weread";
@@ -6776,7 +6656,7 @@ function quickAddZettelToMoc(encodedMocId) {
     m.cardIds = m.cardIds || [];
     if (!m.cardIds.includes(editingZettelId)) {
       m.cardIds.push(editingZettelId);
-      m.updatedAt = new Date().toISOString().slice(0, 10);
+      m.updatedAt = nowStamp();
       saveAll();
       updateMocBadge();
       if (currentVaultMode === "moc") renderMocBox();
@@ -8654,6 +8534,7 @@ function closeMocModal(force = false) {
       return;
     }
   }
+  if (typeof _mocDragCleanup === "function") { _mocDragCleanup(); _mocDragCleanup = null; }
   mocInitialSnap = "";
   document.getElementById("mocModal").classList.add("hidden");
   editingMocId = "";
@@ -8682,7 +8563,9 @@ function renderMocSelectedList() {
   bindMocDragHandles(box);
 }
 
+let _mocDragCleanup = null;
 function bindMocDragHandles(box) {
+  if (typeof _mocDragCleanup === "function") { _mocDragCleanup(); _mocDragCleanup = null; }
   let dragIdx = -1;
   const onMove = (e) => {
     if (dragIdx < 0) return;
@@ -8711,6 +8594,7 @@ function bindMocDragHandles(box) {
     window.removeEventListener("pointerup", onUp);
     window.removeEventListener("pointercancel", onUp);
   };
+  _mocDragCleanup = onUp;
   box.querySelectorAll(".moc-drag-handle").forEach((h) => {
     h.onpointerdown = (e) => {
       e.preventDefault();
@@ -8981,7 +8865,10 @@ function exportMocMarkdown(id) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `主题索引_${m.title}.md`;
+  const safeTitle = typeof sanitizeObsidianName === "function"
+    ? sanitizeObsidianName(m.title)
+    : String(m.title || "未命名").replace(/[\\/:*?"<>|]/g, "_");
+  a.download = `主题索引_${safeTitle}.md`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -12054,12 +11941,12 @@ function synthesizeCollisionCard() {
     showToast("先写下你的连接洞察再保存哦");
     return;
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const nowTs = nowStamp();
   const zItem = collisionPair.find((x) => x.type === "zettel");
   const parentCode = zItem ? zItem.code : "";
   const code = generateNextZettelCode(parentCode);
   const titles = collisionPair.map((n) => n.type === "zettel" ? `[${n.code}]` : `《${n.book}》`).join(" × ");
-  zettelCards.push({
+  const newCard = {
     id: `z_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     code,
     parentCode,
@@ -12069,11 +11956,14 @@ function synthesizeCollisionCard() {
     links: collisionPair.map((n) => n.id),
     sourceNoteIds: collisionPair.filter((n) => n.type === "note").map((n) => n.id),
     sourceBook: collisionPair.find((n) => n.type === "note")?.book || "",
-    createdAt: today,
-    updatedAt: today
-  });
+    createdAt: nowTs,
+    updatedAt: nowTs
+  };
+  zettelCards.push(newCard);
   saveAll();
-  updateZettelBadge();
+  recordHabitAction("zettel", newCard.id, 1);
+  refreshAllCardViews();
+  if (typeof queueSingleCardEmbed === "function") queueSingleCardEmbed(newCard);
   closeCollisionModal();
   showToast(`已生成连接永久卡 ${code}`);
 }

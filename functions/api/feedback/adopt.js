@@ -1,13 +1,7 @@
-// Cloudflare Pages Function: GET /api/feedback/adopt
-// 校验 HMAC-SHA256 签名 -> 查 KV 防重复 -> 调用 GitHub API 创建 Issue -> 更新 KV 状态 -> 返回移动端确认页
+// Cloudflare Pages Function: GET/POST /api/feedback/adopt
+// GET 校验签名并返回确认页（防链接预览自动建单）；POST 才调用 GitHub API 创建 Issue 并回写 KV
 
 const KV_TTL_SECONDS = 30 * 24 * 60 * 60; // 采纳后保留记录 30 天，防止重复点击再次建单
-
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type"
-};
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -23,13 +17,12 @@ function htmlRes(html, status = 200) {
     status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-      ...CORS_HEADERS
+      "Cache-Control": "no-store"
     }
   });
 }
 
-function renderMobilePage({ title, badge, badgeBg, badgeColor, heading, description, detailHtml = "", actionUrl = "", actionText = "" }) {
+function renderMobilePage({ title, badge, badgeBg, badgeColor, heading, description, detailHtml = "", actionUrl = "", actionText = "", formHtml = "" }) {
   const safeActionUrl = actionUrl && /^https?:\/\//i.test(actionUrl) ? escapeHtml(actionUrl) : "";
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -98,13 +91,16 @@ function renderMobilePage({ title, badge, badgeBg, badgeColor, heading, descript
       width: 100%;
       text-align: center;
       padding: 12px 16px;
+      border: none;
       border-radius: 10px;
       background: #2563eb;
       color: #ffffff;
       text-decoration: none;
       font-size: 15px;
       font-weight: 600;
+      cursor: pointer;
     }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn:active { opacity: 0.9; }
     .meta {
       margin-top: 14px;
@@ -120,7 +116,7 @@ function renderMobilePage({ title, badge, badgeBg, badgeColor, heading, descript
     <h1>${escapeHtml(heading)}</h1>
     <p class="desc">${escapeHtml(description)}</p>
     ${detailHtml ? `<div class="detail">${detailHtml}</div>` : ""}
-    ${safeActionUrl ? `<a class="btn" href="${safeActionUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(actionText || "查看 GitHub Issue")}</a>` : ""}
+    ${formHtml || (safeActionUrl ? `<a class="btn" href="${safeActionUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(actionText || "查看 GitHub Issue")}</a>` : "")}
     <div class="meta">weread-notes-pwa · 反馈采纳确认</div>
   </main>
 </body>
@@ -164,6 +160,11 @@ function buildIssueTitle(content) {
   return `[反馈] ${shortText}`;
 }
 
+function escapeMdCell(str, fallback = "") {
+  const s = String(str || "").replace(/[\r\n]+/g, " ").replace(/\|/g, "\\|").replace(/`/g, "'").trim();
+  return s || fallback;
+}
+
 function buildIssueBody(record) {
   const lines = [
     `## 反馈内容`,
@@ -176,12 +177,12 @@ function buildIssueBody(record) {
     ``,
     `| 字段 | 值 |`,
     `| --- | --- |`,
-    `| 反馈 ID | \`${record.id}\` |`,
-    `| 联系方式 | ${record.contact ? record.contact.replace(/\|/g, "\\|") : "未填写"} |`,
-    `| 来源页面 | ${record.page ? record.page.replace(/\|/g, "\\|") : "未知"} |`,
-    `| App 版本 | \`${record.appVersion || "未知"}\` |`,
-    `| 提交时间 | ${record.createdAtCn || record.createdAt || "未知"} (UTC+8) |`,
-    `| User-Agent | ${record.userAgent ? record.userAgent.replace(/\|/g, "\\|") : "未知"} |`
+    `| 反馈 ID | \`${escapeMdCell(record.id)}\` |`,
+    `| 联系方式 | ${escapeMdCell(record.contact, "未填写")} |`,
+    `| 来源页面 | ${escapeMdCell(record.page, "未知")} |`,
+    `| App 版本 | \`${escapeMdCell(record.appVersion, "未知")}\` |`,
+    `| 提交时间 | ${escapeMdCell(record.createdAtCn || record.createdAt, "未知")} (UTC+8) |`,
+    `| User-Agent | ${escapeMdCell(record.userAgent, "未知")} |`
   ];
   return lines.join("\n");
 }
@@ -189,30 +190,30 @@ function buildIssueBody(record) {
 export async function onRequest(context) {
   const { request, env } = context;
 
-  if (request.method === "OPTIONS") {
-    return new Response(null, {
-      status: 204,
-      headers: CORS_HEADERS
-    });
-  }
-
-  if (request.method !== "GET") {
+  if (request.method !== "GET" && request.method !== "POST") {
     return htmlRes(
       renderMobilePage({
         title: "请求方式不支持",
         badge: "405 Method Not Allowed",
         badgeBg: "#fef2f2",
         badgeColor: "#dc2626",
-        heading: "仅支持 GET 访问",
-        description: "请通过飞书卡片中的采纳按钮直接打开此页面。"
+        heading: "仅支持 GET / POST 访问",
+        description: "请通过飞书卡片中的采纳按钮打开此页面。"
       }),
       405
     );
   }
 
   const url = new URL(request.url);
-  const id = (url.searchParams.get("id") || "").trim();
-  const sig = (url.searchParams.get("sig") || "").trim().toLowerCase();
+  let id = (url.searchParams.get("id") || "").trim();
+  let sig = (url.searchParams.get("sig") || "").trim().toLowerCase();
+  if (request.method === "POST" && (!id || !sig)) {
+    try {
+      const form = await request.formData();
+      id = String(form.get("id") || "").trim();
+      sig = String(form.get("sig") || "").trim().toLowerCase();
+    } catch {}
+  }
 
   const kv = env && env.FEEDBACK_KV;
   const signingSecret = env && env.SIGNING_SECRET ? String(env.SIGNING_SECRET).trim() : "";
@@ -315,6 +316,28 @@ export async function onRequest(context) {
     );
   }
 
+  // 3.5 GET 请求仅展示确认页，防止链接预览/预抓取误创建 Issue
+  if (request.method === "GET") {
+    const confirmForm = `<form method="POST" action="${escapeHtml(url.pathname)}" onsubmit="var b=this.querySelector('button');if(b){b.disabled=true;b.textContent='正在创建 Issue…';}">
+      <input type="hidden" name="id" value="${escapeHtml(id)}" />
+      <input type="hidden" name="sig" value="${escapeHtml(sig)}" />
+      <button type="submit" class="btn">✅ 确认采纳并创建 GitHub Issue</button>
+    </form>`;
+    return htmlRes(
+      renderMobilePage({
+        title: "确认采纳反馈",
+        badge: "待确认",
+        badgeBg: "#eff6ff",
+        badgeColor: "#1d4ed8",
+        heading: "确认将此反馈转为 GitHub Issue？",
+        description: `点击下方按钮后将写入仓库 ${githubRepo || "（未配置）"} 并标记为已采纳。`,
+        detailHtml: escapeHtml(record.content || ""),
+        formHtml: confirmForm
+      }),
+      200
+    );
+  }
+
   // 4. 校验 GitHub 配置并创建 Issue
   if (!githubRepo || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(githubRepo) || !githubToken) {
     return htmlRes(
@@ -344,7 +367,8 @@ export async function onRequest(context) {
         title: buildIssueTitle(record.content),
         body: buildIssueBody(record),
         labels: ["feedback", "approved"]
-      })
+      }),
+      signal: AbortSignal.timeout(12000)
     });
 
     if (!ghRes.ok) {
@@ -367,7 +391,7 @@ export async function onRequest(context) {
     const issueUrl = String(issue && issue.html_url ? issue.html_url : "");
     const issueNumber = issue && issue.number ? `#${issue.number}` : "";
 
-    // 5. 更新 KV 状态为 adopted 并持久化 issueUrl
+    // 5. 更新 KV 状态为 adopted 并持久化 issueUrl（KV 瞬时失败不掩盖已建单结果）
     const updatedRecord = {
       ...record,
       status: "adopted",
@@ -375,9 +399,13 @@ export async function onRequest(context) {
       issueNumber: issue && issue.number ? issue.number : null,
       adoptedAt: new Date().toISOString()
     };
-    await kv.put(kvKey, JSON.stringify(updatedRecord), {
-      expirationTtl: KV_TTL_SECONDS
-    });
+    try {
+      await kv.put(kvKey, JSON.stringify(updatedRecord), {
+        expirationTtl: KV_TTL_SECONDS
+      });
+    } catch (kvErr) {
+      console.error("adopt kv.put failed:", kvErr);
+    }
 
     return htmlRes(
       renderMobilePage({

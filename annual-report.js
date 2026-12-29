@@ -541,9 +541,10 @@
     }
 
     // P5: 你的年度思考轨迹（联动卢曼主题索引 / 永久卡 / AI 主线）
-    if (data.threads.length) {
+    if (data.threads.length && data.threads[0] && typeof data.threads[0] === "object") {
       const primary = data.threads[0];
-      const steps = Array.isArray(primary.steps) ? primary.steps.slice(0, 4) : [];
+      const primaryBooks = Array.isArray(primary.books) ? primary.books.filter(Boolean) : [];
+      const steps = Array.isArray(primary.steps) ? primary.steps.filter((st) => st && typeof st === "object").slice(0, 4) : [];
       pages.push({
         id: "threads",
         tocTitle: "你的年度思考轨迹",
@@ -552,7 +553,7 @@
           <div class="ar-page-inner ar-content-layout">
             <div class="ar-kicker"><span class="ar-kicker-dot"></span>${_esc(primary.label || "思考主线")}</div>
             <h2 class="ar-h2">${_esc(primary.question)}</h2>
-            ${primary.books && primary.books.length ? `<p class="ar-lead">从 ${primary.books.map((bk) => `《${_esc(bk)}》`).join("、")} 中，你留下了一条清晰的思考脉络：</p>` : ""}
+            ${primaryBooks.length ? `<p class="ar-lead">从 ${primaryBooks.map((bk) => `《${_esc(bk)}》`).join("、")} 中，你留下了一条清晰的思考脉络：</p>` : ""}
 
             ${steps.length ? `
               <div class="ar-curve-timeline">
@@ -739,6 +740,7 @@
 
     document.addEventListener("keydown", (e) => {
       if (overlay.classList.contains("hidden")) return;
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       const aiModal = document.getElementById("annualReportAiModal");
       if (aiModal && !aiModal.classList.contains("hidden")) return;
       if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === "ArrowRight") {
@@ -943,10 +945,40 @@ ${noteSummary || "暂无"}`;
       if (typeof showToast === "function") showToast("❌ JSON 格式有误，请确认完整复制了 AI 返回的大括号内容");
       return;
     }
-    if (!parsed || typeof parsed !== "object") return;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
+
+    // 清洗 AI 返回的异常字段类型，防止持久化后触发渲染崩溃锁死该年份报告
+    const sanitized = {};
+    if (typeof parsed.keyword === "string" && parsed.keyword.trim()) sanitized.keyword = parsed.keyword.trim().slice(0, 16);
+    if (Array.isArray(parsed.closingBody)) sanitized.closingBody = parsed.closingBody.map(String).join("\n").trim();
+    else if (typeof parsed.closingBody === "string" && parsed.closingBody.trim()) sanitized.closingBody = parsed.closingBody.trim();
+    if (Array.isArray(parsed.threads)) {
+      const cleanThreads = parsed.threads
+        .filter((t) => t && typeof t === "object")
+        .map((t) => ({
+          label: String(t.label || "思考主线"),
+          question: String(t.question || ""),
+          books: Array.isArray(t.books) ? t.books.map(String).filter(Boolean) : (typeof t.books === "string" && t.books.trim() ? [t.books.trim()] : []),
+          steps: Array.isArray(t.steps)
+            ? t.steps.filter((s) => s && typeof s === "object").map((s) => ({
+                title: String(s.title || ""),
+                summary: String(s.summary || s.question || "")
+              }))
+            : []
+        }));
+      if (cleanThreads.length) sanitized.threads = cleanThreads;
+    }
+    if (parsed.connection && typeof parsed.connection === "object" && !Array.isArray(parsed.connection)) {
+      sanitized.connection = {
+        title: String(parsed.connection.title || ""),
+        body: Array.isArray(parsed.connection.body)
+          ? parsed.connection.body.map(String).filter(Boolean)
+          : (parsed.connection.body ? [String(parsed.connection.body)] : [])
+      };
+    }
 
     const store = _loadJsonStore(AR_AI_STORAGE_KEY);
-    store[arState.data.yearKey] = parsed;
+    store[arState.data.yearKey] = sanitized;
     _saveJsonStore(AR_AI_STORAGE_KEY, store);
 
     arState.data = collectAnnualReportData(arState.year);
@@ -1322,14 +1354,15 @@ ${noteSummary || "暂无"}`;
 
       // 右下角我的评分徽章
       const edit = (bookEdits && bookEdits[b.title]) || {};
-      if (edit.myScore !== undefined && edit.myScore !== "") {
+      const scoreNum = Number(edit.myScore);
+      if ((typeof canRateMyScore !== "function" || canRateMyScore(b)) && edit.myScore !== undefined && edit.myScore !== "" && Number.isFinite(scoreNum) && scoreNum > 0) {
         _drawRoundRect(ctx, x + cardW - 88, y + coverH - 38, 78, 28, 8);
         ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
         ctx.fill();
         ctx.fillStyle = "#fde68a";
         ctx.font = "700 18px 'PingFang SC', sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(`★ ${Number(edit.myScore).toFixed(1)}`, x + cardW - 49, y + coverH - 18);
+        ctx.fillText(`★ ${scoreNum.toFixed(1)}`, x + cardW - 49, y + coverH - 18);
       }
       ctx.restore();
 

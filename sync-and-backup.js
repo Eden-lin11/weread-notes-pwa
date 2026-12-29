@@ -41,14 +41,6 @@
       .replace(/'/g, "&#39;");
   }
 
-  function _escJsSingle(str) {
-    return String(str || "")
-      .replace(/\\/g, "\\\\")
-      .replace(/'/g, "\\'")
-      .replace(/\r/g, "")
-      .replace(/\n/g, "\\n");
-  }
-
   function _escAttr(str) {
     return encodeURIComponent(String(str || "")).replace(/'/g, "%27");
   }
@@ -1221,7 +1213,11 @@
     } catch (_) {}
     if (!savedToIdb) {
       try {
-        window.localStorage.setItem(WR_AUTO_SNAPSHOTS_KEY, JSON.stringify(trimmed.slice(0, 3)));
+        // IDB 不可用时仅回退保存最新 1 份且限 1.5MB，避免挤爆 localStorage 5MB 配额
+        const serialized = JSON.stringify(trimmed.slice(0, 1));
+        if (serialized.length <= 1500000) {
+          window.localStorage.setItem(WR_AUTO_SNAPSHOTS_KEY, serialized);
+        }
       } catch (_) {}
     }
     refreshBackupStatusUI();
@@ -1229,9 +1225,9 @@
 
   async function runDailyAutoSnapshotIfNeeded(force = false) {
     try {
-      const noteCount = typeof allNotes !== "undefined" && Array.isArray(allNotes) ? allNotes.length : 0;
+      const noteCount = typeof notes !== "undefined" && Array.isArray(notes) ? notes.length : 0;
       const zettelCount = typeof zettelCards !== "undefined" && Array.isArray(zettelCards) ? zettelCards.length : 0;
-      const bookCount = typeof allBooks !== "undefined" && Array.isArray(allBooks) ? allBooks.length : 0;
+      const bookCount = typeof books !== "undefined" && Array.isArray(books) ? books.length : 0;
       if (noteCount === 0 && zettelCount === 0 && bookCount === 0) return false;
 
       const list = await loadAutoSnapshots();
@@ -2134,12 +2130,25 @@
     if (apiKey) headers["X-WeRead-Api-Key"] = apiKey;
     if (token) headers["X-Sync-Token"] = token;
 
-    const res = await fetch("/api/weread-sync", {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-      signal
-    });
+    const reqCtrl = typeof AbortController === "function" ? new AbortController() : null;
+    const onParentAbort = () => { if (reqCtrl) reqCtrl.abort(); };
+    if (signal) {
+      if (signal.aborted) onParentAbort();
+      else signal.addEventListener("abort", onParentAbort, { once: true });
+    }
+    const timeoutId = reqCtrl ? setTimeout(() => reqCtrl.abort(), 30000) : null;
+    let res;
+    try {
+      res = await fetch("/api/weread-sync", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload),
+        signal: reqCtrl ? reqCtrl.signal : signal
+      });
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      if (signal) signal.removeEventListener("abort", onParentAbort);
+    }
     const rawText = await res.text();
     let data = null;
     try {
@@ -2525,9 +2534,12 @@
         }, true);
       }
     } catch (err) {
+      if (processedBooks > 0 || officialStatsUpdated) {
+        _refreshAllViewsAfterSync();
+      }
       if (_wereadSyncCancelled || (err && err.name === "AbortError")) {
-        _setSyncProgressUI({ running: false, visible: true, text: "已停止增量同步", percent: 100 });
-        showToast("已停止增量同步");
+        _setSyncProgressUI({ running: false, visible: true, text: "已停止增量同步（已完成部分已保存）", percent: 100 });
+        showToast("已停止增量同步（已完成部分已保存）");
       } else {
         const errMsg = `同步失败：${err && err.message ? err.message : "请检查网络或口令"}`;
         _setSyncProgressUI({ running: false, visible: true, text: errMsg, percent: 0 });
@@ -2591,6 +2603,7 @@
     let totalAddedNotes = 0;
     let totalEnrichedNotes = 0;
     let officialStatsUpdated = false;
+    const failedBooks = [];
     const syncedIds = new Set();
     const aggregatedBookDiffMap = new Map();
     const aggregatedNoteDiffs = [];
@@ -2641,6 +2654,7 @@
           processedBooks++;
         } catch (err) {
           if (_wereadSyncCancelled || (err && err.name === "AbortError")) break;
+          failedBooks.push(nb.title || bid);
         }
         if (i < nbBooks.length - 1 && !_wereadSyncCancelled && nbBooks.length >= 8) {
           await _sleepWithSignal(220, _wereadSyncAbortController.signal);
@@ -2678,7 +2692,7 @@
       if (processedBooks > 0 || officialStatsUpdated) {
         _refreshAllViewsAfterSync();
       }
-      if (!_wereadSyncCancelled) {
+      if (!_wereadSyncCancelled && failedBooks.length === 0) {
         setLastWeReadSyncAt(Date.now());
         try { window.localStorage.setItem(WR_DAILY_CHECK_DATE_KEY, _todayLocalDateStr()); } catch (_) {}
       }
@@ -2689,6 +2703,7 @@
       if (totalAddedNotes > 0) parts.push(`新增 ${totalAddedNotes} 条笔记`);
       if (totalEnrichedNotes > 0) parts.push(`补全 ${totalEnrichedNotes} 条想法`);
       if (officialStatsUpdated) parts.push("已更新官方累计阅读时长");
+      if (failedBooks.length > 0) parts.push(`${failedBooks.length} 本拉取失败，下次将自动重试`);
 
       const finalMsg = _wereadSyncCancelled
         ? "已停止同步（已完成部分已自动保存）"
@@ -2705,9 +2720,12 @@
         }, true);
       }
     } catch (err) {
+      if (processedBooks > 0 || officialStatsUpdated) {
+        _refreshAllViewsAfterSync();
+      }
       if (_wereadSyncCancelled || (err && err.name === "AbortError")) {
-        _setSyncProgressUI({ running: false, visible: true, showBanner: false, text: "已停止导入", percent: 100 });
-        showToast("已停止导入");
+        _setSyncProgressUI({ running: false, visible: true, showBanner: false, text: "已停止导入（已完成部分已保存）", percent: 100 });
+        showToast("已停止导入（已完成部分已保存）");
       } else {
         const errMsg = `导入失败：${err && err.message ? err.message : "请检查网络或同步密钥"}`;
         _setSyncProgressUI({ running: false, visible: true, showBanner: false, text: errMsg, percent: 0 });
@@ -3051,8 +3069,14 @@
         return;
       }
       const dateVal = item.createdAt || todayStr;
+      // 使用确定性 FNV-1a 哈希做 ID，避免再次粘贴导入新增前章划线时因序号位移触发 ID 碰撞
+      let h = 0x811c9dc5;
+      for (let hi = 0; hi < normKey.length; hi++) {
+        h ^= normKey.charCodeAt(hi);
+        h = Math.imul(h, 0x01000193);
+      }
       const noteObj = {
-        id: `wr_paste_${slug}_${dedupedNotes.length + 1}`,
+        id: `wr_paste_${slug}_${(h >>> 0).toString(36)}`,
         book: title,
         chapter: item.chapter || "",
         quote: item.quote,

@@ -706,7 +706,7 @@ body.widget-mode .app-shell {
   border-radius: 999px;
   font-size: 13px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-  z-index: 950;
+  z-index: 995;
   pointer-events: none;
 }
 .hidden {
@@ -4129,7 +4129,7 @@ dialog.daily-update-dialog::backdrop {
     min-width: 86px;
     padding: 9px 10px;
   }
-  .fab-btn {
+  .quick-fab {
     right: 14px;
     bottom: calc(74px + env(safe-area-inset-bottom));
   }

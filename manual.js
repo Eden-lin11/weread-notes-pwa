@@ -708,15 +708,11 @@
   }
 
   function highlightTerms(text, terms) {
-    let out = esc(text);
-    if (!terms || !terms.length) return out;
-    const sorted = [...terms].filter(Boolean).sort((a, b) => b.length - a.length);
-    sorted.forEach((term) => {
-      const safe = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (!safe) return;
-      out = out.replace(new RegExp(`(${safe})`, "gi"), "<mark class=\"manual-mark\">$1</mark>");
-    });
-    return out;
+    const src = String(text || "");
+    const clean = [...new Set((terms || []).filter(Boolean))].sort((a, b) => b.length - a.length);
+    if (!clean.length) return esc(src);
+    const re = new RegExp(`(${clean.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
+    return src.split(re).map((p, i) => (i % 2 === 1 ? `<mark class="manual-mark">${esc(p)}</mark>` : esc(p))).join("");
   }
 
   function findSection(secId) {

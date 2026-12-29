@@ -161,6 +161,14 @@ async function embedOne(text) {
   return { vec, ms };
 }
 
+// 串行化 ONNX 推理调用，防止 embed 与 embedBatch 并发触发 Session already started
+let inferQueue = Promise.resolve();
+function runSerialized(fn) {
+  const p = inferQueue.then(fn, fn);
+  inferQueue = p.catch(() => {});
+  return p;
+}
+
 self.addEventListener("message", async (e) => {
   const msg = e.data || {};
   const { id, type } = msg;
@@ -196,7 +204,7 @@ self.addEventListener("message", async (e) => {
       if (!extractor) {
         await initPipeline({ useMirror: msg.useMirror !== false, devicePref: msg.devicePref || "auto" });
       }
-      const { vec, ms } = await embedOne(msg.text || "");
+      const { vec, ms } = await runSerialized(() => embedOne(msg.text || ""));
       self.postMessage({ id, type: "embedded", key: msg.key || "", hash: msg.hash || "", ms, vec }, [vec.buffer]);
     } catch (err) {
       self.postMessage({ id, type: "error", error: String(err?.message || err) });
@@ -218,7 +226,7 @@ self.addEventListener("message", async (e) => {
           self.postMessage({ id, type: "batchCancelled", done, total });
           return;
         }
-        const { vec, ms } = await embedOne(item.text || "");
+        const { vec, ms } = await runSerialized(() => embedOne(item.text || ""));
         done++;
         self.postMessage(
           { id, type: "batchItem", key: item.key, kind: item.kind, itemId: item.itemId, hash: item.hash, done, total, ms, vec },

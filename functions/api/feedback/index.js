@@ -5,21 +5,30 @@ const KV_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 天
 const MAX_CONTENT_LENGTH = 5000;
 const MAX_CONTACT_LENGTH = 200;
 const MAX_META_LENGTH = 500;
+const MAX_BODY_BYTES = 20480;
 const FEISHU_PREVIEW_MAX_CHARS = 1500;
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type"
-};
+function getCorsHeaders(request) {
+  const reqOrigin = request && request.headers ? (request.headers.get("Origin") || "") : "";
+  const selfOrigin = request && request.url ? new URL(request.url).origin : "";
+  const headers = {
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type"
+  };
+  if (reqOrigin && reqOrigin === selfOrigin) {
+    headers["Access-Control-Allow-Origin"] = reqOrigin;
+    headers["Vary"] = "Origin";
+  }
+  return headers;
+}
 
-function jsonRes(data, status = 200) {
+function jsonRes(data, status = 200, request = null) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
-      ...CORS_HEADERS
+      ...getCorsHeaders(request)
     }
   });
 }
@@ -102,7 +111,14 @@ function buildFeishuCardPayload(record, adoptUrl) {
           tag: "div",
           text: {
             tag: "lark_md",
-            content: `**反馈内容**\n${previewContent}`
+            content: "**反馈内容**"
+          }
+        },
+        {
+          tag: "div",
+          text: {
+            tag: "plain_text",
+            content: previewContent
           }
         },
         {
@@ -167,12 +183,29 @@ export async function onRequest(context) {
   if (request.method === "OPTIONS") {
     return new Response(null, {
       status: 204,
-      headers: CORS_HEADERS
+      headers: getCorsHeaders(request)
     });
   }
 
   if (request.method !== "POST") {
-    return jsonRes({ ok: false, error: "仅支持 POST 请求" }, 405);
+    return jsonRes({ ok: false, error: "仅支持 POST 请求" }, 405, request);
+  }
+
+  const contentLength = Number(request.headers.get("Content-Length") || 0);
+  if (contentLength > MAX_BODY_BYTES) {
+    return jsonRes({ ok: false, error: "提交内容过大，请精简后重试" }, 413, request);
+  }
+
+  // 基于边缘缓存做 30 秒单 IP 节流，不消耗 KV 写入配额
+  const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim();
+  if (clientIp && typeof caches !== "undefined" && caches.default) {
+    try {
+      const rateKey = new Request(`https://feedback-rate.local/${encodeURIComponent(clientIp)}`);
+      if (await caches.default.match(rateKey)) {
+        return jsonRes({ ok: false, error: "提交过于频繁，请 30 秒后再试" }, 429, request);
+      }
+      await caches.default.put(rateKey, new Response("1", { headers: { "Cache-Control": "max-age=30" } }));
+    } catch {}
   }
 
   // 检查必备绑定与环境变量
@@ -182,25 +215,25 @@ export async function onRequest(context) {
   const feishuWebhookSecret = env && env.FEISHU_WEBHOOK_SECRET ? String(env.FEISHU_WEBHOOK_SECRET).trim() : "";
 
   if (!kv) {
-    return jsonRes({ ok: false, error: "服务端未绑定 FEEDBACK_KV" }, 500);
+    return jsonRes({ ok: false, error: "服务端未绑定 FEEDBACK_KV" }, 500, request);
   }
   if (!signingSecret) {
-    return jsonRes({ ok: false, error: "服务端未配置 SIGNING_SECRET" }, 500);
+    return jsonRes({ ok: false, error: "服务端未配置 SIGNING_SECRET" }, 500, request);
   }
   if (!feishuWebhookUrl) {
-    return jsonRes({ ok: false, error: "服务端未配置 FEISHU_WEBHOOK_URL" }, 500);
+    return jsonRes({ ok: false, error: "服务端未配置 FEISHU_WEBHOOK_URL" }, 500, request);
   }
 
   let body;
   try {
     body = await request.json();
   } catch {
-    return jsonRes({ ok: false, error: "请求体不是合法的 JSON" }, 400);
+    return jsonRes({ ok: false, error: "请求体不是合法的 JSON" }, 400, request);
   }
 
   const content = sanitizeText(body && body.content, MAX_CONTENT_LENGTH);
   if (!content) {
-    return jsonRes({ ok: false, error: "反馈内容不能为空" }, 400);
+    return jsonRes({ ok: false, error: "反馈内容不能为空" }, 400, request);
   }
 
   const contact = sanitizeText(body && body.contact, MAX_CONTACT_LENGTH);
@@ -251,13 +284,15 @@ export async function onRequest(context) {
       headers: {
         "Content-Type": "application/json; charset=utf-8"
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(12000)
     });
 
     if (!feishuRes.ok) {
       return jsonRes(
         { ok: false, error: `推送飞书通知失败（HTTP ${feishuRes.status}）` },
-        502
+        502,
+        request
       );
     }
 
@@ -271,15 +306,18 @@ export async function onRequest(context) {
       const errMsg = (feishuData && (feishuData.msg || feishuData.StatusMessage)) || "未知错误";
       return jsonRes(
         { ok: false, error: `飞书机器人返回错误（${feishuCode}）：${errMsg}` },
-        502
+        502,
+        request
       );
     }
 
-    return jsonRes({ ok: true, id }, 200);
+    return jsonRes({ ok: true, id }, 200, request);
   } catch (err) {
+    console.error("feedback submit error:", err);
     return jsonRes(
-      { ok: false, error: `提交反馈失败：${err && err.message ? err.message : "未知错误"}` },
-      500
+      { ok: false, error: "提交反馈失败，请稍后重试" },
+      500,
+      request
     );
   }
 }

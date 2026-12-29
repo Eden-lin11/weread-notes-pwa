@@ -40,7 +40,7 @@
     dbLoaded: false,
     pendingReqs: new Map(),
     reqSeq: 1,
-    activeBatchReqId: 0,
+    initPromise: null,
     draftTimer: null,
     draftSeq: 0,
     latestDraftKey: "",
@@ -174,6 +174,37 @@
     });
   }
 
+  async function saveVectorsBatchToDb(entries) {
+    if (!entries || !entries.length) return 0;
+    entries.forEach((entry) => {
+      state.vecMap.set(entry.key, { kind: entry.kind, id: entry.id, hash: entry.hash, vec: entry.vec });
+    });
+    const db = await openVecDb();
+    if (!db) return entries.length;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(VEC_STORE, "readwrite");
+        const store = tx.objectStore(VEC_STORE);
+        const now = Date.now();
+        entries.forEach((entry) => {
+          store.put({
+            key: entry.key,
+            kind: entry.kind,
+            id: entry.id,
+            hash: entry.hash,
+            model: MODEL_ID,
+            vec: entry.vec,
+            updatedAt: now
+          });
+        });
+        tx.oncomplete = () => resolve(entries.length);
+        tx.onerror = () => resolve(0);
+      } catch {
+        resolve(0);
+      }
+    });
+  }
+
   async function clearVectorDb() {
     state.vecMap.clear();
     const db = await openVecDb();
@@ -186,6 +217,37 @@
         tx.onerror = () => resolve(false);
       } catch {
         resolve(false);
+      }
+    });
+  }
+
+  async function saveVectorsBatchToDb(entries) {
+    if (!entries || !entries.length) return 0;
+    entries.forEach((entry) => {
+      state.vecMap.set(entry.key, { kind: entry.kind, id: entry.id, hash: entry.hash, vec: entry.vec });
+    });
+    const db = await openVecDb();
+    if (!db) return entries.length;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(VEC_STORE, "readwrite");
+        const store = tx.objectStore(VEC_STORE);
+        const now = Date.now();
+        entries.forEach((entry) => {
+          store.put({
+            key: entry.key,
+            kind: entry.kind,
+            id: entry.id,
+            hash: entry.hash,
+            model: MODEL_ID,
+            vec: entry.vec,
+            updatedAt: now
+          });
+        });
+        tx.oncomplete = () => resolve(entries.length);
+        tx.onerror = () => resolve(0);
+      } catch {
+        resolve(0);
       }
     });
   }
@@ -259,8 +321,13 @@
     const w = new Worker("./ai-semantic-worker.js", { type: "module" });
     w.onmessage = handleWorkerMessage;
     w.onerror = (err) => {
+      const reason = new Error(`推理线程异常：${err?.message || "加载失败"}`);
       state.status = "error";
-      state.statusText = `推理线程异常：${err?.message || "加载失败"}`;
+      state.statusText = reason.message;
+      state.pendingReqs.forEach((p) => p.reject(reason));
+      state.pendingReqs.clear();
+      try { w.terminate(); } catch {}
+      state.worker = null;
       refreshLocalAiSettingsUI();
       renderEditorSemanticPanel();
     };
@@ -305,7 +372,6 @@
     }
     if (msg.type === "batchDone" || msg.type === "batchCancelled") {
       state.status = "ready";
-      state.activeBatchReqId = 0;
       const pending = state.pendingReqs.get(msg.id);
       if (pending) {
         state.pendingReqs.delete(msg.id);
@@ -370,6 +436,7 @@
     if (state.status === "ready") {
       return { device: state.device, host: state.host, model: MODEL_ID };
     }
+    if (state.initPromise) return state.initPromise;
     const prefs = getAiPrefs();
     state.status = "loading";
     state.downloadPct = 0;
@@ -377,31 +444,39 @@
     refreshLocalAiSettingsUI();
     renderEditorSemanticPanel();
 
-    try {
-      const res = await callWorker({
-        type: "init",
-        useMirror: prefs.useMirror !== false,
-        devicePref: prefs.devicePref || "auto"
-      });
-      state.status = "ready";
-      state.device = res.device || "wasm";
-      state.host = res.host || "";
-      state.downloadPct = 100;
-      state.statusText = `已就绪（${state.device.toUpperCase()} · 已缓存在本机，断网可用）`;
-      refreshLocalAiSettingsUI();
-      renderEditorSemanticPanel();
+    const p = (async () => {
+      try {
+        const res = await callWorker({
+          type: "init",
+          useMirror: prefs.useMirror !== false,
+          devicePref: prefs.devicePref || "auto"
+        });
+        // 下载期间用户可能已关闭本地 AI 开关，避免覆盖关闭状态
+        if (!isLocalAiEnabled()) return res;
+        state.status = "ready";
+        state.device = res.device || "wasm";
+        state.host = res.host || "";
+        state.downloadPct = 100;
+        state.statusText = `已就绪（${state.device.toUpperCase()} · 已缓存在本机，断网可用）`;
+        refreshLocalAiSettingsUI();
+        renderEditorSemanticPanel();
 
-      if (opts.autoIndex !== false) {
-        rebuildLocalAiIndex({ silentIfUpToDate: true });
+        if (opts.autoIndex !== false) {
+          rebuildLocalAiIndex({ silentIfUpToDate: true });
+        }
+        return res;
+      } catch (err) {
+        state.status = "error";
+        state.statusText = `模型加载失败：${err?.message || err}（可切换镜像源后重试）`;
+        refreshLocalAiSettingsUI();
+        renderEditorSemanticPanel();
+        throw err;
+      } finally {
+        state.initPromise = null;
       }
-      return res;
-    } catch (err) {
-      state.status = "error";
-      state.statusText = `模型加载失败：${err?.message || err}（可切换镜像源后重试）`;
-      refreshLocalAiSettingsUI();
-      renderEditorSemanticPanel();
-      throw err;
-    }
+    })();
+    state.initPromise = p;
+    return p;
   }
 
   function collectStaleItems(forceAll = false) {
@@ -583,7 +658,7 @@
         isCrossBook: rel.isCrossBook,
         snippetHtml: typeof escapeHtml === "function"
           ? escapeHtml((other.body || other.title || "").slice(0, 68) + ((other.body || "").length > 68 ? "…" : ""))
-          : String(other.body || other.title || "").slice(0, 68)
+          : String(other.body || other.title || "").slice(0, 68).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]))
       });
     }
     hits.sort((a, b) => b.sim - a.sim);
@@ -983,23 +1058,22 @@
       return;
     }
     await loadAllVectorsFromDb();
-    let imported = 0;
+    const validEntries = [];
     let skipped = 0;
     for (const item of parsed.vectors) {
       if (!item || !item.key || !Array.isArray(item.vec) || !item.vec.length) {
         skipped++;
         continue;
       }
-      const vec = new Float32Array(item.vec);
-      await saveVectorToDb({
+      validEntries.push({
         key: String(item.key),
         kind: item.kind === "note" ? "note" : "zettel",
         id: String(item.id || String(item.key).slice(2)),
         hash: String(item.hash || ""),
-        vec
+        vec: new Float32Array(item.vec)
       });
-      imported++;
     }
+    const imported = await saveVectorsBatchToDb(validEntries);
     state.statusText = `已导入 ${imported} 条向量缓存`;
     refreshLocalAiSettingsUI();
     if (typeof renderZettelEditorBacklinksAndUnlinked === "function") renderZettelEditorBacklinksAndUnlinked();
