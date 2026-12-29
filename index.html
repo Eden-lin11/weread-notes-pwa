@@ -341,11 +341,7 @@
       </div>
 
       <div id="zettelToolsDrawer" class="vault-c-drawer hidden">
-        <div id="zettelSortBar" class="sort-bar" style="margin: 0 0 8px;"></div>
-        <div class="between" style="gap: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;">
-          <div id="zettelFilterBar" class="filter-pills-bar" style="margin: 0;"></div>
-          <button type="button" class="help-chip-btn" onclick="openHelpGuide('zettel')">ⓘ 卡片法说明</button>
-        </div>
+        <div id="zettelSortBar" class="sort-bar" style="margin: 0;"></div>
       </div>
 
       <div id="zettelDraftsDrawer" class="hidden" style="margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: #fefce8; border: 1px solid #fde047;"></div>
@@ -444,9 +440,9 @@
         <div class="graph-zoom-controls">
           <button type="button" class="graph-zoom-btn" onclick="zoomGraphBy(1.28)" title="放大">＋</button>
           <button type="button" class="graph-zoom-btn" onclick="zoomGraphBy(0.78)" title="缩小">－</button>
-          <button type="button" class="graph-zoom-btn" onclick="rotateGraphBy(Math.PI / 12)" title="顺时针旋转视图（手机支持双指无极旋转，文字始终为正）">⟳</button>
-          <button type="button" id="graphResetAngleBtn" class="graph-zoom-btn hidden" onclick="resetGraphAngle()" title="恢复正向 0°" style="font-size: 11px; font-weight: 800;">0°</button>
-          <button type="button" class="graph-zoom-btn" onclick="fitGraphToView(true)" title="自适应居中并归零角度">⌖</button>
+          <button type="button" class="graph-zoom-btn graph-desktop-only" onclick="rotateGraphBy(Math.PI / 12)" title="顺时针旋转视图（手机支持双指无极旋转，文字始终为正）">⟳</button>
+          <button type="button" id="graphResetAngleBtn" class="graph-zoom-btn graph-desktop-only hidden" onclick="resetGraphAngle()" title="恢复正向 0°" style="font-size: 11px; font-weight: 800;">0°</button>
+          <button type="button" class="graph-zoom-btn" onclick="centerGraphView()" title="居中定位（保持当前缩放与旋转角度）">⌖</button>
           <button type="button" class="graph-zoom-btn" onclick="renderZettelGraph(true)" title="重新排布">↻</button>
         </div>
 
@@ -474,7 +470,7 @@
         <div class="row" style="gap: 7px; align-items: center;">
           <h2 style="margin: 0;">⚙️ 设置与数据管理</h2>
           <button type="button" class="subtle-help-btn" onclick="openHelpPopover('settings')" title="查看设置与备份说明" aria-label="查看设置与备份说明">❓</button>
-          <button type="button" class="version-pill-btn" onclick="closeSettingsModal(); openChangelogModal()" title="查看更新日志">v2.3.0</button>
+          <button type="button" class="version-pill-btn" onclick="closeSettingsModal(); openChangelogModal()" title="查看更新日志">v2.4.0</button>
         </div>
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeSettingsModal()">关闭</button>
       </div>
@@ -714,18 +710,38 @@
     </div>
   </div>
 
-  <!-- v2.3.0 版本更新日志弹窗 -->
+  <!-- v2.4.0 版本更新日志弹窗 -->
   <div id="changelogModal" class="modal-backdrop hidden" style="z-index: 910;" onclick="if(event.target===this) closeChangelogModal()">
     <div class="modal-card" style="max-width: 580px; max-height: 82vh; overflow-y: auto;">
       <div class="between" style="margin-bottom: 10px;">
         <div class="row" style="gap: 8px; align-items: center;">
           <h2 style="margin: 0; font-size: 17px;">📋 更新日志</h2>
-          <span class="version-pill-btn" style="cursor: default;">v2.3.0</span>
+          <span class="version-pill-btn" style="cursor: default;">v2.4.0</span>
         </div>
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeChangelogModal()">关闭</button>
       </div>
 
-      <div style="font-size: 13.5px; font-weight: 700; color: #1e3a8a; margin: 4px 0 8px;">✨ v2.3.0（2026-12-23）全面改版：移动端 1:1 重构 · 书架年度合一 · 卡片盒与同步升级</div>
+      <div style="font-size: 13.5px; font-weight: 700; color: #1e3a8a; margin: 4px 0 8px;">✨ v2.4.0（2026-12-30）卡片盒大简化：去父子编码 · 四象限叠栈 · 图谱/书摘/开发者模式体验升级</div>
+      <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.6; color: #334155; margin-bottom: 14px;">
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>1. 彻底移除父子卡编码，全面统一为自然流水号 + 观点/概念双分</b><br/>
+          <span class="muted">告别繁琐的「选父卡」与 <code>1a/1b</code> 树状编码，新卡与已有历史子卡自动统一为自然正整数编号，原有父子关系无损转为 <code>⬆️ 溯源</code> 连线；永久卡清晰分为 <code>💡 观点卡</code>（蓝色）与 <code>📘 概念卡</code>（紫色，专做跨书被引用的公共词条地基）。</span>
+        </div>
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>2. 纸卡叠栈与卡片列表升级为「🧭 东西南北 4 象限统一视角」</b><br/>
+          <span class="muted">取消令人困惑的「主动连出 / 反向引用」双栏拆分，站在当前卡视角自动合并双向连线为四象限：顶部 <code>⬆️ 溯源</code>（向上翻 ↑），底部 <code>⬇️ 延伸</code>（向下翻 ↓）、<code>⬅️ 类比</code>（向左滑入 ←）与 <code>➡️ 碰撞</code>（向右滑入 →）；并支持 <code>📊 论据 / ⚡ 批判 / 💡 灵感</code> 书摘三标签与提炼防重一键改挂。</span>
+        </div>
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>3. 关系图谱、书摘卡片、手册与单书枢纽体验全面精修</b><br/>
+          <span class="muted">图谱拉大 4 类节点配色（蓝观点 / 紫概念 / 绿主题 / 琥珀书摘）绝不混淆；单击节点直接全文展开浮卡、点顶栏 <code>▾</code> 收起为简要卡片；手机端隐藏旋转按钮、<code>⌖</code> 定位仅居中不改缩放与角度；书摘整理移除「全部」胶囊并统一 9px 圆角，非待转化书摘与单书详情页默认收起底部操作栏、点卡片展开；单书详情页汇总「本书已孵化永久卡」；使用手册全部改用真实胶囊与按键贴图。</span>
+        </div>
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>4. 彻底修复开发者模式自动复活并优化调试工具栏</b><br/>
+          <span class="muted">手机端工具栏右侧固定常驻醒目红底 <code>✕ 退出</code> 按钮且中间区域支持顺滑横滑；退出后锁定状态，旧书签或桌面快捷方式带 <code>?dev=1</code> 也不会再擅自开启；新增防遮挡滚动避让与「👁️ 透视」开关，隐藏预览改用红虚线删除态不破坏页面布局，选择器精确锁定当前板块防跨区误伤。</span>
+        </div>
+      </div>
+
+      <div style="font-size: 13.5px; font-weight: 700; color: #475569; margin: 4px 0 8px;">📦 v2.3.0（2026-12-23）全面改版：移动端 1:1 重构 · 书架年度合一 · 卡片盒与同步升级</div>
       <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.6; color: #334155; margin-bottom: 14px;">
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
           <b>1. 移动端 1:1 清晰排版、3 大底栏与页内滑动手势</b><br/>
@@ -822,34 +838,37 @@
     </div>
   </div>
 
-  <!-- 衍生雏形卡配置弹窗 -->
+  <!-- 顺手记关联雏形卡弹窗（东西南北 4 方位 + 观点/概念双选，彻底移除父子卡） -->
   <div id="spawnSeedModal" class="modal-backdrop hidden" style="z-index: 920;" onclick="if(event.target===this) closeSpawnSeedModal()">
     <div class="modal-card" style="max-width: 480px;">
       <div class="between" style="margin-bottom: 10px;">
-        <h2 style="margin: 0; font-size: 16px;" id="spawnSeedModalTitle">🌱 设定要衍生的雏形卡</h2>
+        <h2 style="margin: 0; font-size: 16px;" id="spawnSeedModalTitle">🌱 顺手记下一张关联雏形</h2>
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeSpawnSeedModal()">取消</button>
       </div>
       <div id="spawnSeedSourcePreview" class="muted" style="font-size: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; line-height: 1.5;"></div>
       <div class="form-group">
-        <label class="field-label">这张新卡与当前卡的关系</label>
-        <div class="row" style="gap: 8px;">
-          <label style="flex: 1; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; font-size: 13px;">
-            <input type="radio" name="spawnSeedRelType" value="child" checked />
-            <span>🌿 作为当前卡的子卡</span>
-          </label>
-          <label style="flex: 1; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; font-size: 13px;">
-            <input type="radio" name="spawnSeedRelType" value="link" />
-            <span>🔗 独立关联卡</span>
-          </label>
+        <label class="field-label">这张新卡的类型</label>
+        <div class="row" style="gap: 6px;">
+          <button type="button" class="zettel-kind-btn active" id="spawnKindInsightBtn" onclick="setSpawnSeedKind('insight')">💡 观点卡</button>
+          <button type="button" class="zettel-kind-btn concept" id="spawnKindConceptBtn" onclick="setSpawnSeedKind('concept')">📘 概念卡（公共地基）</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="field-label">当前卡 ──▶ 新雏形卡的方位关系</label>
+        <div class="compass-chip-row" id="spawnSeedCompassRow">
+          <button type="button" class="compass-chip dir-n" data-dir="N" onclick="setSpawnSeedDir('N')">⬆️ 溯源</button>
+          <button type="button" class="compass-chip dir-s active" data-dir="S" onclick="setSpawnSeedDir('S')">⬇️ 延伸</button>
+          <button type="button" class="compass-chip dir-w" data-dir="W" onclick="setSpawnSeedDir('W')">⬅️ 类比</button>
+          <button type="button" class="compass-chip dir-e" data-dir="E" onclick="setSpawnSeedDir('E')">➡️ 碰撞</button>
         </div>
       </div>
       <div class="form-group">
         <label class="field-label">雏形卡临时标题（可留空，稍后完善时再写）</label>
-        <input type="text" id="spawnSeedTitleInput" placeholder="例如：反面案例 / 进一步推论..." />
+        <input type="text" id="spawnSeedTitleInput" placeholder="例如：自我损耗 / 反面案例 / 行动步骤..." />
       </div>
       <div class="form-group">
         <label class="field-label">一句话关联理由（可选）</label>
-        <input type="text" id="spawnSeedReasonInput" placeholder="例如：补充反例 / 提供心理学解释 / 延伸到行动步骤..." />
+        <input type="text" id="spawnSeedReasonInput" placeholder="例如：核心概念定义 / 补充反例 / 行动落地..." />
       </div>
       <label class="row" style="gap: 8px; cursor: pointer; font-size: 13px; color: #1e293b; margin-bottom: 12px;">
         <input type="checkbox" id="spawnSeedInheritTopic" checked style="width: 16px; height: 16px; accent-color: #4f46e5;" />
@@ -857,7 +876,7 @@
       </label>
       <div class="row" style="justify-content: flex-end; gap: 8px;">
         <button type="button" class="ghost" onclick="closeSpawnSeedModal()">取消</button>
-        <button type="button" onclick="confirmAddSpawnSeed()">✅ 加入衍生队列（保存当前卡后连续完善）</button>
+        <button type="button" onclick="confirmAddSpawnSeed()">✅ 加入雏形队列（保存后连续完善）</button>
       </div>
     </div>
   </div>
@@ -1263,11 +1282,11 @@
     </div>
   </div>
 
-  <!-- 💡 随手记闪念 / 建父卡快捷弹窗 -->
+  <!-- 💡 随手记闪念 / 直接建永久卡快捷弹窗 -->
   <div id="quickCaptureModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeQuickCaptureModal()">
     <div class="modal-card" style="max-width: 600px;">
       <div class="between" style="margin-bottom: 10px;">
-        <h2 style="margin: 0;">💡 随手记闪念 / 建主题父卡</h2>
+        <h2 style="margin: 0;">💡 随手记闪念 / 建永久卡</h2>
         <div class="row" style="gap: 6px;">
           <button type="button" class="ghost" style="padding: 3px 8px; font-size: 12px;" onclick="document.getElementById('qcTipBox').classList.toggle('hidden')">📖 怎么写？</button>
           <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeQuickCaptureModal()">关闭</button>
@@ -1275,36 +1294,27 @@
       </div>
       <div id="qcTipBox" class="zettel-guide-panel hidden">
         <b>闪念记录 3 条小规范：</b><br />
-        • <b>一卡一念</b>：一张卡片只记一个核心想法或一个困惑，别把三件事混在一起。<br />
+        • <b>一卡一念</b>：一张卡片只记一个核心想法、概念定义或困惑。<br />
         • <b>写给未来的自己</b>：用自己的大白话写清楚「结论 + 为什么」，3 个月后回看也能秒懂。<br />
-        • <b>先记再完善</b>：没想透就选「存草稿箱」，有空再沉淀；如果是大主题用来挂书摘，选「建主题父卡」。
+        • <b>先记再连网</b>：没想透就选「存草稿箱」，想清楚了直接存成「观点卡」或「概念卡」，再用东西南北罗盘连入知识网。
       </div>
       <div class="vault-mode-tabs" style="margin: 0 0 10px;">
         <button type="button" class="vault-mode-btn active" id="qcModeFleetingBtn" onclick="setQuickCaptureMode('fleeting')">💡 记闪念（存草稿箱）</button>
-        <button type="button" class="vault-mode-btn" id="qcModeParentBtn" onclick="setQuickCaptureMode('parent')">🌳 建父卡（进永久卡片盒）</button>
+        <button type="button" class="vault-mode-btn" id="qcModeParentBtn" onclick="setQuickCaptureMode('permanent')">🧬 直接建永久卡</button>
+      </div>
+      <div id="qcKindRow" class="zettel-kind-bar hidden">
+        <button type="button" class="zettel-kind-btn active" id="qcKindInsightBtn" onclick="setQcCardKind('insight')">💡 观点卡</button>
+        <button type="button" class="zettel-kind-btn concept" id="qcKindConceptBtn" onclick="setQcCardKind('concept')">📘 概念卡</button>
+        <span class="zettel-kind-hint" id="qcKindHint">编号将自动分配下一个自然流水号</span>
       </div>
       <div class="row" style="gap: 6px; margin-bottom: 10px;">
         <span class="muted" style="font-size: 12px;">一键模板：</span>
         <button type="button" class="tpl-chip" onclick="applyQuickTemplate('idea')">💡 灵感观点</button>
+        <button type="button" class="tpl-chip" onclick="applyQuickTemplate('concept')">📘 概念定义</button>
         <button type="button" class="tpl-chip" onclick="applyQuickTemplate('question')">❓ 问题困惑</button>
-        <button type="button" class="tpl-chip" onclick="applyQuickTemplate('parent')">🌳 主题父卡</button>
-      </div>
-      <div id="qcParentRow" class="row hidden" style="gap: 10px; margin-bottom: 10px;">
-        <div class="form-group" style="flex: 0 0 110px; margin: 0;">
-          <label class="field-label">卢曼编号</label>
-          <input type="text" id="qcCodeInput" style="font-family: ui-monospace, monospace; font-weight: 700;" />
-        </div>
-        <div class="form-group" style="flex: 1; margin: 0;">
-          <label class="field-label">归属父卡（留空即顶层父卡）</label>
-          <input type="hidden" id="qcParentSelect" value="" />
-          <div id="qcParentCurrent" style="margin-bottom: 5px;"></div>
-          <input type="text" id="qcParentSearch" placeholder="搜索父卡编号/标题/正文..." oninput="renderQcParentSearch()" style="font-size: 13px; padding: 6px 10px;" />
-          <div id="qcParentResults" class="zettel-link-results hidden"></div>
-          <div id="qcParentRecs" style="margin-top: 5px;"></div>
-        </div>
       </div>
       <div class="form-group">
-        <label class="field-label">一句话标题（核心结论或主题名）</label>
+        <label class="field-label">一句话标题（核心结论或概念名）</label>
         <input type="text" id="qcTitleInput" placeholder="例如：焦虑的本质往往是试图控制无法控制的结果" />
       </div>
       <div class="form-group">

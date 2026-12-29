@@ -10,6 +10,7 @@
 
   const STORAGE_KEY = "weread_dev_studio_v1";
   const ENABLE_KEY = "weread_dev_mode_enabled";
+  const DISMISSED_KEY = "weread_dev_mode_dismissed";
   const ROOT_ID = "devStudioRoot";
   const STYLE_ID = "devStudioStyles";
   const GLOBAL_THEME_STYLE_ID = "devStudioGlobalThemeStyle";
@@ -235,15 +236,18 @@
     const parts = [];
     let cur = el;
     let depth = 0;
-    while (cur && cur.nodeType === 1 && cur !== document.body && depth < 6) {
+    let anchoredById = false;
+    // 尽量向上锚定到最近的带 id 容器（如 #tabVault / #tabShelf），杜绝跨横向板块误伤
+    while (cur && cur.nodeType === 1 && cur !== document.body && depth < 7) {
       let part = cur.tagName.toLowerCase();
       if (cur.id && !/^ds-|^devStudio/.test(cur.id)) {
         const escaped = CSS && CSS.escape ? CSS.escape(cur.id) : cur.id;
         parts.unshift(`#${escaped}`);
+        anchoredById = true;
         break;
       }
       const clsList = Array.from(cur.classList || []).filter(
-        (c) => c && !/^(active|hidden|selected|open|show|visible|focus|hover|ds-|field-focus-flash|has-update-dot)/.test(c)
+        (c) => c && !/^(active|hidden|selected|open|show|visible|focus|hover|ds-|field-focus-flash|has-update-dot|is-)/.test(c)
       );
       if (clsList.length) {
         part += "." + clsList.slice(0, 2).map((c) => (CSS && CSS.escape ? CSS.escape(c) : c)).join(".");
@@ -257,12 +261,15 @@
         }
       }
       parts.unshift(part);
-      const candidate = parts.join(" > ");
-      try {
-        if (document.querySelectorAll(candidate).length === 1) return candidate;
-      } catch (_) {}
       cur = parent;
       depth++;
+    }
+    if (!anchoredById && cur && cur.closest) {
+      const hostWithId = cur.closest("[id]:not([id^='ds-']):not([id^='devStudio'])");
+      if (hostWithId && hostWithId.id) {
+        const escaped = CSS && CSS.escape ? CSS.escape(hostWithId.id) : hostWithId.id;
+        parts.unshift(`#${escaped}`);
+      }
     }
     return parts.join(" > ");
   }
@@ -723,8 +730,27 @@
     const style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent = `
+      /* 安全移除预览：不直接 display:none 破坏 DOM 布局或卡死交互，改用清晰红虚线删除态 */
       [data-ds-hidden-preview="1"] {
-        display: none !important;
+        opacity: 0.34 !important;
+        outline: 2px dashed #ef4444 !important;
+        outline-offset: 1px !important;
+        text-decoration: line-through !important;
+        filter: grayscale(0.75) !important;
+      }
+      [data-ds-selected="1"] {
+        outline: 2.5px solid #2563eb !important;
+        outline-offset: 2px !important;
+        box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.24) !important;
+      }
+      #${ROOT_ID} .ds-drawer.ds-peek {
+        opacity: 0.14;
+        pointer-events: none;
+        transition: opacity 0.15s;
+      }
+      #${ROOT_ID} .ds-drawer.ds-peek .ds-drawer-head {
+        pointer-events: auto;
+        opacity: 1;
       }
 
       /* 电脑端多机型视口模拟 */
@@ -878,7 +904,7 @@
         white-space: nowrap;
       }
 
-      /* 悬浮工具条 */
+      /* 悬浮工具条：中间可横滑，右侧常驻固定明显「退出」键，绝不被挤出屏幕 */
       #${ROOT_ID} .ds-toolbar {
         pointer-events: auto;
         position: fixed;
@@ -888,19 +914,26 @@
         display: flex;
         align-items: center;
         gap: 4px;
-        padding: 6px 8px;
-        max-width: calc(100vw - 14px);
-        overflow-x: auto;
-        scrollbar-width: none;
-        background: rgba(15, 23, 42, 0.94);
+        padding: 5px 7px;
+        max-width: calc(100vw - 12px);
+        background: rgba(15, 23, 42, 0.95);
         backdrop-filter: blur(10px);
         -webkit-backdrop-filter: blur(10px);
-        border: 1px solid rgba(148, 163, 184, 0.28);
+        border: 1px solid rgba(148, 163, 184, 0.3);
         border-radius: 999px;
-        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.38);
-        touch-action: none;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.42);
       }
-      #${ROOT_ID} .ds-toolbar::-webkit-scrollbar {
+      #${ROOT_ID} .ds-toolbar-scroll {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        touch-action: pan-x;
+        min-width: 0;
+        flex: 1;
+      }
+      #${ROOT_ID} .ds-toolbar-scroll::-webkit-scrollbar {
         display: none;
       }
       #${ROOT_ID} .ds-toolbar.ds-dock-custom {
@@ -914,6 +947,7 @@
         user-select: none;
         flex-shrink: 0;
         letter-spacing: -1px;
+        touch-action: none;
       }
       #${ROOT_ID} .ds-drag-handle:active {
         cursor: grabbing;
@@ -956,9 +990,11 @@
         color: #fff;
       }
       #${ROOT_ID} button.ds-tb-btn.ds-exit-btn {
-        background: rgba(239, 68, 68, 0.18);
-        color: #fca5a5;
-        padding: 6px 8px;
+        background: #dc2626;
+        color: #ffffff;
+        padding: 6px 10px;
+        border-color: #ef4444;
+        flex-shrink: 0;
       }
       #${ROOT_ID} .ds-badge {
         display: inline-flex;
@@ -1418,15 +1454,17 @@
 
     toolbarEl.innerHTML = `
       <span class="ds-drag-handle" id="dsDragHandle" title="按住拖动工具条">⋮⋮</span>
-      <button type="button" class="ds-tb-btn ${!isPick ? "ds-active" : ""}" data-ds-act="mode-browse" title="正常点击与滑动页面">👆 浏览</button>
-      <button type="button" class="ds-tb-btn ${isPick ? "ds-pick-on" : ""}" data-ds-act="mode-pick" title="点击任意元素进行微调与点评（不触发原功能）">🎯 点选</button>
-      <button type="button" class="ds-tb-btn ${activeDrawer === "pageNote" ? "ds-active" : ""}" data-ds-act="open-page-note" title="记录当前整页的布局或功能建议">📌 整页</button>
-      <button type="button" class="ds-tb-btn ${activeDrawer === "theme" ? "ds-active" : ""}" data-ds-act="open-theme" title="全局字号、配色、圆角与留白实时微调">🎨 全局</button>
-      <button type="button" class="ds-tb-btn ${activeDrawer === "sim" ? "ds-active" : ""}" data-ds-act="open-sim" title="安全模拟平时少见的提示条与浮窗">🧪 模拟</button>
-      ${showVpBtn ? `<button type="button" class="ds-tb-btn ${state.viewport !== "full" ? "ds-active" : ""}" data-ds-act="cycle-vp" title="切换电脑端手机视口模拟（全宽 / 390px / 360px）">${vpLabel}</button>` : ""}
-      <button type="button" class="ds-tb-btn ${state.showPins ? "ds-active" : ""}" data-ds-act="toggle-pins" title="显示/隐藏页面上的修改编号大头针">📍</button>
-      <button type="button" class="ds-tb-btn ds-export-btn" data-ds-act="open-export" title="查看与复制 AI 修改单">📋 修改单 ${count > 0 ? `<span class="ds-badge">${count}</span>` : ""}</button>
-      <button type="button" class="ds-tb-btn ds-exit-btn" data-ds-act="exit" title="退出开发者模式（保留草稿）">✕</button>
+      <div class="ds-toolbar-scroll">
+        <button type="button" class="ds-tb-btn ${!isPick ? "ds-active" : ""}" data-ds-act="mode-browse" title="正常点击与滑动页面">👆 浏览</button>
+        <button type="button" class="ds-tb-btn ${isPick ? "ds-pick-on" : ""}" data-ds-act="mode-pick" title="点击任意元素进行微调与点评（不触发原功能）">🎯 点选</button>
+        <button type="button" class="ds-tb-btn ${activeDrawer === "pageNote" ? "ds-active" : ""}" data-ds-act="open-page-note" title="记录当前整页的布局或功能建议">📌 整页</button>
+        <button type="button" class="ds-tb-btn ${activeDrawer === "theme" ? "ds-active" : ""}" data-ds-act="open-theme" title="全局字号、配色、圆角与留白实时微调">🎨 全局</button>
+        <button type="button" class="ds-tb-btn ${activeDrawer === "sim" ? "ds-active" : ""}" data-ds-act="open-sim" title="安全模拟平时少见的提示条与浮窗">🧪 模拟</button>
+        ${showVpBtn ? `<button type="button" class="ds-tb-btn ${state.viewport !== "full" ? "ds-active" : ""}" data-ds-act="cycle-vp" title="切换电脑端手机视口模拟（全宽 / 390px / 360px）">${vpLabel}</button>` : ""}
+        <button type="button" class="ds-tb-btn ${state.showPins ? "ds-active" : ""}" data-ds-act="toggle-pins" title="显示/隐藏页面上的修改编号大头针">📍</button>
+        <button type="button" class="ds-tb-btn ds-export-btn" data-ds-act="open-export" title="查看与复制 AI 修改单">📋 修改单 ${count > 0 ? `<span class="ds-badge">${count}</span>` : ""}</button>
+      </div>
+      <button type="button" class="ds-tb-btn ds-exit-btn" data-ds-act="exit" title="退出开发者模式（保留草稿，刷新不再自动弹出）">✕ 退出</button>
     `;
 
     bindToolbarDrag();
@@ -1513,8 +1551,13 @@
   }
 
   // --- Drawers ---
+  function clearSelectedOutline() {
+    document.querySelectorAll("[data-ds-selected='1']").forEach((n) => n.removeAttribute("data-ds-selected"));
+  }
+
   function closeDrawer() {
     activeDrawer = "";
+    clearSelectedOutline();
     selectedEl = null;
     selectionStack = [];
     currentEditingId = null;
@@ -1550,12 +1593,17 @@
   // 1) Element Inspector Drawer
   function openInspectorForElement(el, forceEditId = null) {
     if (!el || isStudioNode(el) || el === document.body || el === document.documentElement) return;
+    clearSelectedOutline();
     selectedEl = el;
+    el.setAttribute("data-ds-selected", "1");
+    // 自动把所选元素滚到屏幕上沿避开底部检视抽屉遮挡
+    try { el.scrollIntoView({ behavior: "smooth", block: "start", inline: "nearest" }); } catch (_) {}
     if (!selectionStack.includes(el)) {
       selectionStack = [el];
     }
     activeDrawer = "inspector";
     highlightElement(el);
+    setTimeout(() => { if (selectedEl === el) highlightElement(el); }, 260);
 
     let draft = forceEditId
       ? state.edits.find((e) => e.id === forceEditId)
@@ -1591,6 +1639,7 @@
             <div class="ds-drawer-sub" title="${escHtml(draft.selector)}">${escHtml(draft.pageContext)} · ${escHtml(draft.selector)}</div>
           </div>
           <div class="ds-row" style="gap:4px; flex-shrink:0;">
+            <button type="button" class="ds-btn ds-sm" id="dsPeekDrawerBtn" title="切换半透明透视，看清背后高亮选中的元素">👁️ 透视</button>
             ${canGoParent ? `<button type="button" class="ds-btn ds-sm" id="dsPickParentBtn" title="向上选中外层容器">⬆ 外层</button>` : ""}
             ${canGoChild ? `<button type="button" class="ds-btn ds-sm" id="dsPickChildBtn" title="回到刚才的内层元素">⬇ 内层</button>` : ""}
             <button type="button" class="ds-btn ds-sm" id="dsCloseDrawerBtn">关闭</button>
@@ -1616,7 +1665,7 @@
             <div class="ds-row">
               <button type="button" class="ds-btn ds-sm" id="dsMovePrevBtn">⬅ 前移一位</button>
               <button type="button" class="ds-btn ds-sm" id="dsMoveNextBtn">➡ 后移一位</button>
-              <button type="button" class="ds-btn ds-sm ${draft.hiddenPreview ? "ds-danger" : ""}" id="dsToggleHideBtn">${draft.hiddenPreview ? "👁️ 已模拟隐藏（点此恢复）" : "🙈 预览隐藏此元素"}</button>
+              <button type="button" class="ds-btn ds-sm ${draft.hiddenPreview ? "ds-danger" : ""}" id="dsToggleHideBtn">${draft.hiddenPreview ? "👁️ 已标为建议删除（点此取消）" : "🗑️ 标为建议删除（安全虚线预览）"}</button>
             </div>
           </div>
 
@@ -1687,6 +1736,17 @@
       applyEditToElement(el, draft);
       highlightElement(el);
     };
+
+    const peekBtn = document.getElementById("dsPeekDrawerBtn");
+    if (peekBtn) {
+      peekBtn.onclick = () => {
+        const dr = drawerHostEl.querySelector(".ds-drawer");
+        if (!dr) return;
+        const on = dr.classList.toggle("ds-peek");
+        peekBtn.textContent = on ? "👁️ 恢复" : "👁️ 透视";
+        highlightElement(el);
+      };
+    }
 
     const textInput = document.getElementById("dsEditTextInput");
     textInput.oninput = () => {
@@ -2595,7 +2655,8 @@
     try {
       window.localStorage.removeItem(ENABLE_KEY);
       window.sessionStorage.removeItem(ENABLE_KEY);
-      // 同步擦除地址栏 ?dev=1，避免页面刷新后幽灵复活
+      // 写入显式退出锁：即使桌面图标/书签硬编码了 ?dev=1，点退出后也不会自动复活
+      window.localStorage.setItem(DISMISSED_KEY, "1");
       const u = new URL(window.location.href);
       if (u.searchParams.has("dev")) {
         u.searchParams.delete("dev");

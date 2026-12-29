@@ -8005,6 +8005,141 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   background: #eef2ff;
 }
 
+/* ==================== v2.4 UI 调优：书摘圆角、默认折叠操作栏、图谱全文卡与四向叠栈动画 ==================== */
+.lit-chip {
+  border-radius: 9px !important;
+}
+
+/* 书摘整理（非待转化）与单书详情页默认折叠底部提炼/挂入/删除操作区，点击卡片展开 */
+.note-card-collapsible {
+  cursor: pointer;
+}
+.note-card-collapsible .review-slide-footer {
+  display: none;
+}
+.note-card-collapsible.is-actions-open .review-slide-footer {
+  display: flex;
+}
+.note-card-fold-hint {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-left: auto;
+}
+.note-card-collapsible.is-actions-open .note-card-fold-hint {
+  display: none;
+}
+
+/* 关系图谱：手机端隐藏旋转 ⟳ 与角度归零按钮，减少遮挡 */
+@media (max-width: 640px) {
+  .graph-desktop-only {
+    display: none !important;
+  }
+}
+
+/* 关系图谱：单击节点默认展开全文，点顶部 ▾ 收起为简要模式 */
+.graph-node-card.is-expanded {
+  max-height: min(64vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.graph-card-fold-bar {
+  display: flex;
+  justify-content: center;
+  margin: -4px 0 4px;
+}
+.graph-card-fold-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 18px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(148, 163, 184, 0.22);
+  color: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.graph-node-card-fullbody {
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  margin-top: 6px;
+  opacity: 0.92;
+}
+.graph-node-card-neighbors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.28);
+}
+
+/* 纸卡叠栈：东西向（⬅️ 类比左滑 / ➡️ 碰撞右滑）独立横向翻入动画 */
+@keyframes deckSlideLeft {
+  from { opacity: 0; transform: translateX(-28px) scale(0.98); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes deckSlideRight {
+  from { opacity: 0; transform: translateX(28px) scale(0.98); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+.deck-anim-slide-left {
+  animation: deckSlideLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.deck-anim-slide-right {
+  animation: deckSlideRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 叠栈四象限卡片柔和边框与角标 */
+.deck-rel-card.dir-n { border-left: 3px solid #6366f1; background: #f8faff; }
+.deck-rel-card.dir-s { border-left: 3px solid #10b981; background: #f4fdf9; }
+.deck-rel-card.dir-w { border-left: 3px solid #8b5cf6; background: #faf8ff; }
+.deck-rel-card.dir-e { border-left: 3px dashed #f59e0b; background: #fffcf5; }
+
+/* 手册真实样式贴图徽章与按键 */
+.manual-ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin: 1px 2px;
+  vertical-align: middle;
+  border: 1px solid transparent;
+  line-height: 1.35;
+}
+.manual-ui-chip.dir-n { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+.manual-ui-chip.dir-s { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+.manual-ui-chip.dir-w { background: #f5f3ff; color: #5b21b6; border-color: #ddd6fe; }
+.manual-ui-chip.dir-e { background: #fffbeb; color: #b45309; border-color: #fcd34d; border-style: dashed; }
+.manual-ui-chip.concept { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+.manual-ui-chip.seed { background: #fffbeb; color: #b45309; border-color: #f59e0b; border-style: dashed; }
+.manual-ui-chip.lit { background: #f5f5f4; color: #57534e; border-color: #d6d3d1; }
+.manual-ui-chip.linked { background: #dcfce7; color: #166534; border-color: #86efac; }
+.manual-ui-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: #f1f5f9;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.08);
+  margin: 1px 2px;
+  vertical-align: middle;
+}
+.manual-ui-btn.primary { background: #4f46e5; color: #fff; border-color: #4338ca; }
+
+
 
 
 

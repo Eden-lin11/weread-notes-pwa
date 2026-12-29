@@ -373,10 +373,12 @@
             },
             {
               id: "item-vault-editor",
-              btn: "永久卡编辑器：置顶「📖 书摘来源」 / ✨ 智能推荐 / ↳ 衍生下一张雏形卡 / 底部归档抽屉",
-              how: "写卡时顶部可折叠对照原书摘；正文写完顺手点下方「✨ 智能推荐」（找相关卡与书摘，支持展开全文与「📋 完整引用并关联」）或「↳ 衍生下一张雏形卡」连续延伸思路；来源书目（输入自动联想书架书名）、父卡检索与编号收纳在底部折叠区（不选父卡默认独立为主干父卡）。",
-              why: "写作区极度专注不被杂项打扰，灵感不断时能一张接一张连续衍生，退出时雏形卡以虚线边框安全保留。",
-              keywords: "永久卡 编辑器 书摘来源 智能推荐 完整引用 衍生 雏形卡 父卡 编号 自定义标签"
+              btn: "永久卡编辑器：💡 观点卡 / 📘 概念卡 · 置顶书摘来源 · 东西南北双链 · 智能推荐",
+              btnHtml: `永久卡编辑器：<span class="manual-ui-btn">💡 观点卡</span> <span class="manual-ui-chip concept">📘 概念卡</span> · <span class="manual-ui-btn">✨ 智能推荐</span> · <span class="manual-ui-btn">🌱 顺手记下一张雏形</span>`,
+              how: "写卡时顶部可切「观点卡 / 概念卡」（概念卡主要作为公共地基供其他观点卡溯源引用）；关联永久卡后一键点选东西南北方位并可补半句理由；来源书摘带「论据 / 批判 / 灵感」3 枚标签，点提炼时若库里已有相似旧卡，顶部直接提示一键改挂防重复。",
+              howHtml: `写卡时顶部可切换 <span class="manual-ui-btn">💡 观点卡</span> / <span class="manual-ui-chip concept">📘 概念卡</span>（概念卡作为公共地基供其他观点卡 <span class="manual-ui-chip dir-n">⬆️ 溯源</span> 引用）；每条关联可直接点选 <span class="manual-ui-chip dir-n">⬆️ 溯源</span> <span class="manual-ui-chip dir-s">⬇️ 延伸</span> <span class="manual-ui-chip dir-w">⬅️ 类比</span> <span class="manual-ui-chip dir-e">➡️ 碰撞</span>；书摘来源提供 <span class="manual-ui-chip lit">📊 论据</span> <span class="manual-ui-chip lit">⚡ 批判</span> <span class="manual-ui-chip lit">💡 灵感</span> 3 枚专属标签。`,
+              why: "彻底移除繁琐的父子编码负担，全面改用东西南北语义网 + 主题索引 (MOC) 组织知识，写卡更轻快、复看结构一目了然。",
+              keywords: "永久卡 编辑器 概念卡 观点卡 书摘来源 智能推荐 雏形卡 东西南北 溯源 延伸 类比 碰撞 论据 批判 灵感 改挂"
             },
             {
               id: "item-vault-emerge",
@@ -389,37 +391,44 @@
         },
         {
           id: "grp-vault-links",
-          title: "🃏 实体纸卡叠栈翻阅 · 反向链接上下文 · 未链接关联发现",
+          title: "🧭 东西南北 4 色罗盘 · 方向纸卡叠栈 · 本地 AI 双链",
           defaultOpen: true,
-          intro: "树状编号（1 → 1a → 1a1）表上下衍生，双链把跨书观点横向连成网。现在点开任意关联卡片都会进入「实体纸卡叠栈」模式，像翻动木盒里的纸质卡片一样直观穿梭。",
+          intro: "不再区分晦涩的“主动连出/反向引用”与繁琐的父子编码：每张卡片统一以当前视角展示「⬆️ 溯源 / ⬇️ 延伸 / ⬅️ 类比 / ➡️ 碰撞」四向关系，配合实体纸卡叠栈四向穿梭。",
           items: [
             {
               id: "item-vault-card-stack",
-              btn: "🃏 实体纸卡叠栈（上下双端方向翻卡 / 子卡层级树 / 电脑横向滑窗）",
-              how: "在永久卡（含展开后的下级子卡树与层级面包屑）、重温卡、主题索引或关系图谱里，点任意关联卡片即可进入方向叠栈：① 往下游翻（点底部「🌿 下级子卡层级树」「↗ 主动连出」「📖 书摘」）：刚离开的旧卡收到顶部书脊（默认最多露 2 张，超出可展开）；② 往上游翻（点卡片顶部「🌳 祖先路径 1 › 1a」或展开顶部「↩ 反向引用折叠条」里的反链卡）：刚离开的旧卡落到底部书脊（默认最多露 1 张，不挤占手机正文），带「刚才」高亮标；③ 瞬间抽回：点顶部或底部任意书脊直接把那张卡抽回居中，也可点左上「← 翻回」/「⌂ 起点」或右滑按浏览顺序退回；④ 永久卡列表切到「编辑时间 / 创建时间」排序或筛选时，子卡标题上方也会保留「🌳 1 › 1a」层级面包屑，点祖先即可向上叠栈；⑤ 电脑大屏自动展开为「左上游 · 中当前 · 右下游」横向滑窗（Andy 模式）。",
-              why: "既有「反链/父卡在上、当前在中、子卡/连出在下」的直观空间方向感，又把上下书脊高度与反链折叠控制在合理范围，手机单手翻多层父子与双链绝不迷路。",
-              keywords: "纸卡叠栈 叠卡 堆叠 翻卡 书脊 抽回 上下 方向 反链 连出 子卡 层级 面包屑 右滑 横向滑窗 Andy 卡片链 翻回 浮窗"
+              btn: "🃏 实体纸卡叠栈（东西南北四向翻卡与电脑横向滑窗）",
+              btnHtml: `🃏 实体纸卡叠栈：<span class="manual-ui-chip dir-n">⬆️ 向上溯源</span> <span class="manual-ui-chip dir-s">⬇️ 向下延伸</span> <span class="manual-ui-chip dir-w">⬅️ 向左类比</span> <span class="manual-ui-chip dir-e">➡️ 向右碰撞</span>`,
+              how: "点击任意卡片关联即可原地叠栈穿梭：顶部折叠条放溯源地基（点击向上翻入，旧卡落到底部书脊）；底部放延伸、类比与碰撞（延伸向下翻入、类比向左滑入、碰撞向右滑入，旧卡收到顶部书脊）；点任意书脊瞬间抽回，或点左上翻回/起点退回；电脑宽屏自动展开横向多栏滑窗。",
+              howHtml: `点击任意关联即可原地叠栈漫游：顶部折叠条收起 <span class="manual-ui-chip dir-n">⬆️ 溯源</span>（点开<b>向上翻入 ↑</b>，旧卡落底部书脊）；底部展示 <span class="manual-ui-chip dir-s">⬇️ 延伸</span>（<b>向下翻入 ↓</b>）、<span class="manual-ui-chip dir-w">⬅️ 类比</span>（<b>向左滑入 ←</b>）与 <span class="manual-ui-chip dir-e">➡️ 碰撞</span>（<b>向右滑入 →</b>）；随时点 <span class="manual-ui-btn">← 翻回</span> <span class="manual-ui-btn">⌂ 起点</span> 或点击上下书脊瞬间抽回。`,
+              why: "物理翻卡方向与东西南北箭头完全一致，不需要记忆谁是“引用”谁是“被引用”，概念卡会自动汇总所有引用它的观点卡到「⬇️ 延伸」。",
+              keywords: "纸卡叠栈 叠卡 堆叠 翻卡 书脊 抽回 上下 左右 方向 东西南北 溯源 延伸 类比 碰撞 横向滑窗 Andy 翻回"
             },
             {
               id: "item-vault-backlink-unlinked",
-              btn: "↩ 反向链接正文上下文 & 🔍 发现潜在未链接关联（一键补链）",
-              how: "在叠栈浮窗、展开的永久卡、重温卡和永久卡编辑器里：①「↩ 反向引用上下文」直接展示对方写下的引用理由与 2 行正文摘录，不用点开就能看懂语境；② 当你写卡或翻卡时，系统自动扫描提到本卡核心词或同主题概念但尚未建链的其他卡片，在「🔍 发现潜在未链接关联」中用紫底高亮标出命中句子，可先点卡叠栈浏览，或直接点右侧「＋ 补链」一键建立双向连接。",
+              btn: "🔍 发现潜在未链接关联（一键补链）",
+              btnHtml: `🔍 发现潜在未链接关联：<span class="manual-ui-btn primary">＋ 补链</span>`,
+              how: "写卡或翻卡时，系统自动扫描提到核心词或同主题概念但尚未建链的其他卡片，可先点卡叠栈浏览，或直接点右侧一键补链。",
+              howHtml: `写卡或翻卡时，系统自动找出提到核心词或同主题但尚未连线的卡片，点卡片预览或直接点 <span class="manual-ui-btn primary">＋ 补链</span> 一键连入知识网。`,
               why: "把隐藏在旧笔记里的潜在共鸣自动浮出水面，不用靠人脑死记硬背就能持续织密个人知识网。",
-              keywords: "反向链接 反链 上下文 摘录 潜在关联 未链接关联 未链接提及 一键补链 补链 发现关联"
+              keywords: "反向链接 反链 潜在关联 未链接关联 未链接提及 一键补链 补链 发现关联"
             },
             {
               id: "item-vault-local-ai",
               btn: "🧠 本地 AI 智能双链（Transformers.js 量化小模型 · 断网可用 · 0 费用）",
               how: "前往「⚙️ 设置 → 偏好与工具」打开「🧠 本地 AI 智能双链」（也可在写永久卡时点提示条「去开启」）。首次开启会下载约 24MB 的中文语义向量模型（bge-small-zh-v1.5 量化版，默认走国内镜像 hf-mirror.com 且不通自动回退），下载一次即永久缓存在本机浏览器，之后完全断网也能秒开；系统在后台自动为每张永久卡和书摘计算 512 维语义向量并存在本机 IndexedDB（不占主备份体积、笔记绝不上传）。换设备不想重算时，可在设置里用「📤 导出向量缓存 / 📥 导入向量缓存」单独迁移。",
-              why: "写新卡时，即使两张来自不同书的卡片「一个字都不重合」，本地 AI 也能在几十毫秒内把思想内核相通（🌌 跨书共鸣 / 🧠 内核相通）或视角正好相反（⚡ 观点碰撞）的旧卡与相关书摘推到你面前，一键建立双链。",
+              why: "写新卡时，即使两张来自不同书的卡片「一个字都不重合」，本地 AI 也能在几十毫秒内把思想内核相通或视角碰撞的旧卡推到你面前，一键补链并自动预填 ⬅️ 类比 / ➡️ 碰撞。",
               keywords: "本地 AI 智能双链 语义 向量 Transformers.js WebGPU WASM 断网 离线 隐私 跨书共鸣 观点碰撞 bge 导出 导入 向量缓存"
             },
             {
               id: "item-vault-link-colors",
-              btn: "5 种关联颜色：↗ 蓝紫 · ↩ 青绿反链 · 📖 暖琥珀 · 🌱 虚线雏形 · 🧬 绿徽章",
-              how: "点击任意胶囊、反链卡片或绿徽章均会打开「实体纸卡叠栈」，并自动把起点卡片保留在书脊 #1，随时可抽回。",
-              why: "蓝紫=主动连出（本卡引向谁）；青绿=反向引用（谁引用了本卡）；暖琥珀=原书书摘证据；虚线琥珀=未转正雏形卡；紫虚线=系统发现的潜在未链接关联。",
-              keywords: "双链 双向链接 颜色 蓝紫 青绿 琥珀 反向引用 浮窗 关联理由"
+              btn: "罗盘与卡片徽章图例",
+              btnHtml: `罗盘与徽章图例：<span class="manual-ui-chip dir-n">⬆️ 溯源</span> <span class="manual-ui-chip dir-s">⬇️ 延伸</span> <span class="manual-ui-chip dir-w">⬅️ 类比</span> <span class="manual-ui-chip dir-e">➡️ 碰撞</span> <span class="manual-ui-chip concept">📘 概念</span> <span class="manual-ui-chip seed">🌱 雏形</span> <span class="manual-ui-chip lit">📊 论据</span> <span class="manual-ui-chip linked">🧬 已关联</span>`,
+              how: "点击任意关联胶囊或徽章均可打开原地纸卡叠栈，通过顶部按钮快速返回。",
+              howHtml: `点击任意关联胶囊均会打开「实体纸卡叠栈」，顶栏常驻 <span class="manual-ui-btn">← 翻回</span> <span class="manual-ui-btn">⌂ 起点</span> <span class="manual-ui-btn">✕ 关闭</span>，点击上下书脊可一步抽回任意途经卡片。`,
+              why: "各徽章含义：溯源=底层原理/概念定义；延伸=推论案例/应用；类比=跨界同构/辨析；碰撞=反例/适用边界；概念=公共地基词条；雏形=待完善卡；论据/批判/灵感=书摘来源关系；已关联=该书摘已入卡。",
+              whyHtml: `<span class="manual-ui-chip dir-n">⬆️ 溯源</span> 底层原理/前置原因/概念定义　<span class="manual-ui-chip dir-s">⬇️ 延伸</span> 案例推演/行动落地　<span class="manual-ui-chip dir-w">⬅️ 类比</span> 跨界同构/概念辨析　<span class="manual-ui-chip dir-e">➡️ 碰撞</span> 反例/边界/观点冲突<br/><span class="manual-ui-chip concept">📘 概念</span> 公共地基词条　<span class="manual-ui-chip seed">🌱 雏形</span> 待完善卡　<span class="manual-ui-chip lit">📊 论据</span> <span class="manual-ui-chip lit">⚡ 批判</span> <span class="manual-ui-chip lit">💡 灵感</span> 书摘来源关系　<span class="manual-ui-chip linked">🧬 已关联</span> 书摘已入永久卡`,
+              keywords: "双链 双向链接 颜色 徽章 东西南北 溯源 延伸 类比 碰撞 概念 雏形 论据 批判 灵感 浮窗 关联理由"
             }
           ]
         },
@@ -441,7 +450,7 @@
               btn: "🕸️ 关系图谱（⛶ 全屏筛选 / 双指旋转 / 🎯 聚焦关联 / 卢曼知识建构）",
               how: "单指拖拽平移或拖节点，双指捏合缩放且手机端支持双指无极旋转（电脑可点右侧 ⟳ 或 Shift+滚轮，所有文字始终保持正向）；点「⛶ 全屏」后底部节点筛选条（主题索引 / 书摘 / 孤立点 / → 箭头）依然随时可点；单击节点看速览并可点「🎯 聚焦关联」（在「仅看直接相连」与「扩大一层延伸」间切换）或「✏️ 原地编辑」，双击打开详情浮窗。",
               why: "节点圆点越大代表连线越密集；实线表示父子衍生、主题收录或书摘溯源，虚线表示跨分支横向双链，箭头 → 指向衍生子卡或被引用的卡片。结合卢曼卡片笔记法日常这样用：① 写新卡前先看相近旧卡的「🎯 聚焦关联」，看清周边观点再找准安家位置、避免重复造卡；② 每周打开「孤立点」，给漂在边缘的无连线卡片补上至少一条连线并写一句理由（支持/反驳/延伸/案例）；③ 发现某处自然聚出 5 张以上互连卡片时，顺手归纳为主题索引 (MOC)，写文章时直接顺着它出大纲。",
-              whyHtml: `<div style="margin-bottom:5px;"><b>节点与连线图例：</b><span class="manual-color-badge"><span class="manual-color-dot" style="background:#818cf8"></span>主干父卡</span><span class="manual-color-badge"><span class="manual-color-dot" style="background:#60a5fa"></span>衍生永久卡</span><span class="manual-color-badge"><span class="manual-color-dot" style="background:#14b8a6"></span>主题索引 (MOC)</span><span class="manual-color-badge"><span class="manual-color-dot" style="background:#f59e0b"></span>关联书摘</span>（圆点越大=连线越多）<br/><span class="manual-color-badge"><span class="manual-line-icon solid" style="border-color:#818cf8"></span>实线</span>父子衍生 / 主题收录 / 书摘溯源　<span class="manual-color-badge"><span class="manual-line-icon dashed" style="border-color:#38bdf8"></span>虚线</span>跨分支横向双链　<b>箭头 →</b> 指向衍生子卡或被引用的卡片。</div><div><b>卢曼卡片笔记法日常 3 步用法：</b>① <b>写新卡前先看「🎯 聚焦关联」</b>：点开相近旧卡查看「仅看直接相连」与「扩大一层延伸」的周边观点，帮新想法找准位置并避免重复写卡；② <b>每周清理边缘孤立点</b>：卢曼强调“没连线的卡等于沉睡的孤岛”，定期打开孤立点开关给边缘卡补上连线并写一句理由（支持/反驳/延伸/案例）；③ <b>密集簇升格为主题索引</b>：当某片区域自然聚出 5 张以上互连卡片时，顺手归纳为「主题索引」，写长文时直接按脉络成稿。</div>`,
+              whyHtml: `<div style="margin-bottom:5px;"><b>节点与连线图例：</b><span class="manual-color-badge"><span class="manual-color-dot" style="background:#8b5cf6"></span>📘 概念卡</span><span class="manual-color-badge"><span class="manual-color-dot" style="background:#3b82f6"></span>💡 观点卡</span><span class="manual-color-badge"><span class="manual-color-dot" style="background:#10b981"></span>🗺️ 主题索引</span><span class="manual-color-badge"><span class="manual-color-dot" style="background:#f59e0b"></span>📖 书摘</span>（圆点越大=连线越多）<br/>选中节点亮起罗盘 4 色连线：<span class="manual-ui-chip dir-n">⬆️ 溯源</span> <span class="manual-ui-chip dir-s">⬇️ 延伸</span> <span class="manual-ui-chip dir-w">⬅️ 类比弧线</span> <span class="manual-ui-chip dir-e">➡️ 碰撞虚线</span>。</div><div><b>单击节点直接全文展开</b>，点浮卡顶部 <span class="manual-ui-btn">▾</span> 可收起为简要模式；点 <span class="manual-ui-btn">⌖</span> 仅居中定位、不改变当前缩放与角度。</div>`,
               keywords: "关系图谱 图谱 节点 全屏 图例 颜色 实线 虚线 箭头 孤立点 聚焦 直接相连 延伸 旋转 双指旋转 卢曼 知识体系 MOC"
             },
             {
@@ -792,8 +801,8 @@
                 <div class="manual-item-list">
                   ${grp.items.map((it) => `
                     <div id="${it.id}" class="manual-item-row" data-sec="${sec.id}" data-grp="${grp.id}">
-                      <div class="manual-item-btn-name">${esc(it.btn)}</div>
-                      ${it.how ? `<div class="manual-item-detail"><span class="manual-item-k">怎么用</span><span>${esc(it.how)}</span></div>` : ""}
+                      <div class="manual-item-btn-name">${it.btnHtml || esc(it.btn)}</div>
+                      ${(it.howHtml || it.how) ? `<div class="manual-item-detail"><span class="manual-item-k">怎么用</span><span>${it.howHtml || esc(it.how)}</span></div>` : ""}
                       <div class="manual-item-detail"><span class="manual-item-k why">作用</span><span>${it.whyHtml || esc(it.why)}</span></div>
                     </div>
                   `).join("")}
