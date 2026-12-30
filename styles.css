@@ -7781,18 +7781,21 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   border-color: #c4b5fd !important;
 }
 
-/* 长列表屏外延迟渲染：大幅降低书架/单书详情/永久卡/书摘长列表切换与滚动开销 */
+/* 长列表屏外延迟渲染：按卡片实际折叠高度估算，避免撑大页面高度 */
 .shelf-card,
 .detail-note-card,
-.zettel-card,
 .organized-item,
 .lit-card {
   content-visibility: auto;
-  contain-intrinsic-size: auto none auto 160px;
+  contain-intrinsic-size: auto 130px;
+}
+.zettel-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
 }
 .shelf-wall-card {
   content-visibility: auto;
-  contain-intrinsic-size: auto none auto 210px;
+  contain-intrinsic-size: auto 200px;
 }
 
 /* ==================== 东西南北罗盘色标、概念卡与单书文献枢纽 ==================== */
@@ -8192,33 +8195,209 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   font-family: inherit !important;
 }
 
-/* P1-5: 390px 手机端 4 格/5 格看板改为 2x2 紧凑网格，告别右边缘裁切一半 */
+/* P1-5 修订：完全回归 v2.3 单行紧凑看板比例（绝不改成巨大 2x2 方块），仅微收紧宽度并加右侧柔和渐隐暗示可横滑 */
 @media (max-width: 640px) {
   #weeklyPipelineBar .vault-kpi-strip,
   #reviewPoolKpiStrip .vault-kpi-strip {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
-    overflow-x: visible;
-    padding: 2px 0 4px;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 2px 14px 4px 1px;
+    mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
   }
   #weeklyPipelineBar .vault-kpi-card,
   #reviewPoolKpiStrip .vault-kpi-card {
-    min-width: 0;
-    width: 100%;
-    padding: 7px 10px;
+    flex: 0 0 auto;
+    min-width: 78px;
+    padding: 6px 9px;
   }
-  #weeklyPipelineBar .vault-kpi-card:nth-child(5):last-child {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    padding: 7px 12px;
-  }
-  #weeklyPipelineBar .vault-kpi-card:nth-child(5):last-child .vault-kpi-top {
-    order: 2;
-    gap: 6px;
-  }
+}
+
+/* 回归 v2.3 紧凑视觉尺度：收紧 v2.4 新增元素留白与字号 */
+.zettel-kind-bar {
+  padding: 5px 7px !important;
+  gap: 5px !important;
+  margin-bottom: 8px !important;
+}
+.zettel-kind-btn {
+  padding: 3px 9px !important;
+  font-size: 11.5px !important;
+}
+.compass-chip {
+  padding: 3px 8px !important;
+  font-size: 11.5px !important;
+}
+.link-editor-card {
+  padding: 7px 9px !important;
+  gap: 5px !important;
+}
+.book-zettel-hub {
+  padding: 8px 10px !important;
+  margin-bottom: 10px !important;
+}
+.zettel-filter-strip {
+  margin: 4px 0 8px !important;
+}
+.zettel-filter-strip .lit-chip {
+  min-height: 29px !important;
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+}
+
+/* 纯画布发光星轨视觉溯源：极简无字图标悬浮组 */
+.graph-trail-controls {
+  position: absolute;
+  left: 10px;
+  top: calc(50px + env(safe-area-inset-top, 0px));
+  z-index: 6;
+  display: flex;
+  flex-direction: row;
+  gap: 5px;
+}
+.graph-trail-btn {
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 14px !important;
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  box-shadow: 0 2px 10px rgba(56, 189, 248, 0.25);
+}
+.graph-trail-btn.subtle {
+  font-size: 12px !important;
+  opacity: 0.82;
+  border-color: rgba(148, 163, 184, 0.35) !important;
+  box-shadow: none;
+}
+
+/* 手机图谱全屏后横屏模式：双引擎（原生锁横屏 + iOS/不支持时 CSS 90° 旋转兜底）与右侧 36% 滑出抽屉布局 */
+.graph-canvas-wrap.graph-fullscreen.graph-landscape-rot {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: 100dvh !important;
+  height: 100dvw !important;
+  max-width: none !important;
+  max-height: none !important;
+  transform: translate(-50%, -50%) rotate(90deg) !important;
+  transform-origin: center center !important;
+  border-radius: 0 !important;
+  z-index: 960 !important;
+}
+.graph-canvas-wrap.graph-fullscreen.graph-landscape-layout .graph-top-bar {
+  top: 8px;
+  left: max(12px, env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-bottom, 0px));
+  gap: 5px;
+}
+.graph-canvas-wrap.graph-fullscreen.graph-landscape-layout .graph-icon-btn {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+.graph-canvas-wrap.graph-fullscreen.graph-landscape-layout .graph-search-wrap {
+  max-width: 230px;
+}
+.graph-canvas-wrap.graph-fullscreen.graph-landscape-layout .graph-trail-controls {
+  top: 44px;
+  left: max(12px, env(safe-area-inset-top, 0px));
+}
+.graph-canvas-wrap.graph-fullscreen.graph-landscape-layout .graph-zoom-controls {
+  left: max(12px, env(safe-area-inset-top, 0px));
+  right: auto;
+  bottom: 10px;
+  top: auto;
+  flex-direction: row;
+  gap: 5px;
+}
+.graph-canvas-wrap.graph-fullscreen.graph-landscape-layout .graph-zoom-btn {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
+.graph-canvas-wrap.graph-fullscreen.graph-landscape-layout .graph-node-card {
+  top: 44px;
+  right: max(10px, env(safe-area-inset-bottom, 0px));
+  bottom: 10px;
+  left: auto;
+  width: min(37%, 320px);
+  max-height: none !important;
+  overflow-y: auto;
+  padding: 10px 11px;
+  transition: transform 0.2s ease, width 0.2s ease;
+}
+.graph-canvas-wrap.graph-fullscreen.graph-landscape-layout .graph-node-card.is-drawer-collapsed {
+  width: auto !important;
+  min-width: 0;
+  bottom: auto;
+  padding: 6px 8px;
+  overflow: hidden;
+}
+.graph-canvas-wrap.graph-fullscreen.graph-landscape-layout .graph-node-card.is-drawer-collapsed > :not(.graph-drawer-mini-peek) {
+  display: none !important;
+}
+.graph-drawer-mini-peek {
+  display: none;
+}
+.graph-canvas-wrap.graph-fullscreen.graph-landscape-layout .graph-node-card.is-drawer-collapsed .graph-drawer-mini-peek {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  background: transparent;
+  border: none;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+/* 横屏全屏时的底部单行图例（贴左下缩放键右侧，绝不碰右侧抽屉） */
+.graph-legend-pills.in-fullscreen.in-landscape {
+  position: fixed;
+  z-index: 965;
+  left: 156px;
+  right: 39%;
+  bottom: 10px;
+  margin: 0;
+  padding: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: transparent;
+}
+.graph-legend-pills.in-fullscreen.in-landscape-rot {
+  display: none !important;
+}
+/* CSS 90° 旋转横屏时将图例内置到旋转容器底部，确保方向与画布完全一致 */
+.graph-landscape-inline-legend {
+  position: absolute;
+  left: 152px;
+  right: 12px;
+  bottom: 10px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.graph-landscape-inline-legend::-webkit-scrollbar { display: none; }
+.graph-landscape-inline-legend .graph-legend-pill {
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 7px !important;
+  font-size: 11px !important;
+  flex-shrink: 0;
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+.graph-light .graph-landscape-inline-legend .graph-legend-pill {
+  background: rgba(255, 255, 255, 0.92);
+  color: #334155;
+  border-color: #cbd5e1;
 }
 
 /* P1-3: 编辑器顶栏取消粘性压盖标题框，保持清爽文档流 */
@@ -8303,10 +8482,9 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   flex-wrap: wrap;
 }
 
-/* P2-7: 使用手册热搜胶囊自然换行不裁切 */
+/* P2-7: 使用手册热搜胶囊保持 v2.3 紧凑单行横滑，加右侧缓冲留白防裁切 */
 .manual-hot-chips {
-  flex-wrap: wrap !important;
-  overflow-x: visible !important;
+  padding-right: 14px;
 }
 
 /* P1-5: 导入大备份时的轻量加载遮罩 */

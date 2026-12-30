@@ -822,7 +822,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261230-r3";
+const APP_BUILD = "20261230-r4";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -3051,37 +3051,11 @@ async function handleImport(event) {
   // 若已加载 sync-and-backup.js，直接复用统一增量合并 + 变更清单报告
   if (typeof mergeIncrementalBooksAndNotes === "function") {
     const merged = mergeIncrementalBooksAndNotes(incomingBooks, incomingNotes);
-    // v2.4 无损迁移：1) 历史父子关系转为「⬆️ 溯源」连线；2) 历史非纯数字子卡（如 1a / 2b）统一重编自然正整数流水号
-  let migratedV24 = false;
-  (zettelCards || []).forEach((c) => {
-    if (!c) return;
-    if (c.parentCode) {
-      const p = zettelCards.find((x) => x && x.code === c.parentCode && x.id !== c.id);
-      if (p) {
-        c.links = Array.isArray(c.links) ? c.links : [];
-        if (!c.links.includes(p.id)) {
-          c.links.push(p.id);
-          c.linkReasons = c.linkReasons || {};
-          if (!c.linkReasons[p.id]) c.linkReasons[p.id] = "⬆️ 溯源";
-        }
-      }
-      c.parentCode = "";
-      migratedV24 = true;
-    }
-  });
-  const nonNumericCards = (zettelCards || []).filter((c) => c && !/^\d+$/.test(String(c.code || "").trim()));
-  if (nonNumericCards.length) {
-    nonNumericCards.toSorted((a, b) => compareZettelCodes(a.code, b.code)).forEach((c) => {
-      if (!c.legacyCode) c.legacyCode = String(c.code || "");
-      c.code = generateNextZettelCode();
-      migratedV24 = true;
-    });
-  }
-  if (migratedV24) saveZettelsOnly();
-
-  ensureTimestampsAll();
+    migrateZettelsToV24Compass(true);
+    ensureTimestampsAll();
     applyPrefilledCatalog();
     saveAll();
+    scheduleFirstDayAutoSnapshot();
     updateSummary();
     pickFiveNotes();
     renderShelf();
@@ -6303,7 +6277,10 @@ function updateBookStats() {
   const periodLabelEl = document.getElementById("statPeriodLabel");
   if (periodLabelEl) {
     const droppedAllCnt = Math.max(0, books.length - getActiveBooks().length);
-    const noYearCnt = getActiveBooks().filter((b) => !getBookYear(b)).length;
+    const noYearCnt = getActiveBooks().filter((b) => {
+      const d = getBookDate(b);
+      return !d || !/^\d{4}/.test(d);
+    }).length;
     if (/^\d{4}$/.test(y) && m !== "ALL") periodLabelEl.textContent = `${y} 年 ${Number(m)} 月`;
     else if (/^\d{4}$/.test(y)) periodLabelEl.textContent = `${y} 年全年`;
     else {
@@ -8500,17 +8477,17 @@ function renderZettelBox() {
   const curFilter = (appPrefs.zettelFilter === "trunk" ? "all" : appPrefs.zettelFilter) || "all";
   renderSeedReminderBanner(seedCnt);
 
-  const filterBar = document.getElementById("zettelFilterBar");
-  if (filterBar) {
+  const filterStrip = document.getElementById("zettelFilterStrip");
+  if (filterStrip) {
     const filters = [
-      { id: "all", label: `全部 (${zettelCards.length})` },
-      { id: "insight", label: `💡 观点卡 (${insightCnt})` },
-      { id: "concept", label: `📘 概念卡 (${conceptCnt})` },
-      { id: "seed", label: `🌱 雏形卡 (${seedCnt})` },
-      { id: "orphan", label: `🏝️ 孤立卡 (${orphanCnt})` },
-      { id: "unindexed", label: `📂 未归主题 (${unindexedCnt})` }
+      { id: "all", label: `全部 ${zettelCards.length}` },
+      { id: "insight", label: `💡 观点卡 ${insightCnt}` },
+      { id: "concept", label: `📘 概念卡 ${conceptCnt}` },
+      { id: "seed", label: `🌱 雏形卡 ${seedCnt}` },
+      { id: "orphan", label: `🏝️ 孤立卡 ${orphanCnt}` },
+      { id: "unindexed", label: `📂 未归主题 ${unindexedCnt}` }
     ];
-    filterBar.innerHTML = filters.map((f) => `<button type="button" class="filter-pill-btn ${curFilter === f.id ? "active" : ""}" onclick="setZettelFilter('${f.id}')">${f.label}</button>`).join("");
+    filterStrip.innerHTML = filters.map((f) => `<button type="button" class="lit-chip ${curFilter === f.id ? "active" : ""}" onclick="setZettelFilter('${f.id}')">${f.label}</button>`).join("");
   }
   renderSortBar("zettelSortBar", "zettel", [
     { field: "code", label: "编号", defaultDir: "asc" },
@@ -9483,6 +9460,11 @@ let graphPanning = false;
 let graphDragMoved = false;
 let graphPointerBound = false;
 let graphFullscreen = false;
+let graphLandscapeMode = false;
+let graphLandscapeRotated = false;
+let graphDrawerCollapsed = false;
+let graphTrail = []; // 纯画布视觉溯源轨迹节点 ID 序列（最多 12 步）
+let graphCamAnimFrame = 0;
 let graphDarkTheme = true;
 let graphSelectedId = "";
 let graphLocalCenterId = "";
@@ -9511,17 +9493,108 @@ function getGraphOptions() {
   };
 }
 
+function isGraphLandscapeActive() {
+  if (!graphFullscreen) return false;
+  if (graphLandscapeMode) return true;
+  return window.innerWidth > window.innerHeight && window.innerHeight <= 520;
+}
+
 function resizeGraphCanvas() {
   const wrap = document.getElementById("graphCanvasWrap");
   const canvas = document.getElementById("zettelGraphCanvas");
   if (!wrap || !canvas) return;
-  const rect = wrap.getBoundingClientRect();
-  const w = Math.max(260, Math.round(rect.width || 660));
-  const h = Math.max(260, Math.round(rect.height || 460));
+  // clientWidth/clientHeight 永远返回元素自身逻辑宽高（CSS rotate(90deg) 下也不翻转）
+  const w = Math.max(260, Math.round(wrap.clientWidth || wrap.getBoundingClientRect().width || 660));
+  const h = Math.max(240, Math.round(wrap.clientHeight || wrap.getBoundingClientRect().height || 460));
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   graphViewSize = { w, h };
+}
+
+function animateGraphCameraTo(targetX, targetY, targetScale = graphCam.scale, durationMs = 240) {
+  if (graphCamAnimFrame) {
+    cancelAnimationFrame(graphCamAnimFrame);
+    graphCamAnimFrame = 0;
+  }
+  const startX = graphCam.x;
+  const startY = graphCam.y;
+  const startScale = graphCam.scale;
+  const t0 = performance.now();
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / Math.max(80, durationMs));
+    const ease = 1 - Math.pow(1 - p, 3);
+    graphCam.x = startX + (targetX - startX) * ease;
+    graphCam.y = startY + (targetY - startY) * ease;
+    graphCam.scale = startScale + (targetScale - startScale) * ease;
+    drawZettelGraph();
+    if (p < 1) {
+      graphCamAnimFrame = requestAnimationFrame(step);
+    } else {
+      graphCamAnimFrame = 0;
+    }
+  };
+  graphCamAnimFrame = requestAnimationFrame(step);
+}
+
+function _syncGraphTrailControls() {
+  const ctrl = document.getElementById("graphTrailControls");
+  if (!ctrl) return;
+  const validLen = graphTrail.filter((id) => graphNodes.some((n) => n.id === id)).length;
+  ctrl.classList.toggle("hidden", validLen < 2);
+}
+
+function pushGraphTrail(nodeId) {
+  if (!nodeId) return;
+  const existIdx = graphTrail.indexOf(nodeId);
+  if (existIdx >= 0) {
+    // 回到轨迹中已踩过的节点时截断后续分支，方便从该点重新探索
+    graphTrail = graphTrail.slice(0, existIdx + 1);
+  } else {
+    graphTrail.push(nodeId);
+    if (graphTrail.length > 12) graphTrail.shift();
+  }
+  _syncGraphTrailControls();
+}
+
+function stepBackGraphTrail() {
+  const valid = graphTrail.filter((id) => graphNodes.some((n) => n.id === id));
+  if (valid.length < 2) return;
+  valid.pop();
+  graphTrail = valid;
+  const prevId = graphTrail[graphTrail.length - 1];
+  const target = graphNodes.find((n) => n.id === prevId);
+  _syncGraphTrailControls();
+  if (!target) return;
+  selectGraphNode(target.id, true, { skipTrailPush: true, animate: true });
+}
+
+function fitGraphTrailToView() {
+  const trailNodes = graphTrail.map((id) => graphNodes.find((n) => n.id === id)).filter(Boolean);
+  if (trailNodes.length < 2) return;
+  resizeGraphCanvas();
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  trailNodes.forEach((n) => {
+    minX = Math.min(minX, n.x - n.r - 40);
+    maxX = Math.max(maxX, n.x + n.r + 40);
+    minY = Math.min(minY, n.y - n.r - 36);
+    maxY = Math.max(maxY, n.y + n.r + 40);
+  });
+  const availW = isGraphLandscapeActive() && graphSelectedId && !graphDrawerCollapsed
+    ? Math.max(180, graphViewSize.w * 0.62)
+    : graphViewSize.w;
+  const bw = Math.max(120, maxX - minX);
+  const bh = Math.max(100, maxY - minY);
+  const nextScale = Math.max(0.32, Math.min(1.5, Math.min((availW - 60) / bw, (graphViewSize.h - 110) / bh)));
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  animateGraphCameraTo(cx, cy, nextScale, 280);
+}
+
+function clearGraphTrail() {
+  graphTrail = graphSelectedId ? [graphSelectedId] : [];
+  _syncGraphTrailControls();
+  drawZettelGraph();
 }
 
 function worldToScreen(wx, wy) {
@@ -10054,6 +10127,52 @@ function drawZettelGraph() {
     ctx.restore();
   });
 
+  // 1.5 纯画布发光星轨视觉溯源图层（零文字路径，时间越近越亮、越早越淡）
+  const activeTrailNodes = graphTrail.map((id) => byId.get(id)).filter(Boolean);
+  const trailStepMap = new Map();
+  activeTrailNodes.forEach((tn, idx) => trailStepMap.set(tn.id, idx + 1));
+  if (activeTrailNodes.length >= 2) {
+    const segTotal = activeTrailNodes.length - 1;
+    const trailColor = graphDarkTheme ? "#38bdf8" : "#4f46e5";
+    for (let i = 0; i < segTotal; i++) {
+      const na = activeTrailNodes[i];
+      const nb = activeTrailNodes[i + 1];
+      const pa = worldToScreen(na.x, na.y);
+      const pb = worldToScreen(nb.x, nb.y);
+      const recency = (i + 1) / segTotal; // 0 -> 1 越近越亮
+      ctx.save();
+      ctx.globalAlpha = 0.28 + recency * 0.68;
+      ctx.strokeStyle = trailColor;
+      ctx.lineWidth = 2.2 + recency * 1.8;
+      ctx.shadowColor = trailColor;
+      ctx.shadowBlur = graphDarkTheme ? (6 + recency * 8) : (3 + recency * 4);
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      const mx = (pa.x + pb.x) / 2 - (pb.y - pa.y) * 0.08;
+      const my = (pa.y + pb.y) / 2 + (pb.x - pa.x) * 0.08;
+      ctx.quadraticCurveTo(mx, my, pb.x, pb.y);
+      ctx.stroke();
+      // 星轨中段小方向箭头
+      const dx = pb.x - mx;
+      const dy = pb.y - my;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 14) {
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const tipX = mx + ux * Math.min(dist * 0.45, 22);
+        const tipY = my + uy * Math.min(dist * 0.45, 22);
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(tipX - ux * 7 - uy * 3.5, tipY - uy * 7 + ux * 3.5);
+        ctx.lineTo(tipX - ux * 7 + uy * 3.5, tipY - uy * 7 - ux * 3.5);
+        ctx.closePath();
+        ctx.fillStyle = trailColor;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   // 2. 绘制节点
   graphNodes.forEach((n) => {
     const p = worldToScreen(n.x, n.y);
@@ -10061,10 +10180,11 @@ function drawZettelGraph() {
     const isSel = n.id === graphSelectedId;
     const isNeighbor = hasFocus && focusSet.has(n.id);
     const isMatch = matchSet && matchSet.has(n.id);
+    const trailStep = trailStepMap.get(n.id) || 0;
 
     let alpha = 1;
-    if (hasFocus && !isNeighbor) alpha = 0.16;
-    else if (matchSet && !isMatch && !isSel) alpha = 0.18;
+    if (hasFocus && !isNeighbor) alpha = trailStep ? 0.78 : 0.16;
+    else if (matchSet && !isMatch && !isSel) alpha = trailStep ? 0.72 : 0.18;
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -10099,6 +10219,25 @@ function drawZettelGraph() {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(n.code.slice(0, 4), p.x, p.y);
+    }
+    // 纯画布视觉溯源：节点右上角极小数字步标 ①②③（零文字路径）
+    if (trailStep && activeTrailNodes.length >= 2) {
+      const bx = p.x + sr * 0.76;
+      const by = p.y - sr * 0.76;
+      const br = 7;
+      const isLatest = trailStep === activeTrailNodes.length;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fillStyle = isLatest ? "#0284c7" : (graphDarkTheme ? "#334155" : "#4f46e5");
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 8.5px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(trailStep), bx, by + 0.4);
     }
     ctx.restore();
   });
@@ -10246,16 +10385,20 @@ function renderGraphNodeCard() {
     }
   }
 
+  const inLandscape = isGraphLandscapeActive();
+  box.classList.toggle("is-drawer-collapsed", inLandscape && graphDrawerCollapsed);
   box.innerHTML = `
-    <div class="graph-card-fold-bar">
-      <button type="button" class="graph-card-fold-btn" onclick="toggleGraphNodeCardFold(event)" title="${expanded ? "收起为简要模式" : "展开查看全文"}">${expanded ? "▾" : "▴"}</button>
-    </div>
+    <button type="button" class="graph-drawer-mini-peek" onclick="toggleGraphDrawerCollapsed(event)" title="展开节点详情">◂ 详情</button>
+    ${inLandscape ? "" : `<div class="graph-card-fold-bar"><button type="button" class="graph-card-fold-btn" onclick="toggleGraphNodeCardFold(event)" title="${expanded ? "收起为简要模式" : "展开查看全文"}">${expanded ? "▾" : "▴"}</button></div>`}
     <div class="between" style="gap: 6px; margin-bottom: 4px;">
       <div class="row" style="gap: 6px;">
         ${badgeMap[n.type] || ""}
         <span style="font-size: 11px; opacity: 0.75;">关联 ${n.degree} 条连线</span>
       </div>
-      <button type="button" onclick="event.stopPropagation(); selectGraphNode('')" style="background:transparent;border:none;color:inherit;font-size:14px;padding:0 4px;opacity:0.75;">✕</button>
+      <div class="row" style="gap: 4px; flex-shrink: 0;">
+        ${inLandscape ? `<button type="button" onclick="toggleGraphDrawerCollapsed(event)" title="贴边收起抽屉" style="background:rgba(148,163,184,0.22);border:none;color:inherit;font-size:12px;padding:1px 6px;border-radius:6px;">▸</button>` : ""}
+        <button type="button" onclick="event.stopPropagation(); selectGraphNode('')" style="background:transparent;border:none;color:inherit;font-size:14px;padding:0 4px;opacity:0.75;">✕</button>
+      </div>
     </div>
     <div style="font-weight: 700; font-size: 14.5px; line-height: 1.4;">${escapeHtml(n.title)}</div>
     ${n.body ? `<div class="${expanded ? "graph-node-card-fullbody" : "graph-node-card-sub"}">${escapeHtml(n.body)}</div>` : ""}
@@ -10270,35 +10413,77 @@ function renderGraphNodeCard() {
   `;
 }
 
-function panNodeToUpperCanvas(node) {
-  if (!node || !graphViewSize.h) return;
-  const targetSy = Math.max(82, Math.round(graphViewSize.h * 0.28));
-  const curScreen = worldToScreen(node.x, node.y);
-  // 若节点偏低会被下方 44% 浮卡遮住，自动平移至上半画布露出连线
-  if (curScreen.y > graphViewSize.h * 0.45 || curScreen.y < 52 || curScreen.x < 36 || curScreen.x > graphViewSize.w - 36) {
-    const dyScreen = targetSy - graphViewSize.h / 2;
-    const ang = graphCam.angle || 0;
-    const c = Math.cos(-ang);
-    const s = Math.sin(-ang);
-    graphCam.x = node.x + (dyScreen * s) / graphCam.scale;
-    graphCam.y = node.y - (dyScreen * c) / graphCam.scale;
+function toggleGraphDrawerCollapsed(ev) {
+  if (ev) ev.stopPropagation();
+  graphDrawerCollapsed = !graphDrawerCollapsed;
+  renderGraphNodeCard();
+  if (graphSelectedId) {
+    const sel = graphNodes.find((x) => x.id === graphSelectedId);
+    if (sel) panNodeToVisibleCenter(sel, true);
   }
 }
 
-function selectGraphNode(id, autoShift = true) {
+function panNodeToVisibleCenter(node, animate = false) {
+  if (!node || !graphViewSize.h || !graphViewSize.w) return;
+  const inLandscape = isGraphLandscapeActive();
+  let targetSx = graphViewSize.w / 2;
+  let targetSy = graphViewSize.h / 2;
+  let needShift = false;
+  const curScreen = worldToScreen(node.x, node.y);
+
+  if (inLandscape && !graphDrawerCollapsed) {
+    // 横屏全屏右侧 37% 抽屉打开时，将目标节点居于左侧 63% 主画布正中
+    targetSx = Math.round(graphViewSize.w * 0.31);
+    targetSy = Math.round(graphViewSize.h * 0.5);
+    if (curScreen.x > graphViewSize.w * 0.56 || curScreen.x < 44 || curScreen.y < 48 || curScreen.y > graphViewSize.h - 48) {
+      needShift = true;
+    }
+  } else if (!inLandscape) {
+    targetSx = graphViewSize.w / 2;
+    targetSy = Math.max(82, Math.round(graphViewSize.h * 0.28));
+    if (curScreen.y > graphViewSize.h * 0.45 || curScreen.y < 52 || curScreen.x < 36 || curScreen.x > graphViewSize.w - 36) {
+      needShift = true;
+    }
+  } else {
+    if (curScreen.x < 44 || curScreen.x > graphViewSize.w - 44 || curScreen.y < 48 || curScreen.y > graphViewSize.h - 48) {
+      needShift = true;
+    }
+  }
+  if (!needShift && !animate) return;
+  const dxScreen = targetSx - graphViewSize.w / 2;
+  const dyScreen = targetSy - graphViewSize.h / 2;
+  const ang = graphCam.angle || 0;
+  const c = Math.cos(-ang);
+  const s = Math.sin(-ang);
+  const nextX = node.x - (dxScreen * c - dyScreen * s) / graphCam.scale;
+  const nextY = node.y - (dxScreen * s + dyScreen * c) / graphCam.scale;
+  if (animate) {
+    animateGraphCameraTo(nextX, nextY, graphCam.scale, 240);
+  } else {
+    graphCam.x = nextX;
+    graphCam.y = nextY;
+  }
+}
+
+function selectGraphNode(id, autoShift = true, opts = {}) {
   const changed = id !== graphSelectedId;
   graphSelectedId = id || "";
-  if (changed && graphSelectedId) graphNodeCardCollapsed = false; // 单击节点默认直接全文展开
+  if (changed && graphSelectedId) {
+    graphNodeCardCollapsed = false; // 单击节点默认直接全文展开
+    graphDrawerCollapsed = false;
+    if (!opts.skipTrailPush) pushGraphTrail(graphSelectedId);
+  }
   if (graphSelectedId && autoShift) {
     const selNode = graphNodes.find((x) => x.id === graphSelectedId);
-    if (selNode) panNodeToUpperCanvas(selNode);
+    if (selNode) panNodeToVisibleCenter(selNode, Boolean(opts.animate));
   }
   if (!graphSelectedId && graphSearchDropOpen) {
     graphSearchDropOpen = false;
     _syncGraphSearchControls();
   }
+  _syncGraphTrailControls();
   renderGraphNodeCard();
-  drawZettelGraph();
+  if (!opts.animate) drawZettelGraph();
 }
 
 function flyToGraphNode(encodedId) {
@@ -10309,10 +10494,9 @@ function flyToGraphNode(encodedId) {
     showToast("该节点当前被筛选隐藏了");
     return;
   }
-  graphCam.x = target.x;
-  graphCam.y = target.y;
-  graphCam.scale = Math.max(graphCam.scale, 1.15);
-  selectGraphNode(target.id);
+  const nextScale = Math.max(graphCam.scale, 1.15);
+  graphCam.scale = nextScale;
+  selectGraphNode(target.id, true, { animate: true });
 }
 
 function editGraphNodeInPlace(encodedId) {
@@ -11738,6 +11922,71 @@ function toggleGraphTheme() {
   drawZettelGraph();
 }
 
+function _applyGraphLandscapeClasses() {
+  const wrap = document.getElementById("graphCanvasWrap");
+  const stat = document.getElementById("graphStatsText");
+  const landBtn = document.getElementById("graphLandscapeBtn");
+  const inlineLegend = document.getElementById("graphLandscapeInlineLegend");
+  const inLand = isGraphLandscapeActive();
+  if (wrap) {
+    wrap.classList.toggle("graph-landscape-layout", inLand);
+    wrap.classList.toggle("graph-landscape-rot", graphFullscreen && graphLandscapeRotated);
+  }
+  if (stat) {
+    stat.classList.toggle("in-landscape", inLand);
+    stat.classList.toggle("in-landscape-rot", graphFullscreen && graphLandscapeRotated);
+  }
+  if (inlineLegend) {
+    inlineLegend.classList.toggle("hidden", !(graphFullscreen && graphLandscapeRotated));
+  }
+  if (landBtn) {
+    landBtn.classList.toggle("hidden", !graphFullscreen);
+    landBtn.textContent = graphLandscapeMode ? "📱 竖屏" : "📱 横屏";
+  }
+}
+
+async function toggleGraphLandscape(force) {
+  if (!graphFullscreen) return;
+  const next = force !== undefined ? Boolean(force) : !graphLandscapeMode;
+  graphLandscapeMode = next;
+  graphDrawerCollapsed = false;
+
+  if (next) {
+    let lockedNative = false;
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen().catch(() => {});
+      }
+      if (screen.orientation && typeof screen.orientation.lock === "function") {
+        await screen.orientation.lock("landscape");
+        lockedNative = true;
+      }
+    } catch (_) {
+      lockedNative = false;
+    }
+    // 若浏览器不支持原生锁横屏（如 iOS Safari / 微信内置浏览器）或仍处于竖屏，启用 CSS 90° 横屏兜底
+    graphLandscapeRotated = !(lockedNative && window.innerWidth > window.innerHeight) && (window.innerWidth <= window.innerHeight);
+  } else {
+    graphLandscapeRotated = false;
+    try {
+      if (screen.orientation && typeof screen.orientation.unlock === "function") {
+        screen.orientation.unlock();
+      }
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen().catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  _applyGraphLandscapeClasses();
+  renderGraphLegendPills();
+  renderGraphNodeCard();
+  requestAnimationFrame(() => {
+    resizeGraphCanvas();
+    fitGraphToView();
+  });
+}
+
 function toggleGraphFullscreen(force) {
   const wrap = document.getElementById("graphCanvasWrap");
   const btn = document.getElementById("graphFsBtn");
@@ -11746,6 +11995,15 @@ function toggleGraphFullscreen(force) {
   const next = force !== undefined ? force : !graphFullscreen;
   if (next === graphFullscreen) return;
   graphFullscreen = next;
+  if (!graphFullscreen) {
+    graphLandscapeMode = false;
+    graphLandscapeRotated = false;
+    graphDrawerCollapsed = false;
+    try {
+      if (screen.orientation && typeof screen.orientation.unlock === "function") screen.orientation.unlock();
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    } catch (_) {}
+  }
   wrap.classList.toggle("graph-fullscreen", graphFullscreen);
   if (stat) {
     stat.classList.toggle("in-fullscreen", graphFullscreen);
@@ -11753,11 +12011,14 @@ function toggleGraphFullscreen(force) {
   }
   if (btn) btn.textContent = graphFullscreen ? "✕ 退出" : "⛶ 全屏";
   document.body.style.overflow = graphFullscreen ? "hidden" : "";
+  _applyGraphLandscapeClasses();
   if (graphFullscreen) {
     pushNavState({ tab: currentTabName, view: "graph-fullscreen" });
   }
   requestAnimationFrame(() => {
     resizeGraphCanvas();
+    renderGraphLegendPills();
+    renderGraphNodeCard();
     fitGraphToView();
   });
 }
@@ -11792,8 +12053,8 @@ function renderGraphLegendPills() {
   const showOrphan = document.getElementById("graphOptOrphan")?.checked !== false;
   const showArrows = document.getElementById("graphOptArrows")?.checked !== false;
 
-  stat.innerHTML = `
-    <span class="muted" style="font-size:11.5px; font-weight:700; margin-right:2px;">${graphNodes.length} 点 · ${graphEdges.length} 线</span>
+  const pillsHtml = `
+    <span class="muted" style="font-size:11.5px; font-weight:700; margin-right:2px; white-space:nowrap;">${graphNodes.length} 点 · ${graphEdges.length} 线</span>
     <button type="button" class="graph-legend-pill ${showConcept ? "" : "off"}" onclick="toggleGraphFilterPill('graphOptConcept')" aria-pressed="${showConcept}" title="点击隐藏或显示概念卡"><span class="graph-legend-dot" style="background:#8b5cf6;"></span>概念</button>
     <button type="button" class="graph-legend-pill ${showInsight ? "" : "off"}" onclick="toggleGraphFilterPill('graphOptInsight')" aria-pressed="${showInsight}" title="点击隐藏或显示观点卡"><span class="graph-legend-dot" style="background:#3b82f6;"></span>观点</button>
     <button type="button" class="graph-legend-pill ${showMoc ? "" : "off"}" onclick="toggleGraphFilterPill('graphOptMoc')" aria-pressed="${showMoc}" title="点击隐藏或显示主题索引"><span class="graph-legend-dot" style="background:#10b981;"></span>主题</button>
@@ -11802,6 +12063,12 @@ function renderGraphLegendPills() {
     <button type="button" class="graph-legend-pill ${showArrows ? "" : "off"}" onclick="toggleGraphFilterPill('graphOptArrows')" aria-pressed="${showArrows}" title="开关连线箭头">→</button>
     <button type="button" class="help-chip-btn" style="margin-left:auto;" onclick="openHelpGuide('graph')">ⓘ</button>
   `;
+  stat.innerHTML = pillsHtml;
+  const inlineLegend = document.getElementById("graphLandscapeInlineLegend");
+  if (inlineLegend) {
+    inlineLegend.innerHTML = pillsHtml;
+    inlineLegend.classList.toggle("hidden", !(graphFullscreen && graphLandscapeRotated));
+  }
 }
 
 function onGraphForceChange() {
@@ -11953,7 +12220,12 @@ function renderZettelGraph(relayout = false) {
     window.addEventListener("resize", () => {
       const sec = document.getElementById("vaultGraphSection");
       if (sec && !sec.classList.contains("hidden")) {
+        if (graphFullscreen && graphLandscapeMode && window.innerWidth > window.innerHeight) {
+          graphLandscapeRotated = false;
+        }
+        _applyGraphLandscapeClasses();
         resizeGraphCanvas();
+        renderGraphNodeCard();
         drawZettelGraph();
       }
     });
@@ -11963,6 +12235,13 @@ function renderZettelGraph(relayout = false) {
     graphPointerBound = true;
     const getLocalPos = (clientX, clientY) => {
       const rect = canvas.getBoundingClientRect();
+      // 当处于 iOS/不支持锁屏的 CSS 90° 旋转横屏模式时，将屏幕坐标精确逆映射回画布逻辑坐标
+      if (graphFullscreen && graphLandscapeRotated) {
+        return {
+          x: (clientY - rect.top) * (graphViewSize.w / Math.max(1, rect.height)),
+          y: (rect.right - clientX) * (graphViewSize.h / Math.max(1, rect.width))
+        };
+      }
       return { x: clientX - rect.left, y: clientY - rect.top };
     };
 
@@ -11980,6 +12259,7 @@ function renderZettelGraph(relayout = false) {
 
     canvas.addEventListener("mousedown", (e) => {
       if (Date.now() - graphLastTouchTime < 650) return;
+      if (graphCamAnimFrame) { cancelAnimationFrame(graphCamAnimFrame); graphCamAnimFrame = 0; }
       const p = getLocalPos(e.clientX, e.clientY);
       graphPointerDownScreen = p;
       graphDragMoved = false;
@@ -12044,6 +12324,7 @@ function renderZettelGraph(relayout = false) {
     // 移动端触摸交互（单指点选/双击/拖节点/拖画布 + 双指捏合缩放与无极旋转，文字始终为正）
     canvas.addEventListener("touchstart", (e) => {
       graphLastTouchTime = Date.now();
+      if (graphCamAnimFrame) { cancelAnimationFrame(graphCamAnimFrame); graphCamAnimFrame = 0; }
       if (e.touches.length === 2) {
         e.preventDefault();
         graphDraggingNode = null;

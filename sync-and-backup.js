@@ -429,8 +429,10 @@
       window.migrateZettelsToV24Compass(false);
     }
     ensureTimestampsAll();
+    applyPrefilledCatalog();
     syncVaultTagOptions();
     saveAll();
+    updateSummary();
     refreshAllCardViews();
     renderShelf();
     renderBooks();
@@ -655,6 +657,7 @@
     applyPrefilledCatalog();
     syncVaultTagOptions();
     saveAll();
+    updateSummary();
     refreshAllCardViews();
     renderShelf();
     renderBooks();
@@ -818,6 +821,9 @@
           } else {
             applyFullBackupObject(data, false);
           }
+        } catch (err) {
+          console.error("Backup restore failed:", err);
+          showToast(`⚠️ 导入备份时发生异常：${err && err.message ? err.message : "请重试"}`, 4200);
         } finally {
           if (typeof window.setAppLoadingOverlay === "function") window.setAppLoadingOverlay(false);
         }

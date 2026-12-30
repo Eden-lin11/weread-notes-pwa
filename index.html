@@ -344,6 +344,8 @@
         <div id="zettelSortBar" class="sort-bar" style="margin: 0;"></div>
       </div>
 
+      <div id="zettelFilterStrip" class="lit-chip-strip zettel-filter-strip" role="region" aria-label="永久卡类型筛选胶囊" tabindex="0"></div>
+
       <div id="zettelDraftsDrawer" class="hidden" style="margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: #fefce8; border: 1px solid #fde047;"></div>
       <div id="seedReminderBanner" class="v2-banner seed-warn hidden"></div>
 
@@ -405,6 +407,7 @@
           </div>
           <button type="button" class="graph-icon-btn" id="graphSettingsBtn" onclick="toggleGraphSettings()" title="显示与物理力场设置">⚙️</button>
           <button type="button" class="graph-icon-btn" id="graphThemeBtn" onclick="toggleGraphTheme()" title="切换深色/浅色图谱">☀️</button>
+          <button type="button" class="graph-icon-btn hidden" id="graphLandscapeBtn" onclick="toggleGraphLandscape()" title="切换横屏/竖屏查看图谱">📱 横屏</button>
           <button type="button" class="graph-icon-btn" id="graphFsBtn" onclick="toggleGraphFullscreen()" title="全屏显示图谱">⛶ 全屏</button>
         </div>
 
@@ -451,6 +454,13 @@
 
         <canvas id="zettelGraphCanvas"></canvas>
 
+        <!-- 纯画布发光星轨视觉溯源极简无字图标组（有 2 步以上轨迹时自动浮现） -->
+        <div id="graphTrailControls" class="graph-trail-controls hidden" role="group" aria-label="图谱轨迹溯源">
+          <button type="button" class="graph-zoom-btn graph-trail-btn" onclick="stepBackGraphTrail()" title="平滑飞回上一跳">↩</button>
+          <button type="button" class="graph-zoom-btn graph-trail-btn" onclick="fitGraphTrailToView()" title="框住整条光轨看全貌">🔭</button>
+          <button type="button" class="graph-zoom-btn graph-trail-btn subtle" onclick="clearGraphTrail()" title="清除当前光轨">✕</button>
+        </div>
+
         <div class="graph-zoom-controls">
           <button type="button" class="graph-zoom-btn" onclick="zoomGraphBy(1.28)" title="放大">＋</button>
           <button type="button" class="graph-zoom-btn" onclick="zoomGraphBy(0.78)" title="缩小">－</button>
@@ -461,6 +471,7 @@
         </div>
 
         <div id="graphNodeCard" class="graph-node-card hidden"></div>
+        <div id="graphLandscapeInlineLegend" class="graph-landscape-inline-legend hidden"></div>
       </div>
       <div class="graph-legend-pills" id="graphStatsText"></div>
     </div>
