@@ -1,3 +1,11 @@
+html {
+  background: #f5f6f8;
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 html, body {
   overscroll-behavior-y: none;
   touch-action: manipulation;
@@ -616,7 +624,7 @@ body.widget-mode {
   background: transparent;
 }
 .app-shell {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 body.widget-mode .app-shell {
   display: none !important;
@@ -8624,6 +8632,500 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   vertical-align: middle;
 }
 .manual-ui-btn.primary { background: #4f46e5; color: #fff; border-color: #4338ca; }
+
+/* ==================== v2.4.0-r5 手机端紧凑比例统一与零上下空隙（全机型安全区自适应） ==================== */
+@media (max-width: 640px) {
+  body {
+    margin: 0 !important;
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    box-sizing: border-box;
+    padding: 0 7px calc(52px + env(safe-area-inset-bottom, 0px)) !important;
+    font-size: 13px !important;
+    background: #f5f6f8;
+  }
+  .app-shell {
+    min-height: 100dvh;
+  }
+  .muted {
+    font-size: 11.5px;
+  }
+  button {
+    font-size: 12.5px;
+  }
+  input[type="text"], input[type="number"], input[type="password"], select, textarea {
+    font-size: 12.5px;
+    padding: 7px 9px;
+  }
+  .card,
+  #tabVault.vault-shell-card,
+  #tabReview.review-shell-card,
+  #shelfListView.shelf-shell-card,
+  #shelfDetailView .shelf-shell-card {
+    padding: 9px 9px 11px !important;
+    border-radius: 12px;
+    margin-bottom: 8px;
+  }
+
+  /* 顶栏无缝贴顶 + 自动承接刘海/状态栏安全区，消灭顶部空隙 */
+  .app-top-bar {
+    position: sticky;
+    top: 0;
+    height: auto !important;
+    min-height: 36px;
+    margin: 0 -7px 7px !important;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 8px 4px !important;
+    gap: 4px;
+    background: rgba(245, 246, 248, 0.96);
+    border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+    box-sizing: border-box;
+  }
+  .app-top-left {
+    flex: 1;
+    min-width: 0;
+    gap: 4px;
+  }
+  .app-top-title {
+    font-size: clamp(12.5px, 3.6vw, 14px) !important;
+  }
+  .subtle-help-btn {
+    width: 19px;
+    height: 19px;
+    font-size: 10px;
+  }
+  .app-top-bar > .row {
+    gap: 4px !important;
+    flex-wrap: nowrap;
+  }
+  .app-top-pill-btn {
+    height: 25px !important;
+    padding: 0 clamp(5.5px, 1.8vw, 7.5px) !important;
+    font-size: clamp(10px, 2.85vw, 11px) !important;
+    gap: 2px;
+  }
+
+  /* 底栏轻薄无缝贴底 + max() 避免手势条与内边距双重叠加造成底部白边 */
+  .tabs {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: 100%;
+    gap: 3px;
+    padding: 3px 6px max(3px, env(safe-area-inset-bottom, 0px)) !important;
+    background: rgba(255, 255, 255, 0.97);
+    box-sizing: border-box;
+  }
+  .tab {
+    padding: 4px 2px !important;
+    border-radius: 8px;
+    font-size: clamp(10px, 2.75vw, 11px) !important;
+    gap: 1px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .tab .tab-ico {
+    font-size: 15px !important;
+    line-height: 1.05;
+  }
+  .quick-fab {
+    right: 10px;
+    bottom: calc(50px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 7px 11px !important;
+    font-size: 11.5px !important;
+  }
+  .back-top-btn {
+    top: calc(42px + env(safe-area-inset-top, 0px));
+    right: 8px;
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+  .app-update-banner,
+  .douban-result-popup {
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* 卢曼卡片盒：概览单行不折行 + 4 板块绝不截断 + 单行紧凑看板 */
+  .vault-overview-bar {
+    gap: 5px;
+    margin-bottom: 7px;
+  }
+  .vault-overview-count {
+    font-size: clamp(10px, 2.8vw, 11.5px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .vault-subtle-btn {
+    min-height: 24px;
+    padding: 2px 8px;
+    font-size: clamp(10px, 2.75vw, 11px);
+    gap: 3px;
+  }
+  #tabVault .vault-mode-tabs {
+    gap: 3px;
+    padding: 3px;
+    margin: 0 0 9px;
+    border-radius: 11px;
+  }
+  #tabVault .vault-mode-btn {
+    padding: 5px 2px;
+    min-height: 41px;
+    border-radius: 8px;
+    gap: 2px;
+    font-size: clamp(10px, 2.8vw, 11.5px);
+  }
+  #tabVault .vault-mode-ico {
+    font-size: 15px;
+  }
+  #tabVault .vault-mode-cnt {
+    font-size: clamp(9.5px, 2.5vw, 10.5px);
+  }
+  #weeklyPipelineBar.pipeline-bar {
+    margin-bottom: 8px;
+  }
+  .vault-kpi-head {
+    margin-bottom: 4px;
+    gap: 6px;
+  }
+  .vault-kpi-title {
+    font-size: 10.5px;
+  }
+  .vault-kpi-draft-btn {
+    min-height: 22px;
+    padding: 2px 7px;
+    font-size: 10px;
+  }
+  #weeklyPipelineBar .vault-kpi-strip,
+  #reviewPoolKpiStrip .vault-kpi-strip {
+    gap: 5px;
+    padding: 1px 12px 3px 1px;
+  }
+  #weeklyPipelineBar .vault-kpi-card,
+  #reviewPoolKpiStrip .vault-kpi-card {
+    min-width: 64px !important;
+    padding: 5px 7px !important;
+    border-radius: 9px;
+    gap: 1px;
+  }
+  .vault-kpi-dot {
+    width: 5.5px;
+    height: 5.5px;
+  }
+  .vault-kpi-num {
+    font-size: 13px;
+  }
+  .vault-kpi-label {
+    font-size: 10.5px;
+  }
+  .vault-kpi-sub {
+    font-size: 9.5px;
+  }
+  #shelfKpiStrip .vault-kpi-strip {
+    gap: 4px;
+  }
+  #shelfKpiStrip .vault-kpi-card {
+    padding: 5px 5px !important;
+    border-radius: 9px;
+  }
+  #shelfKpiStrip .vault-kpi-label {
+    font-size: 10.5px;
+  }
+  #shelfKpiStrip .vault-kpi-sub {
+    font-size: 9.5px;
+  }
+
+  /* 全站工具栏（搜索 / 排序 / 新建 / 换一组）紧凑尺度 */
+  .vault-c-toolbar,
+  .review-toolbar,
+  .shelf-toolbar {
+    gap: 5px;
+    margin-bottom: 7px;
+  }
+  .vault-c-search-wrap,
+  .review-search-wrap {
+    min-height: 32px;
+    padding: 0 8px;
+    border-radius: 9px;
+    gap: 4px;
+  }
+  .vault-c-search-wrap input,
+  .review-search-wrap input {
+    padding: 5px 0 !important;
+    font-size: 11.5px !important;
+  }
+  .vault-c-tool-btn,
+  .vault-c-add-btn,
+  .review-shuffle-btn {
+    min-height: 32px;
+    padding: 0 9px;
+    border-radius: 9px;
+    font-size: 11.5px;
+  }
+  .sort-trigger-btn {
+    padding: 0 7px 0 4px;
+    gap: 4px;
+  }
+  .sort-trigger-ico-wrap {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+  }
+  .sort-trigger-ico {
+    width: 11px;
+    height: 11px;
+  }
+  .sort-trigger-lbl {
+    font-size: 11px;
+  }
+  .sort-trigger-dir {
+    min-width: 14px;
+    height: 14px;
+    font-size: 10px;
+  }
+
+  /* 筛选胶囊、永久卡列表、MOC 与书摘卡片紧凑同步 */
+  .lit-chip-strip {
+    gap: 4px;
+    margin: 2px 0 7px;
+  }
+  .zettel-filter-strip {
+    margin: 2px 0 6px !important;
+  }
+  .lit-chip,
+  .zettel-filter-strip .lit-chip {
+    min-height: 25px !important;
+    padding: 2px 8px !important;
+    font-size: 10.5px !important;
+    border-radius: 8px !important;
+  }
+  .vault-outline-head {
+    font-size: 10.5px;
+    margin: 1px 2px 5px;
+  }
+  .zettel-outline-list {
+    border-radius: 11px;
+  }
+  .zettel-card.outline-row {
+    padding: 9px 10px;
+  }
+  .outline-row-inner {
+    gap: 7px;
+  }
+  .outline-code-col .zettel-code-badge,
+  .zettel-code-badge {
+    font-size: 10.5px;
+    padding: 1.5px 5.5px;
+    border-radius: 5px;
+  }
+  .outline-title-line .card-full-title,
+  .card-full-title {
+    font-size: 13px;
+    line-height: 1.38;
+  }
+  .outline-preview {
+    font-size: 11.5px;
+    line-height: 1.45;
+    margin-top: 2px;
+  }
+  .outline-meta-line {
+    font-size: 10.5px;
+    margin-top: 4px;
+    gap: 4px;
+  }
+  .zettel-link-pill,
+  .compass-badge,
+  .zettel-concept-badge,
+  .linked-status-pill {
+    font-size: 10px;
+    padding: 1.5px 6px;
+  }
+  .outline-act-primary,
+  .outline-act-secondary,
+  .outline-act-danger {
+    min-height: 30px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+  .moc-outline-item {
+    border-radius: 11px;
+    margin-bottom: 6px;
+  }
+  .moc-outline-head-btn {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .moc-outline-title {
+    font-size: 13px;
+  }
+  .moc-outline-count {
+    font-size: 10px;
+    padding: 1.5px 6px;
+  }
+  .moc-outline-desc {
+    font-size: 11.5px;
+  }
+  #tabVault .organized-item {
+    padding: 10px;
+    border-radius: 11px;
+    margin-bottom: 7px;
+  }
+
+  /* 随机回顾与书架/年度/单书详情页比例同步 */
+  #tabReview .review-mode-bar,
+  .shelf-mode-bar {
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+  #tabReview .review-mode-pills,
+  .shelf-mode-pills {
+    padding: 3px;
+    border-radius: 10px;
+    gap: 3px;
+  }
+  #tabReview .review-mode-pill,
+  .shelf-mode-pill {
+    padding: 4px 9px !important;
+    min-height: 28px !important;
+    font-size: 11.5px !important;
+    border-radius: 7px;
+  }
+  .review-habit-pill {
+    min-height: 26px;
+    padding: 3px 7px !important;
+    font-size: 10.5px !important;
+  }
+  .review-status-strip,
+  .shelf-overview-row {
+    font-size: 11px;
+    margin-bottom: 6px;
+  }
+  .review-nav-btn {
+    min-height: 30px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+  }
+  #tabReview .note-slide {
+    padding: 11px;
+    border-radius: 12px;
+  }
+  #tabReview .quote-box,
+  .detail-note-card .quote-box,
+  .quote-box {
+    padding: 9px 11px;
+    font-size: 13px;
+    line-height: 1.65;
+    margin: 7px 0;
+  }
+  #tabReview .thought-box,
+  .detail-note-card .thought-box,
+  .thought-box {
+    padding: 7px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    margin-bottom: 7px;
+  }
+  #tabReview .review-tags-row .tag-btn {
+    min-height: 28px;
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+  .review-act-primary,
+  .review-act-secondary,
+  .review-act-danger {
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+  }
+  .annual-year-strip {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .annual-year-pill {
+    min-height: 27px;
+    padding: 3px 10px;
+    font-size: 11px;
+  }
+  .annual-summary-grid {
+    gap: 6px;
+    margin-bottom: 9px;
+  }
+  .annual-stat-card {
+    padding: 7px 9px !important;
+    border-radius: 10px;
+  }
+  .annual-stat-k {
+    font-size: 10.5px;
+  }
+  .annual-stat-v {
+    font-size: 14.5px !important;
+  }
+  .annual-stat-sub {
+    font-size: 10px;
+  }
+  #tabShelf .shelf-card {
+    padding: 10px !important;
+    border-radius: 11px;
+  }
+  .shelf-book-title {
+    font-size: 13px;
+  }
+  .shelf-book-meta,
+  .shelf-book-foot {
+    font-size: 10.5px;
+  }
+  .book-my-score-btn,
+  .book-douban-chip,
+  .book-douban-lookup-btn {
+    min-height: 24px;
+    padding: 2px 7px !important;
+    font-size: 10.5px !important;
+  }
+  .book-weread-btn {
+    min-height: 26px;
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+  .detail-stat-tile {
+    padding: 7px 8px !important;
+    border-radius: 10px;
+  }
+  .detail-stat-v {
+    font-size: 13px;
+  }
+  .detail-note-card {
+    padding: 10px;
+    border-radius: 11px;
+    margin-bottom: 8px;
+  }
+  .modal-card {
+    padding: 12px 11px !important;
+    border-radius: 14px;
+  }
+}
+
+/* 极窄屏（≤ 360px）再做微兜底，确保绝不截断折行 */
+@media (max-width: 360px) {
+  .card,
+  #tabVault.vault-shell-card,
+  #tabReview.review-shell-card,
+  #shelfListView.shelf-shell-card,
+  #shelfDetailView .shelf-shell-card {
+    padding: 8px 7px 10px !important;
+  }
+  .app-top-pill-btn {
+    padding: 0 5px !important;
+    font-size: 10px !important;
+  }
+  #tabVault .vault-mode-btn {
+    font-size: 9.8px;
+  }
+  #weeklyPipelineBar .vault-kpi-card,
+  #reviewPoolKpiStrip .vault-kpi-card {
+    min-width: 60px !important;
+    padding: 4.5px 6px !important;
+  }
+}
 
 
 
