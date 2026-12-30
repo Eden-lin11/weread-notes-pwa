@@ -745,8 +745,12 @@
       `;
     }
 
+    const isEmptyLocal = curB === 0 && curN === 0 && curZ === 0 && curM === 0;
     if (warnEl) {
-      if (keepLocalZettelsDefault) {
+      if (isEmptyLocal) {
+        warnEl.classList.remove("hidden");
+        warnEl.innerHTML = `💡 <b>首次导入确认</b>：核对上方即将导入的书籍、书摘、永久卡与主题索引数量，点击确认后即刻完成恢复（大文件可能需要几秒钟解析，请勿关闭页面）。`;
+      } else if (keepLocalZettelsDefault) {
         warnEl.classList.remove("hidden");
         warnEl.innerHTML = `⚠️ <b>旧版备份提醒</b>：该备份不含永久卡，而当前本地已有 <b>${curZ}</b> 张永久卡。建议选择「🔀 智能增量合并」或「覆盖书摘并保留本地永久卡」。`;
       } else if (isSnapshot) {
@@ -759,7 +763,12 @@
     }
 
     if (actionsEl) {
-      if (isSnapshot) {
+      if (isEmptyLocal) {
+        actionsEl.innerHTML = `
+          <button type="button" class="ghost" onclick="closeBackupRestoreModal()">取消</button>
+          <button type="button" onclick="confirmBackupRestoreAction('overwrite')">📥 确认导入此备份</button>
+        `;
+      } else if (isSnapshot) {
         actionsEl.innerHTML = `
           <button type="button" class="ghost" onclick="closeBackupRestoreModal()">取消</button>
           <button type="button" class="secondary" onclick="confirmBackupRestoreAction('merge')">🔀 仅增量合并</button>
@@ -796,13 +805,24 @@
     const data = _pendingRestorePayload;
     closeBackupRestoreModal();
     if (!data) return;
-    if (mode === "merge") {
-      mergeFullBackupObject(data);
-    } else if (mode === "overwrite_keep_zettels") {
-      applyFullBackupObject(data, true);
-    } else {
-      applyFullBackupObject(data, false);
+    if (typeof window.setAppLoadingOverlay === "function") {
+      window.setAppLoadingOverlay(true, mode === "merge" ? "正在智能合并备份数据，请稍候…" : "正在导入备份数据，请稍候…");
     }
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        try {
+          if (mode === "merge") {
+            mergeFullBackupObject(data);
+          } else if (mode === "overwrite_keep_zettels") {
+            applyFullBackupObject(data, true);
+          } else {
+            applyFullBackupObject(data, false);
+          }
+        } finally {
+          if (typeof window.setAppLoadingOverlay === "function") window.setAppLoadingOverlay(false);
+        }
+      }, 30);
+    });
   }
 
   function restoreJsonBackupWithConfirm(data, sourceLabel = "", opts = {}) {
@@ -811,13 +831,7 @@
       return false;
     }
 
-    const hasLocalData = books.length > 0 || notes.length > 0 || zettelCards.length > 0 || mocCards.length > 0;
     const backupZCount = Array.isArray(data.zettelCards) ? data.zettelCards.length : 0;
-
-    if (!hasLocalData) {
-      applyFullBackupObject(data, false);
-      return true;
-    }
 
     _pendingRestorePayload = data;
     _pendingRestoreMeta = {

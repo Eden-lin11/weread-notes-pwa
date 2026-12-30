@@ -346,7 +346,6 @@
 
       <div id="zettelDraftsDrawer" class="hidden" style="margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: #fefce8; border: 1px solid #fde047;"></div>
       <div id="seedReminderBanner" class="v2-banner seed-warn hidden"></div>
-      <div id="mocEmergenceBanner" class="v2-banner moc-emerge hidden"></div>
 
       <div id="zettelActiveFilterBanner" class="vault-active-filter-bar hidden">
         <span id="zettelActiveFilterText"></span>
@@ -377,9 +376,11 @@
           <button type="button" class="help-chip-btn" onclick="openHelpGuide('moc')">ⓘ 索引怎么用</button>
         </div>
       </div>
+      <div id="mocEmergenceBanner" class="v2-banner moc-emerge moc-emerge-compact hidden"></div>
       <div class="vault-outline-head">
         <span>点主题展开脉络 · 双击直达编排</span>
-        <div class="row" style="gap: 4px; flex-shrink: 0;">
+        <div class="row" style="gap: 6px; flex-shrink: 0;">
+          <button type="button" class="vault-outline-link-btn hidden" id="mocShowEmergeBtn" onclick="toggleMocEmergenceHidden(false)">✨ 显示主题涌现</button>
           <button type="button" class="vault-outline-link-btn" id="mocFoldAllBtn" onclick="toggleFoldAllMocs()">展开全部</button>
         </div>
       </div>
@@ -389,12 +390,19 @@
     <div id="vaultGraphSection" class="hidden">
       <div id="graphCanvasWrap" class="graph-canvas-wrap">
         <div class="graph-top-bar">
-          <div class="graph-search-box">
-            <span style="font-size: 12px; opacity: 0.75;">🔍</span>
-            <input type="text" id="graphSearchInput" placeholder="搜索节点标题或编号..." oninput="onGraphSearchInput()" />
-            <button type="button" id="graphSearchLocateBtn" class="hidden" onclick="locateGraphSearchMatch()" style="padding: 2px 7px; font-size: 11px; border-radius: 999px; background: #f59e0b; color: #fff; border: none; flex-shrink: 0;">定位</button>
+          <div class="graph-search-wrap">
+            <div class="graph-search-box">
+              <span style="font-size: 12px; opacity: 0.75; flex-shrink: 0;">🔍</span>
+              <input type="text" id="graphSearchInput" placeholder="搜索节点标题或编号..." oninput="onGraphSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();stepGraphSearchMatch(1);}" />
+              <div id="graphSearchStepper" class="graph-search-stepper hidden">
+                <button type="button" id="graphSearchCountBtn" class="graph-search-count-btn" onclick="toggleGraphSearchDropdown()" title="点击查看全部匹配节点概览">1/1</button>
+                <button type="button" class="graph-search-step-btn" onclick="stepGraphSearchMatch(-1)" title="上一个匹配" aria-label="上一个匹配">‹</button>
+                <button type="button" class="graph-search-step-btn" onclick="stepGraphSearchMatch(1)" title="下一个匹配" aria-label="下一个匹配">›</button>
+              </div>
+              <button type="button" id="graphSearchClearBtn" class="graph-search-clear-btn hidden" onclick="clearGraphSearch()" title="清空搜索" aria-label="清空搜索">✕</button>
+            </div>
+            <div id="graphSearchDropdown" class="graph-search-dropdown hidden"></div>
           </div>
-          <div style="flex: 1;"></div>
           <button type="button" class="graph-icon-btn" id="graphSettingsBtn" onclick="toggleGraphSettings()" title="显示与物理力场设置">⚙️</button>
           <button type="button" class="graph-icon-btn" id="graphThemeBtn" onclick="toggleGraphTheme()" title="切换深色/浅色图谱">☀️</button>
           <button type="button" class="graph-icon-btn" id="graphFsBtn" onclick="toggleGraphFullscreen()" title="全屏显示图谱">⛶ 全屏</button>
@@ -410,6 +418,12 @@
           <div style="font-weight: 700; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;">
             <span>⚙️ 图谱显示与力场</span>
             <button type="button" onclick="toggleGraphSettings(false)" style="background: transparent; border: none; color: inherit; font-size: 14px; padding: 0 4px;">✕</button>
+          </div>
+          <div class="graph-setting-row">
+            <label><input type="checkbox" id="graphOptConcept" checked onchange="onGraphOptionChange()" /> 📘 概念卡</label>
+          </div>
+          <div class="graph-setting-row">
+            <label><input type="checkbox" id="graphOptInsight" checked onchange="onGraphOptionChange()" /> 💡 观点卡</label>
           </div>
           <div class="graph-setting-row">
             <label><input type="checkbox" id="graphOptMoc" checked onchange="onGraphOptionChange()" /> 主题索引 (MOC)</label>
@@ -674,7 +688,7 @@
         <div class="settings-section" style="margin-bottom: 0;">
           <div class="settings-section-title">🛠️ 常用管理与帮助</div>
           <div class="settings-tool-grid">
-            <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openTrashModal()">🗑️ 回收站 <span id="trashBadgeCount"></span></button>
+            <button type="button" class="settings-tool-tile" onclick="openTrashModal()">🗑️ 回收站 <span id="trashBadgeCount"></span></button>
             <button type="button" class="settings-tool-tile" onclick="openTagManagerModal()">🏷️ 标签管理</button>
             <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openHelpGuide('workflow')">📖 完整使用手册</button>
             <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openChangelogModal()">📋 更新日志</button>
@@ -1404,7 +1418,7 @@
   </div>
 
   <!-- 垃圾篓 / 回收站弹窗（收纳已弃读、已删除的书籍与笔记，支持随时恢复） -->
-  <div id="trashModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeTrashModal()">
+  <div id="trashModal" class="modal-backdrop hidden" style="z-index: 925;" onclick="if(event.target===this) closeTrashModal()">
     <div class="modal-card" style="max-width: 560px;">
       <div class="between" style="margin-bottom: 10px;">
         <div>
@@ -1640,6 +1654,12 @@
     </div>
   </div>
 
+  <div id="appLoadingOverlay" class="app-loading-overlay hidden" role="status" aria-live="polite">
+    <div class="app-loading-card">
+      <div class="app-loading-spinner" aria-hidden="true"></div>
+      <div id="appLoadingText" class="app-loading-text">正在处理数据，请稍候…</div>
+    </div>
+  </div>
   <div id="toastBar" class="toast-bar hidden"></div>
 
   <script src="./app.js"></script>
