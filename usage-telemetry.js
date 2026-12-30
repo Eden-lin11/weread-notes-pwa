@@ -54,6 +54,7 @@
     { key: "zettel.save_seed", group: "🧬 建卡与双链", name: "暂存 / 衍生雏形卡", desc: "保存为雏形或顺手记下一张雏形" },
     { key: "zettel.compass_pick", group: "🧬 建卡与双链", name: "选东西南北罗盘方位", desc: "在编辑器中点选 ⬆️溯源/⬇️延伸/⬅️类比/➡️碰撞" },
     { key: "zettel.ai_link", group: "🧬 建卡与双链", name: "本地 AI 语义双链", desc: "在编辑器中使用语义推荐建立双链" },
+    { key: "zettel.cloud_ai", group: "🧬 建卡与双链", name: "私人云端 AI 匹配", desc: "点击触发 Cloudflare Workers AI 语义匹配与方位推荐" },
     { key: "attach.open", group: "🧬 建卡与双链", name: "打开「挂入已有卡」", desc: "从书摘点挂入已有永久卡" },
     { key: "attach.confirm", group: "🧬 建卡与双链", name: "完成书摘挂入", desc: "确认将书摘挂入目标永久卡" },
     { key: "moc.open_editor", group: "🧬 建卡与双链", name: "打开主题索引编辑器", desc: "新建、编辑或一键涌现主题索引" },
@@ -222,6 +223,7 @@
     if (oc.includes("openZettelModal(")) return "zettel.open_editor";
     if (oc.includes("toggleDraftCompassDir(") || oc.includes("setSpawnSeedDir(")) return "zettel.compass_pick";
     if (oc.includes("addSemanticRecLink(") || oc.includes("toggleLocalAiSemantic") || oc.includes("toggleLocalAiEnabled")) return "zettel.ai_link";
+    if (oc.includes("triggerCloudAiFor")) return "zettel.cloud_ai";
     if (oc.includes("openAttachZettelModal(") || oc.includes("attachZettelFromNoteEdit")) return "attach.open";
     if (oc.includes("confirmAttachNoteToZettel(") || oc.includes("quickAttachNoteToExistingZettel")) return "attach.confirm";
     if (oc.includes("openMocModal(") || oc.includes("createMocFromSuggestedTag")) return "moc.open_editor";

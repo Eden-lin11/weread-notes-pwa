@@ -1,11 +1,15 @@
 name = "weread-notes-pwa"
-compatibility_date = "2026-01-01"
+compatibility_date = "2026-12-31"
 pages_build_output_dir = "."
 
 [vars]
 GITHUB_REPO = "Eden-lin11/weread-notes-feedback"
 
-# 用户反馈暂存 KV（已创建并绑定真实 ID）
+# 用户反馈与云端 AI 防爆破/日限额复用 KV
 [[kv_namespaces]]
 binding = "FEEDBACK_KV"
 id = "ef4ba78c530847eea9490e29d5d30b53"
+
+# Cloudflare Workers AI 绑定（仅配合 Secret 环境变量 AI_ACCESS_KEY 供管理员本人按需点击使用）
+[ai]
+binding = "AI"

@@ -653,6 +653,25 @@
           <div class="muted" id="deletedSummary" style="margin-top: 4px; font-size: 12px;"></div>
         </div>
 
+        <div id="cloudAiSettingsSection" class="settings-section" style="padding: 10px 12px;">
+          <details id="cloudAiSettingsDetails">
+            <summary class="between" style="cursor: pointer; list-style: none; gap: 8px;">
+              <span style="font-size: 13px; font-weight: 700; color: #0f172a;">☁️ 私人云端 AI（Cloudflare Workers AI · 仅本人）</span>
+              <span id="cloudAiStatusBadge" class="ai-status-pill off">未解锁</span>
+            </summary>
+            <div id="cloudAiStatusDetail" class="muted" style="font-size: 11.5px; margin-top: 7px; line-height: 1.55;">
+              公开访客默认看不到任何云端 AI 按钮。仅本人在 Cloudflare Pages 配置 AI_ACCESS_KEY 并在此填一次口令后，才解锁按需点击推理。
+            </div>
+            <div class="row" style="gap: 6px; margin-top: 8px; flex-wrap: nowrap;">
+              <input type="password" id="cloudAiAccessKeyInput" autocomplete="off" placeholder="输入你的专属口令 AI_ACCESS_KEY" style="flex: 1; min-width: 0; font-size: 12.5px; padding: 6px 9px;" />
+            </div>
+            <div class="row" style="gap: 6px; margin-top: 7px; flex-wrap: wrap;">
+              <button type="button" id="cloudAiSaveTestBtn" class="secondary" style="padding: 5px 11px; font-size: 12px;" onclick="saveAndTestCloudAiKey()">🔐 保存并验证连接</button>
+              <button type="button" id="cloudAiClearBtn" class="ghost hidden" style="padding: 5px 10px; font-size: 12px; color: #dc2626;" onclick="clearCloudAiKey()">清除口令</button>
+            </div>
+          </details>
+        </div>
+
         <div id="localAiSettingsSection" class="settings-section ai-sem-settings-card">
           <div class="between" style="gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
             <div class="settings-section-title" style="margin: 0;">🧠 本地 AI 智能双链（断网可用 · 0 费用）</div>
@@ -1175,6 +1194,7 @@
         <div class="row" style="gap: 6px; margin-bottom: 6px;" id="zettelSelectedLinks"></div>
         <input type="text" id="zettelLinkSearch" placeholder="🔍 搜索永久卡/概念卡/书摘建立双链（点选方位即可标清关系）..." oninput="renderZettelLinkSearch()" />
         <div id="zettelLinkResults" class="zettel-link-results hidden"></div>
+        <div id="zettelEditorCloudAiBox" class="cloud-ai-panel hidden"></div>
         <div id="zettelEditorSemanticBox" class="ai-sem-editor-box hidden"></div>
         <div id="zettelEditorUnlinkedBox" class="zettel-unlinked-box hidden"></div>
         <div id="zettelEditorBacklinksBox" class="zettel-editor-backlinks hidden"></div>
@@ -1237,6 +1257,7 @@
           <button type="button" class="ghost" style="padding: 4px 9px; font-size: 12px;" onclick="closeZettelRecModal()">关闭</button>
         </div>
       </div>
+      <div id="zettelRecCloudAiBar" class="cloud-ai-panel hidden" style="margin-bottom: 8px;"></div>
       <div class="muted" id="zettelNoteRecTitle" style="font-size: 12px; margin-bottom: 8px;"></div>
       <div id="zettelNoteRecList" class="zettel-rec-scroll-body"></div>
     </div>
@@ -1378,6 +1399,7 @@
       <div class="form-group" style="margin-bottom: 8px;">
         <input type="text" id="attachNoteComment" placeholder="可选：补一句具体理由（存为来源关联理由，绝不污染原卡正文）..." />
       </div>
+      <div id="attachCloudAiBar" class="cloud-ai-panel hidden" style="margin-bottom: 8px;"></div>
       <div class="form-group" style="margin-bottom: 8px;">
         <input type="text" id="attachZettelSearch" placeholder="🔍 搜索永久卡编号、标题或标签..." oninput="renderAttachZettelList()" />
       </div>
@@ -1707,6 +1729,7 @@
   <script src="./manual.js"></script>
   <script src="./annual-report.js"></script>
   <script src="./ai-semantic.js"></script>
+  <script src="./cloud-ai.js"></script>
   <script src="./sync-and-backup.js"></script>
   <script src="./usage-telemetry.js"></script>
   <script src="./feedback.js"></script>

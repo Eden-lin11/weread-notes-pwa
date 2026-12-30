@@ -822,7 +822,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261230-r9";
+const APP_BUILD = "20261231-r10";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -1872,6 +1872,7 @@ function openSettingsModal(initialTab = "") {
   if (typeof updateSummary === "function") updateSummary();
   if (typeof syncDevModeSettingsUI === "function") syncDevModeSettingsUI();
   if (typeof refreshLocalAiSettingsUI === "function") refreshLocalAiSettingsUI();
+  if (typeof refreshCloudAiSettingsUI === "function") refreshCloudAiSettingsUI();
   switchSettingsTab(initialTab || currentSettingsTab || "sync");
   document.getElementById("settingsModal")?.classList.remove("hidden");
   pushNavState({ tab: currentTabName, view: "modal-settings" });
@@ -7376,10 +7377,12 @@ function scoreZettelsForZettelDraft() {
   return scored.slice(0, 20);
 }
 
-function addRecZettelAsLink(encodedId) {
+function addRecZettelAsLink(encodedId, encodedReason = "") {
   const id = decodeURIComponent(encodedId);
+  const reason = encodedReason ? decodeURIComponent(encodedReason) : "";
   if (!draftZettelLinks.includes(id)) {
     draftZettelLinks.push(id);
+    if (reason && !draftZettelLinkReasons[id]) draftZettelLinkReasons[id] = reason;
     renderZettelSelectedLinks();
     renderZettelNoteRecommendations();
     showToast("已建立永久卡双链 🔗");
@@ -7609,13 +7612,17 @@ function scoreNotesForZettelDraft() {
   return scored.slice(0, 36);
 }
 
-function addRecNoteAsLink(encodedId) {
+function addRecNoteAsLink(encodedId, encodedReason = "") {
   const id = decodeURIComponent(encodedId);
+  const reason = encodedReason ? decodeURIComponent(encodedReason) : "";
   if (!draftZettelSourceNoteIds.includes(id)) {
     draftZettelSourceNoteIds.push(id);
   }
   if (!draftZettelLinks.includes(id)) {
     draftZettelLinks.push(id);
+  }
+  if (reason && !draftZettelLinkReasons[id]) {
+    draftZettelLinkReasons[id] = reason;
   }
   renderZettelSourcePreview();
   renderZettelSelectedLinks();
@@ -7651,6 +7658,7 @@ function insertRecNoteInspiration(encodedId) {
 }
 
 function renderZettelNoteRecommendations() {
+  if (typeof renderCloudAiRecBar === "function") renderCloudAiRecBar();
   const listEl = document.getElementById("zettelNoteRecList");
   const titleEl = document.getElementById("zettelNoteRecTitle");
   const triggerBtn = document.getElementById("openZettelRecModalBtn");
@@ -10800,6 +10808,7 @@ function addUnlinkedToZettelDraft(encodedTargetId, encodedReasonHint = "") {
 }
 
 function renderZettelEditorBacklinksAndUnlinked() {
+  if (typeof renderCloudAiEditorBar === "function") renderCloudAiEditorBar();
   if (typeof renderEditorSemanticPanel === "function") renderEditorSemanticPanel();
   const unlinkedBox = document.getElementById("zettelEditorUnlinkedBox");
   const backlinksBox = document.getElementById("zettelEditorBacklinksBox");
@@ -11594,6 +11603,11 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
         </div>
       </div>
     `;
+  }
+
+  if (item.type === "zettel" && typeof getCloudAiDeckSectionHtml === "function") {
+    const curZettelObj = zettelCards.find((x) => x.id === item.id);
+    if (curZettelObj) downstreamHtml += getCloudAiDeckSectionHtml(curZettelObj, paneIdx);
   }
 
   let metaHtml = "";
@@ -13185,6 +13199,7 @@ function openAttachZettelModal(encodedNoteId) {
     btn.classList.toggle("active", btn.dataset.rel === attachNoteSelectedRel);
   });
   renderAttachZettelList();
+  if (typeof renderCloudAiAttachBar === "function") renderCloudAiAttachBar();
   document.getElementById("attachZettelModal").classList.remove("hidden");
   pushNavState({ tab: currentTabName, view: "modal-attach-zettel" });
 }
