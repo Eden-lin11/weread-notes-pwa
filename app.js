@@ -534,7 +534,7 @@ function renderWeeklyPipeline() {
   const isLitPending = typeof currentVaultMode !== "undefined" && currentVaultMode === "lit" && document.getElementById("vaultTagFilter")?.value === "PENDING_CONVERT";
 
   const items = [
-    { key: "all", label: "全部卡片", sub: `📘${conceptCnt} 概念 · 💡${insightCnt} 观点`, count: totalCnt, dot: "#2563eb", active: isZettel && curFilter === "all" },
+    { key: "all", label: "全部卡片", sub: `📘${conceptCnt} 概念 · 💡${insightCnt} 观点`, count: totalCnt, dot: "#2563eb", active: isZettel && (curFilter === "all" || curFilter === "insight" || curFilter === "concept") },
     { key: "seeds", label: "雏形待完善", sub: seedCnt > 0 ? "需补充" : "已清零", count: seedCnt, dot: "#f59e0b", active: isZettel && curFilter === "seed" },
     { key: "orphan", label: "孤立未连", sub: orphanCnt > 0 ? "补双链" : "已清零", count: orphanCnt, dot: "#e11d48", active: isZettel && curFilter === "orphan" },
     { key: "unindexed", label: "未归主题", sub: unindexedCnt > 0 ? "待归类" : "已清零", count: unindexedCnt, dot: "#0d9488", active: isZettel && curFilter === "unindexed" },
@@ -822,7 +822,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261230-r7";
+const APP_BUILD = "20261230-r8";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -8479,15 +8479,18 @@ function renderZettelBox() {
 
   const filterStrip = document.getElementById("zettelFilterStrip");
   if (filterStrip) {
-    const filters = [
-      { id: "all", label: `全部 ${zettelCards.length}` },
-      { id: "insight", label: `💡 观点卡 ${insightCnt}` },
-      { id: "concept", label: `📘 概念卡 ${conceptCnt}` },
-      { id: "seed", label: `🌱 雏形卡 ${seedCnt}` },
-      { id: "orphan", label: `🏝️ 孤立卡 ${orphanCnt}` },
-      { id: "unindexed", label: `📂 未归主题 ${unindexedCnt}` }
-    ];
-    filterStrip.innerHTML = filters.map((f) => `<button type="button" class="lit-chip ${curFilter === f.id ? "active" : ""}" onclick="setZettelFilter('${f.id}')">${f.label}</button>`).join("");
+    const showTypeChips = curFilter === "all" || curFilter === "insight" || curFilter === "concept";
+    filterStrip.classList.toggle("hidden", !showTypeChips);
+    if (showTypeChips) {
+      const filters = [
+        { id: "all", label: `全部 ${zettelCards.length}` },
+        { id: "insight", label: `💡 观点卡 ${insightCnt}` },
+        { id: "concept", label: `📘 概念卡 ${conceptCnt}` }
+      ];
+      filterStrip.innerHTML = filters.map((f) => `<button type="button" class="lit-chip ${curFilter === f.id ? "active" : ""}" onclick="setZettelFilter('${f.id}')">${f.label}</button>`).join("");
+    } else {
+      filterStrip.replaceChildren();
+    }
   }
   renderSortBar("zettelSortBar", "zettel", [
     { field: "code", label: "编号", defaultDir: "asc" },
