@@ -1,5 +1,5 @@
 html {
-  background: #f5f6f8;
+  background: linear-gradient(to bottom, #f5f6f8 0%, #f5f6f8 50%, #ffffff 50%, #ffffff 100%);
   margin: 0;
   padding: 0;
   min-height: 100%;
@@ -8633,7 +8633,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
 }
 .manual-ui-btn.primary { background: #4f46e5; color: #fff; border-color: #4338ca; }
 
-/* ==================== v2.4.0-r5 手机端紧凑比例统一与零上下空隙（全机型安全区自适应） ==================== */
+/* ==================== v2.4.0-r7 参考 v2.3 字体阶梯全站精确缩放（≈0.85×）+ 顶部融合与底部纯白无缝贴底 ==================== */
 @media (max-width: 640px) {
   body {
     margin: 0 !important;
@@ -8642,35 +8642,65 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     min-height: 100dvh;
     min-height: -webkit-fill-available;
     box-sizing: border-box;
-    padding: 0 7px calc(48px + min(4px, env(safe-area-inset-bottom, 0px))) !important;
-    font-size: 13px !important;
+    padding: 0 7px calc(52px + min(10px, env(safe-area-inset-bottom, 0px))) !important;
+    font-size: 12.5px !important;
     background: #f5f6f8;
   }
   .app-shell {
     min-height: 100dvh;
   }
+
+  /* 全站通用字体阶梯（严格对标 v2.3 原始设计 × 0.85，避免粗暴改写 button 内边距误伤小图标钮） */
   h2 {
-    font-size: 14px !important;
+    font-size: 14.5px !important;
     line-height: 1.35;
   }
   .muted {
-    font-size: 11.5px;
+    font-size: 11px;
   }
   button {
     font-size: 12px;
-    padding: 6px 11px;
   }
   input[type="text"], input[type="number"], input[type="password"], select, textarea {
     font-size: 12px;
     padding: 6px 8px;
   }
   .field-label {
-    font-size: 11px;
+    font-size: 10.8px;
     margin-bottom: 4px;
   }
   .form-group {
     margin-bottom: 8px;
   }
+
+  /* 同步缩放 index.html / app.js / sync-and-backup.js 中的动态内联 font-size（排除翻页年报海报 .ar-overlay），根除同一页忽大忽小 */
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 17px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:17px"] { font-size: 14.5px !important; }
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 16.5px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:16.5px"] { font-size: 14px !important; }
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 16px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:16px"] { font-size: 13.8px !important; }
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 15.5px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:15.5px"] { font-size: 13.2px !important; }
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 15px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:15px"] { font-size: 13px !important; }
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 14.5px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:14.5px"] { font-size: 12.5px !important; }
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 14px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:14px"] { font-size: 12.2px !important; }
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 13.5px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:13.5px"] { font-size: 11.8px !important; }
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 13px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:13px"] { font-size: 11.5px !important; }
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 12.5px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:12.5px"] { font-size: 11px !important; }
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 12px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:12px"] { font-size: 10.6px !important; }
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 11.5px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:11.5px"] { font-size: 10.2px !important; }
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size: 11px"],
+  :not(.ar-overlay):not(.ar-overlay *)[style*="font-size:11px"] { font-size: 9.8px !important; }
+
   .card,
   #tabVault.vault-shell-card,
   #tabReview.review-shell-card,
@@ -8681,7 +8711,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     margin-bottom: 8px;
   }
 
-  /* 顶栏无缝贴顶 + 自动承接刘海/状态栏安全区，消灭顶部空隙 */
+  /* 顶栏无缝贴顶 + 自动承接刘海/状态栏安全区 */
   .app-top-bar {
     position: sticky;
     top: 0;
@@ -8700,8 +8730,8 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     left: 0;
     right: 0;
     bottom: 100%;
-    height: 48px;
-    background: rgba(245, 246, 248, 0.96);
+    height: 64px;
+    background: #f5f6f8;
     pointer-events: none;
   }
   .app-top-left {
@@ -8710,7 +8740,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     gap: 4px;
   }
   .app-top-title {
-    font-size: clamp(12.5px, 3.6vw, 14px) !important;
+    font-size: clamp(13px, 3.7vw, 14px) !important;
   }
   .subtle-help-btn {
     width: 19px;
@@ -8722,13 +8752,13 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     flex-wrap: nowrap;
   }
   .app-top-pill-btn {
-    height: 25px !important;
-    padding: 0 clamp(5.5px, 1.8vw, 7.5px) !important;
-    font-size: clamp(10px, 2.85vw, 11px) !important;
+    height: 26px !important;
+    padding: 0 clamp(6px, 1.8vw, 8px) !important;
+    font-size: clamp(10.5px, 2.9vw, 11.2px) !important;
     gap: 2px;
   }
 
-  /* 底栏严丝合缝贴底：限制底部安全区上限防止悬空大白条，::after 垫底防弹性露缝 */
+  /* 底栏纯白贴底：不透明纯白 #ffffff + 纯白安全区垫底，任何手机底部如有空隙均为统一纯白色 */
   .tabs {
     position: fixed !important;
     left: 0 !important;
@@ -8738,8 +8768,10 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     max-width: 100% !important;
     margin: 0 !important;
     gap: 3px;
-    padding: 3px 6px calc(3px + min(4px, env(safe-area-inset-bottom, 0px))) !important;
-    background: rgba(255, 255, 255, 0.98);
+    padding: 4px 6px calc(4px + min(10px, env(safe-area-inset-bottom, 0px))) !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     box-sizing: border-box;
   }
   .tabs::after {
@@ -8748,25 +8780,25 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     left: 0;
     right: 0;
     top: 100%;
-    height: 48px;
-    background: rgba(255, 255, 255, 0.98);
+    height: 96px;
+    background: #ffffff;
     pointer-events: none;
   }
   .tab {
     padding: 4px 2px !important;
     border-radius: 8px;
-    font-size: clamp(10px, 2.75vw, 11px) !important;
-    gap: 1px;
+    font-size: clamp(10px, 2.8vw, 10.8px) !important;
+    gap: 1.5px;
     line-height: 1.2;
     white-space: nowrap;
   }
   .tab .tab-ico {
-    font-size: 15px !important;
+    font-size: 15.5px !important;
     line-height: 1.05;
   }
   .quick-fab {
     right: 10px;
-    bottom: calc(48px + min(4px, env(safe-area-inset-bottom, 0px))) !important;
+    bottom: calc(52px + min(10px, env(safe-area-inset-bottom, 0px))) !important;
     padding: 6.5px 11px !important;
     font-size: 11.5px !important;
   }
@@ -8778,20 +8810,20 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   }
   .app-update-banner,
   .douban-result-popup {
-    bottom: calc(50px + min(4px, env(safe-area-inset-bottom, 0px)));
+    bottom: calc(54px + min(10px, env(safe-area-inset-bottom, 0px)));
   }
   .toast-bar {
     font-size: 11.5px;
     padding: 7px 12px;
   }
 
-  /* 卢曼卡片盒：概览单行不折行 + 4 板块绝不截断 + 单行紧凑看板 */
+  /* 卢曼卡片盒：严格按 v2.3 阶梯校准（概览单行、4 板块不截断、单行看板露 4 格+） */
   .vault-overview-bar {
     gap: 5px;
     margin-bottom: 7px;
   }
   .vault-overview-count {
-    font-size: clamp(10px, 2.8vw, 11.5px);
+    font-size: clamp(10.2px, 2.85vw, 11.2px);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -8799,24 +8831,24 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .vault-subtle-btn {
     min-height: 24px;
     padding: 2px 8px;
-    font-size: clamp(10px, 2.75vw, 11px);
+    font-size: clamp(10px, 2.75vw, 10.8px);
     gap: 3px;
   }
   #tabVault .vault-mode-tabs {
     gap: 3px;
-    padding: 3px;
+    padding: 3.5px;
     margin: 0 0 9px;
     border-radius: 11px;
   }
   #tabVault .vault-mode-btn {
     padding: 5px 2px;
-    min-height: 41px;
+    min-height: 42px;
     border-radius: 8px;
     gap: 2px;
-    font-size: clamp(10px, 2.8vw, 11.5px);
+    font-size: clamp(10.2px, 2.85vw, 11.2px);
   }
   #tabVault .vault-mode-ico {
-    font-size: 15px;
+    font-size: 15.5px;
   }
   #tabVault .vault-mode-cnt {
     font-size: clamp(9.5px, 2.5vw, 10.5px);
@@ -8853,7 +8885,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     height: 5.5px;
   }
   .vault-kpi-num {
-    font-size: 13px;
+    font-size: 13.5px;
   }
   .vault-kpi-label {
     font-size: 10.5px;
@@ -8875,7 +8907,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     font-size: 9.5px;
   }
 
-  /* 全站工具栏（搜索 / 排序 / 新建 / 换一组）紧凑尺度 */
+  /* 全站工具栏（搜索 / 排序 / 新建 / 换一组） */
   .vault-c-toolbar,
   .review-toolbar,
   .shelf-toolbar {
@@ -8924,7 +8956,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     font-size: 10px;
   }
 
-  /* 筛选胶囊、永久卡列表、MOC 与书摘卡片紧凑同步 */
+  /* 筛选胶囊、永久卡列表、MOC 与书摘整理 */
   .lit-chip-strip {
     gap: 4px;
     margin: 2px 0 7px;
@@ -8936,7 +8968,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .zettel-filter-strip .lit-chip {
     min-height: 25px !important;
     padding: 2px 8px !important;
-    font-size: 10.5px !important;
+    font-size: 10.8px !important;
     border-radius: 8px !important;
   }
   .vault-outline-head {
@@ -8960,8 +8992,8 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   }
   .outline-title-line .card-full-title,
   .card-full-title {
-    font-size: 13px;
-    line-height: 1.38;
+    font-size: 13.2px;
+    line-height: 1.4;
   }
   .outline-preview {
     font-size: 11.5px;
@@ -8985,7 +9017,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .outline-act-danger {
     min-height: 30px;
     padding: 4px 10px;
-    font-size: 11.5px;
+    font-size: 11.2px;
   }
   .moc-outline-item {
     border-radius: 11px;
@@ -8996,22 +9028,26 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     gap: 6px;
   }
   .moc-outline-title {
-    font-size: 13px;
+    font-size: 12.8px;
   }
   .moc-outline-count {
     font-size: 10px;
     padding: 1.5px 6px;
   }
   .moc-outline-desc {
-    font-size: 11.5px;
+    font-size: 11.2px;
   }
   #tabVault .organized-item {
     padding: 10px;
     border-radius: 11px;
     margin-bottom: 7px;
   }
+  #tabVault .organized-item .quote-box {
+    font-size: 12.8px;
+    line-height: 1.65;
+  }
 
-  /* 随机回顾与书架/年度/单书详情页比例同步 */
+  /* 随机回顾（消化新书摘 + 重温永久卡）与书架/年度/单书详情页 */
   #tabReview .review-mode-bar,
   .shelf-mode-bar {
     margin-bottom: 8px;
@@ -9043,13 +9079,18 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .review-nav-btn {
     min-height: 30px;
     padding: 4px 9px;
-    font-size: 11.5px;
+    font-size: 11.2px;
   }
   #tabReview .note-slide {
     padding: 11px;
     border-radius: 12px;
   }
-  #tabReview .quote-box,
+  #tabReview .quote-box {
+    padding: 10px 11px;
+    font-size: 13.5px;
+    line-height: 1.68;
+    margin: 7px 0;
+  }
   .detail-note-card .quote-box,
   .quote-box {
     padding: 9px 11px;
@@ -9062,7 +9103,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .thought-box {
     padding: 7px 10px;
     font-size: 12px;
-    line-height: 1.5;
+    line-height: 1.55;
     margin-bottom: 7px;
   }
   #tabReview .review-tags-row .tag-btn {
@@ -9098,19 +9139,21 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     font-size: 10.5px;
   }
   .annual-stat-v {
-    font-size: 14.5px !important;
+    font-size: 15.5px !important;
   }
   .annual-stat-sub {
-    font-size: 10px;
+    font-size: 9.8px;
   }
   #tabShelf .shelf-card {
     padding: 10px !important;
     border-radius: 11px;
   }
   .shelf-book-title {
-    font-size: 13px;
+    font-size: 13.2px;
   }
-  .shelf-book-meta,
+  .shelf-book-meta {
+    font-size: 10.8px;
+  }
   .shelf-book-foot {
     font-size: 10.5px;
   }
@@ -9119,7 +9162,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .book-douban-lookup-btn {
     min-height: 24px;
     padding: 2px 7px !important;
-    font-size: 10.5px !important;
+    font-size: 10.8px !important;
   }
   .book-weread-btn {
     min-height: 26px;
@@ -9139,7 +9182,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     margin-bottom: 8px;
   }
   .modal-backdrop {
-    padding: 8px 8px calc(10px + min(6px, env(safe-area-inset-bottom, 0px))) !important;
+    padding: 8px 8px calc(10px + min(10px, env(safe-area-inset-bottom, 0px))) !important;
   }
   .modal-card {
     padding: 11px 11px !important;
@@ -9147,10 +9190,10 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     max-height: 90dvh;
   }
   .modal-card h2 {
-    font-size: 14px !important;
+    font-size: 14.5px !important;
   }
   .modal-card .muted {
-    font-size: 11px !important;
+    font-size: 10.8px !important;
   }
   .modal-card button {
     font-size: 11.5px;
@@ -9164,7 +9207,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     padding: 6px 8px !important;
   }
   #confirmModalMsg {
-    font-size: 12.5px !important;
+    font-size: 12.2px !important;
     line-height: 1.55 !important;
   }
 
@@ -9177,9 +9220,9 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .workflow-step-card,
   .help-guide-hero,
   .help-guide-block {
-    font-size: 11.5px;
+    font-size: 11.2px;
     padding: 7px 9px;
-    line-height: 1.5;
+    line-height: 1.55;
     border-radius: 9px;
   }
   .tag-btn,
@@ -9228,7 +9271,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     height: 85px;
   }
   .book-title {
-    font-size: 14px;
+    font-size: 14.5px;
   }
   .status-badge {
     font-size: 10.5px;
@@ -9242,7 +9285,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .detail-action-btn {
     min-height: 29px;
     padding: 4px 9px;
-    font-size: 11.5px;
+    font-size: 11.2px;
     border-radius: 8px;
   }
   .detail-stats-grid {
@@ -9256,7 +9299,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .detail-intro-fold {
     margin-top: 8px;
     padding: 7px 9px;
-    font-size: 11.5px;
+    font-size: 11.2px;
   }
   .book-zettel-hub {
     padding: 7px 9px !important;
@@ -9264,7 +9307,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   }
   .book-zettel-hub-chip {
     padding: 3px 8px;
-    font-size: 11px;
+    font-size: 10.8px;
   }
   .book-finish-btn {
     min-height: 26px;
@@ -9276,7 +9319,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     margin-top: 7px;
   }
   .stat-val {
-    font-size: 15px;
+    font-size: 15.5px;
   }
   .stat-lbl {
     font-size: 10.5px;
@@ -9291,10 +9334,10 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     margin-bottom: 8px;
   }
   .habit-top {
-    font-size: 11.5px;
+    font-size: 11.2px;
   }
   .habit-sub {
-    font-size: 10.5px;
+    font-size: 10.2px;
   }
   .review-slide-source,
   .lit-card-source {
@@ -9303,7 +9346,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .review-extra-prompt {
     min-height: 31px;
     padding: 6px 10px;
-    font-size: 11.5px;
+    font-size: 11.2px;
   }
   .note-search-item {
     padding: 8px 9px;
@@ -9318,7 +9361,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     border-radius: 10px;
   }
 
-  /* 永久卡 / MOC 编辑器、AI 推荐与双链控件统一紧凑 */
+  /* 永久卡 / MOC 编辑器、AI 推荐与双链控件 */
   .zettel-modal-top-bar {
     padding: 4px 0 7px;
     margin: -4px 0 7px;
@@ -9327,7 +9370,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   #zettelBodyInput {
     min-height: 92px !important;
     font-size: 12.5px !important;
-    line-height: 1.55 !important;
+    line-height: 1.58 !important;
   }
   .zettel-top-code-badge {
     font-size: 10.5px;
@@ -9343,7 +9386,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     font-size: 10.5px !important;
   }
   .zettel-kind-hint {
-    font-size: 10.5px;
+    font-size: 10.2px;
   }
   .zettel-action-row {
     gap: 5px;
@@ -9376,11 +9419,11 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .zettel-source-reading {
     padding: 7px 9px !important;
     font-size: 12px !important;
-    line-height: 1.5 !important;
+    line-height: 1.55 !important;
   }
   .zettel-archive-head {
     padding: 7px 9px;
-    font-size: 11.5px;
+    font-size: 11.2px;
   }
   .zettel-archive-body {
     padding: 8px 9px;
@@ -9396,7 +9439,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .ai-sem-head,
   .ai-sem-promo-text,
   .ai-sem-title {
-    font-size: 11.5px;
+    font-size: 11.2px;
   }
   .ai-sem-snippet,
   .ai-sem-mini-btn {
@@ -9406,7 +9449,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .zettel-editor-backlinks,
   .zettel-similar-attach-box {
     padding: 6px 8px;
-    font-size: 11px;
+    font-size: 10.8px;
   }
   .zettel-link-opt,
   .attach-opt,
@@ -9416,7 +9459,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     font-size: 11.5px;
   }
 
-  /* 实体纸卡叠栈弹窗统一紧凑 */
+  /* 实体纸卡叠栈 */
   .card-deck-backdrop {
     padding: 8px 7px !important;
   }
@@ -9429,7 +9472,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   }
   .deck-top-btn {
     padding: 3.5px 8px;
-    font-size: 11px;
+    font-size: 10.8px;
     border-radius: 7px;
   }
   .deck-depth-chip {
@@ -9447,7 +9490,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     border-radius: 0 0 11px 11px;
   }
   .deck-spine-title {
-    font-size: 11.5px;
+    font-size: 11.2px;
   }
   .deck-spine-code,
   .deck-spine-dir,
@@ -9461,12 +9504,12 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   }
   .deck-card-title {
     font-size: 14px;
-    line-height: 1.4;
+    line-height: 1.42;
     margin-bottom: 6px;
   }
   .deck-card-body {
     font-size: 12.5px;
-    line-height: 1.6;
+    line-height: 1.62;
   }
   .deck-sections-wrap {
     margin-top: 9px;
@@ -9481,11 +9524,11 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     border-radius: 9px;
   }
   .deck-rel-name {
-    font-size: 12px;
+    font-size: 11.8px;
   }
   .deck-rel-reason,
   .deck-rel-excerpt {
-    font-size: 11px;
+    font-size: 10.8px;
   }
   .deck-rel-badge,
   .deck-rel-cue,
@@ -9498,7 +9541,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     gap: 6px;
   }
 
-  /* 设置页、回收站、标签管理、导入导出弹窗统一紧凑 */
+  /* 设置页、回收站、标签管理、导入导出 */
   .settings-stat-strip {
     gap: 5px;
     margin-bottom: 8px;
@@ -9508,7 +9551,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     border-radius: 9px;
   }
   .settings-stat-mini b {
-    font-size: 13.5px;
+    font-size: 14px;
   }
   .settings-stat-mini span {
     font-size: 10px;
@@ -9520,7 +9563,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   }
   .settings-seg-btn {
     padding: 6px 3px;
-    font-size: 11px;
+    font-size: 11.2px;
     border-radius: 7px;
   }
   .settings-section {
@@ -9529,7 +9572,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     margin-bottom: 8px;
   }
   .settings-section-title {
-    font-size: 11.5px;
+    font-size: 11.2px;
     margin-bottom: 6px;
   }
   .settings-tool-grid {
@@ -9538,12 +9581,12 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .settings-tool-tile {
     min-height: 33px;
     padding: 6px 8px;
-    font-size: 11.5px;
+    font-size: 11.2px;
     border-radius: 9px;
   }
   .settings-upload-label {
     padding: 8px 10px;
-    font-size: 11.5px;
+    font-size: 11.2px;
     border-radius: 10px;
   }
   .import-mode-tabs {
@@ -9561,7 +9604,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     font-size: 11px;
   }
 
-  /* 关系图谱非画布控件、快捷评分、豆瓣浮窗、完整手册与年度报告底栏同步紧凑 */
+  /* 关系图谱非画布控件、快捷评分、豆瓣浮窗、完整手册与年度报告底栏 */
   .graph-icon-btn {
     height: 27px;
     min-width: 27px;
@@ -9588,8 +9631,8 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     font-size: 12px;
   }
   .graph-node-card-fullbody {
-    font-size: 11.5px;
-    line-height: 1.55;
+    font-size: 11.8px;
+    line-height: 1.58;
   }
   .graph-node-card-sub {
     font-size: 11px;
@@ -9610,7 +9653,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     border-radius: 14px;
   }
   .daily-update-title {
-    font-size: 14px;
+    font-size: 14.5px;
   }
   dialog.quick-score-dialog {
     padding: 15px 14px 14px;
@@ -9662,7 +9705,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     padding: calc(7px + env(safe-area-inset-top, 0px)) 10px 6px !important;
   }
   .manual-body {
-    padding: 10px 10px calc(32px + min(6px, env(safe-area-inset-bottom, 0px))) !important;
+    padding: 10px 10px calc(32px + min(10px, env(safe-area-inset-bottom, 0px))) !important;
   }
   .manual-hero-card,
   .manual-sec-card {
@@ -9671,7 +9714,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     margin-bottom: 10px;
   }
   .manual-hero-title {
-    font-size: 14px;
+    font-size: 14.5px;
   }
   .manual-sec-title {
     font-size: 13.5px;
@@ -9683,7 +9726,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   .popover-item-line,
   .popover-overview-box {
     font-size: 11.5px;
-    line-height: 1.5;
+    line-height: 1.55;
   }
   .manual-acc-title,
   .manual-item-btn-name {
@@ -9702,7 +9745,7 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
     padding: 1.5px 6px;
   }
   .ar-bottombar {
-    padding: 6px 14px calc(6px + min(6px, env(safe-area-inset-bottom, 0px)));
+    padding: 6px 14px calc(6px + min(10px, env(safe-area-inset-bottom, 0px)));
   }
 }
 
