@@ -1,5 +1,5 @@
 {
   "version": "v2.4.0",
-  "build": "20261231-r14",
-  "summary": "v2.4.0-r14 补全 sync-and-backup.js「智能增量合并」对所有新 AI 隐形语义字段（aiDomains/aiKeywords/aiTaggedAt/aiMetaHash/aiKindChecked/cardKind/aiSummary/aiDigest）的无损合并，确保外部 AI 处理备份导回后零丢失"
+  "build": "20261231-r15",
+  "summary": "v2.4.0-r15 新增随机回顾「🔇 阅读随记」独立列表与 5 维排序、全站书摘右下角本地中文语音朗读（默认仅读原文，设置页可调语速/选高品质中文声线）、实时 AI 链接推荐提速（优先 Gemini 3.5 Flash-Lite + Top 18 候选）与 A+B 轻量预制连接（0ms 秒显 + 提炼自动传递），以及预标注台一键复制离线 Prompt / 导出未处理数据（含已打标缺预制连接项）/ 一键导入补丁 .json"
 }

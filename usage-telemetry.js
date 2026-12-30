@@ -11,6 +11,8 @@
     { key: "nav.review", group: "🎲 随机回顾", name: "进入随机回顾页", desc: "底部切换至随机回顾" },
     { key: "review.mode_digest", group: "🎲 随机回顾", name: "消化新书摘模式", desc: "顶部切到消化新书摘" },
     { key: "review.mode_zettel", group: "🎲 随机回顾", name: "重温永久卡模式", desc: "顶部切到重温永久卡" },
+    { key: "review.mode_muted", group: "🎲 随机回顾", name: "查看阅读随记列表", desc: "顶部切到阅读随记列表" },
+    { key: "review.tts_speak", group: "🎲 随机回顾", name: "语音朗读书摘", desc: "点击书摘右下角喇叭本地朗读" },
     { key: "review.kpi_thought", group: "🎲 随机回顾", name: "筛选·带个人想法", desc: "看板筛选高价值带想法书摘" },
     { key: "review.kpi_all", group: "🎲 随机回顾", name: "筛选·新鲜优先", desc: "看板切回全部新鲜书摘" },
     { key: "review.kpi_untagged", group: "🎲 随机回顾", name: "筛选·仅未打标", desc: "看板筛选尚未打标书摘" },
@@ -184,6 +186,8 @@
 
     if (oc.includes("switchReviewMode('digest')")) return "review.mode_digest";
     if (oc.includes("switchReviewMode('zettel')")) return "review.mode_zettel";
+    if (oc.includes("switchReviewMode('muted')")) return "review.mode_muted";
+    if (oc.includes("toggleSpeakNote(")) return "review.tts_speak";
     if (oc.includes("selectReviewPoolKpi('thought')") || oc.includes("toggleReviewThoughtOnly")) return "review.kpi_thought";
     if (oc.includes("selectReviewPoolKpi('all')")) return "review.kpi_all";
     if (oc.includes("selectReviewPoolKpi('untagged')")) return "review.kpi_untagged";

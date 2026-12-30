@@ -146,8 +146,8 @@ function buildModelRoute(env, providerPref, isBatch) {
   if (providerPref === "gemini_first") {
     return [...(hasGemini ? geminiList : []), ...(hasCf ? cfList : [])];
   }
-  // auto：实时与批处理均采用「CF 快速模型 ↔ Google AI Studio Flash 极速模型」交叉接力，
-  // 既享 Cloudflare ~1~7 秒高速与零留存，又在任一平台限流时无缝切换另一家免费池
+  // auto：实时与批处理均采用高速交叉接力
+  // 实时 match 优先 2.8s 极速 gemini-3.5-flash-lite 与 Cloudflare 快速模型交替，彻底解决超时
   if (isBatch) {
     const interleaved = [];
     if (hasCf && cfList[0]) interleaved.push(cfList[0]);
@@ -157,7 +157,13 @@ function buildModelRoute(env, providerPref, isBatch) {
     if (hasCf) interleaved.push(...cfList.slice(2));
     return interleaved;
   }
-  return [...(hasCf ? cfList : []), ...(hasGemini ? geminiList : [])];
+  const fastReal = [];
+  const flashLite = geminiList.find((x) => x.model === "gemini-3.5-flash-lite");
+  if (hasGemini && flashLite) fastReal.push(flashLite);
+  if (hasCf && cfList[0]) fastReal.push(cfList[0]);
+  if (hasGemini) fastReal.push(...geminiList.filter((x) => x !== flashLite));
+  if (hasCf) fastReal.push(...cfList.slice(1));
+  return fastReal;
 }
 
 async function runSingleRoute(env, route, sys, user, maxTokens = 900) {
@@ -603,7 +609,8 @@ export async function onRequest(context) {
       return jsonRes({ ok: false, error: "无效的匹配模式" }, 400);
     }
     const source = body?.source && typeof body.source === "object" ? body.source : null;
-    const maxCand = mode === "editor_notes" ? 30 : 40;
+    // 实时匹配候选收紧至 18 条（前端已先靠隐形领域/概念词精准初筛），Token 减半、响应提速至 2~5 秒
+    const maxCand = 18;
     const candidates = (Array.isArray(body?.candidates) ? body.candidates.slice(0, maxCand) : [])
       .filter((c) => c && typeof c === "object" && String(c.id || "").trim())
       .map((c) => ({ ...c, id: String(c.id).trim() }));

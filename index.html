@@ -56,6 +56,7 @@
       <div class="review-mode-pills" role="tablist" aria-label="回顾模式切换">
         <button type="button" class="review-mode-pill active" id="reviewModeDigestBtn" onclick="switchReviewMode('digest')">🎲 消化新书摘</button>
         <button type="button" class="review-mode-pill" id="reviewModeZettelBtn" onclick="switchReviewMode('zettel')">🧠 重温永久卡</button>
+        <button type="button" class="review-mode-pill" id="reviewModeMutedBtn" onclick="switchReviewMode('muted')">🔇 阅读随记<span id="reviewMutedCountBadge" style="margin-left:3px;font-size:10.5px;opacity:0.85;"></span></button>
       </div>
       <button type="button" class="review-habit-pill" id="reviewHabitMiniPill" onclick="toggleReviewHabitDetail()" aria-expanded="false" aria-controls="habitProgressBar" title="查看今日与本周整理进度">🌱 今日 0/5 ▾</button>
     </div>
@@ -122,6 +123,25 @@
         </div>
       </div>
       <div id="zettelRevisitContainer"></div>
+    </div>
+
+    <div id="reviewMutedSection" class="hidden">
+      <div class="review-toolbar" style="margin-bottom: 8px;">
+        <div class="review-search-wrap">
+          <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
+          <input type="text" id="reviewMutedSearch" placeholder="搜索随记原文、书名或想法..." oninput="renderMutedNotesList()" />
+        </div>
+        <button type="button" id="mutedSortDirBtn" class="vault-c-tool-btn" onclick="toggleMutedNotesSortDir()" title="切换升序/降序">↓</button>
+      </div>
+      <div class="row" id="reviewMutedSortBar" style="gap: 5px; margin-bottom: 9px; flex-wrap: wrap;">
+        <button type="button" class="sort-chip active" data-sort="createdAt" onclick="setMutedNotesSort('createdAt')">🕒 划线时间</button>
+        <button type="button" class="sort-chip" data-sort="updatedAt" onclick="setMutedNotesSort('updatedAt')">🏷️ 加入随记时间</button>
+        <button type="button" class="sort-chip" data-sort="book" onclick="setMutedNotesSort('book')">📚 按书名</button>
+        <button type="button" class="sort-chip" data-sort="thought" onclick="setMutedNotesSort('thought')">💭 带想法优先</button>
+        <button type="button" class="sort-chip" data-sort="length" onclick="setMutedNotesSort('length')">📏 字数</button>
+      </div>
+      <div id="reviewMutedSummary" class="muted" style="font-size: 11.5px; margin-bottom: 8px;"></div>
+      <div id="reviewMutedList" style="display: flex; flex-direction: column; gap: 8px;"></div>
     </div>
   </div>
 
@@ -684,8 +704,50 @@
               </label>
               <div id="cloudAiBatchProgress" class="hidden" style="margin-bottom: 8px; padding: 7px 9px; border-radius: 8px; background: #f0f9ff; border: 1px solid #bae6fd;"></div>
               <div id="cloudAiBatchList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+              <div class="cloud-ai-offline-box" style="margin-top: 9px; padding-top: 9px; border-top: 1px dashed #cbd5e1;">
+                <div class="between" style="gap: 6px; margin-bottom: 5px; flex-wrap: wrap;">
+                  <span style="font-size: 12px; font-weight: 700; color: #334155;">📦 交给外部强 AI 一次性离线批处理（含预制连接）</span>
+                  <span id="cloudAiOfflinePendingSummary" class="muted" style="font-size: 11px;"></span>
+                </div>
+                <div class="muted" style="font-size: 11px; line-height: 1.5; margin-bottom: 7px;">
+                  仅导出未标记「阅读随记」且缺标签/缺隐形词/缺预制连接（含已打标但未预制连接）的待处理数据；跑完把补丁 .json 导回后，线上接口以后只处理新增内容。
+                </div>
+                <div class="row" style="gap: 6px; flex-wrap: wrap;">
+                  <button type="button" class="secondary" style="padding: 5px 9px; font-size: 11.5px;" onclick="copyOfflineAiBatchPrompt()">📋 复制离线 AI Prompt</button>
+                  <button type="button" class="secondary" style="padding: 5px 9px; font-size: 11.5px;" onclick="exportPendingDataForOfflineAi()">📦 导出未处理数据 (.json)</button>
+                  <label class="ghost" style="padding: 5px 9px; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff;">
+                    📥 导入离线补丁 (.json)
+                    <input type="file" id="offlineAiPatchInput" accept=".json" style="display: none;" onchange="importOfflineAiPatchFile(event)" />
+                  </label>
+                </div>
+              </div>
             </div>
           </details>
+        </div>
+
+        <div id="ttsSettingsSection" class="settings-section">
+          <div class="between" style="gap: 8px; margin-bottom: 6px;">
+            <div class="settings-section-title" style="margin: 0;">🔊 本地书摘语音朗读（离线可用）</div>
+            <button type="button" class="ghost" style="padding: 3px 9px; font-size: 11.5px;" onclick="previewTtsVoice()">▶ 试听一句</button>
+          </div>
+          <div class="between" style="gap: 8px; margin-bottom: 6px;">
+            <span style="font-size: 12px; color: #334155;">朗读语速：<b id="ttsRateValue" style="color: #4f46e5;">1.0x</b></span>
+            <div class="row" style="gap: 4px;">
+              <button type="button" class="sort-chip" style="padding: 1px 6px; font-size: 11px;" onclick="setTtsRate(1.0)">1.0x</button>
+              <button type="button" class="sort-chip" style="padding: 1px 6px; font-size: 11px;" onclick="setTtsRate(1.2)">1.2x</button>
+              <button type="button" class="sort-chip" style="padding: 1px 6px; font-size: 11px;" onclick="setTtsRate(1.5)">1.5x</button>
+            </div>
+          </div>
+          <input type="range" id="ttsRateRange" min="0.7" max="1.8" step="0.1" value="1.0" oninput="setTtsRate(this.value)" style="width: 100%; accent-color: #4f46e5; margin-bottom: 8px;" />
+          <div style="margin-bottom: 7px;">
+            <label class="field-label" style="font-size: 11.5px; margin-bottom: 3px;">中文朗读声线（自动优先高质量语音包）</label>
+            <select id="ttsVoiceSelect" onchange="setTtsVoice(this.value)" style="width: 100%; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff;"></select>
+          </div>
+          <label class="row" style="gap: 7px; cursor: pointer; font-size: 12px; color: #334155;">
+            <input type="checkbox" id="ttsIncludeThoughtChk" onchange="setTtsIncludeThought(this.checked)" style="width: 15px; height: 15px; accent-color: #4f46e5;" />
+            <span>朗读时连同「当时想法」一起读出（默认仅读划线原文）</span>
+          </label>
+          <div id="ttsVoiceHint" class="muted" style="font-size: 11px; margin-top: 5px; line-height: 1.5;"></div>
         </div>
 
         <div id="localAiSettingsSection" class="settings-section ai-sem-settings-card">
@@ -1773,6 +1835,7 @@
   <script src="./annual-report.js"></script>
   <script src="./ai-semantic.js"></script>
   <script src="./cloud-ai.js"></script>
+  <script src="./tts-reader.js"></script>
   <script src="./sync-and-backup.js"></script>
   <script src="./usage-telemetry.js"></script>
   <script src="./feedback.js"></script>

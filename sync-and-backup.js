@@ -537,7 +537,10 @@
           updatedAt: incNe.updatedAt || "",
           ...(incDoms.length ? { aiDomains: [...new Set(incDoms)] } : {}),
           ...(incKws.length ? { aiKeywords: [...new Set(incKws)] } : {}),
+          ...(Array.isArray(incNe.aiAttachHints) && incNe.aiAttachHints.length ? { aiAttachHints: structuredClone(incNe.aiAttachHints.slice(0, 2)) } : {}),
+          ...(Array.isArray(incNe.aiRelatedNoteIds) && incNe.aiRelatedNoteIds.length ? { aiRelatedNoteIds: [...new Set(incNe.aiRelatedNoteIds)].slice(0, 2) } : {}),
           ...(incNe.aiTaggedAt ? { aiTaggedAt: incNe.aiTaggedAt } : {}),
+          ...(incNe.aiLinksCheckedAt ? { aiLinksCheckedAt: incNe.aiLinksCheckedAt } : {}),
           ...(incNe.aiTaggedAuto ? { aiTaggedAuto: true } : {})
         };
       } else {
@@ -552,8 +555,17 @@
         }
         if (incDoms.length) curNe.aiDomains = [...new Set([...(Array.isArray(curNe.aiDomains) ? curNe.aiDomains : []), ...incDoms])];
         if (incKws.length) curNe.aiKeywords = [...new Set([...(Array.isArray(curNe.aiKeywords) ? curNe.aiKeywords : []), ...incKws])];
+        if (Array.isArray(incNe.aiAttachHints) && incNe.aiAttachHints.length && (!Array.isArray(curNe.aiAttachHints) || !curNe.aiAttachHints.length || _tsGreater(incNe.aiLinksCheckedAt, curNe.aiLinksCheckedAt))) {
+          curNe.aiAttachHints = structuredClone(incNe.aiAttachHints.slice(0, 2));
+        }
+        if (Array.isArray(incNe.aiRelatedNoteIds) && incNe.aiRelatedNoteIds.length) {
+          curNe.aiRelatedNoteIds = [...new Set([...(Array.isArray(curNe.aiRelatedNoteIds) ? curNe.aiRelatedNoteIds : []), ...incNe.aiRelatedNoteIds])].slice(0, 2);
+        }
         if (incNe.aiTaggedAt && (!curNe.aiTaggedAt || _tsGreater(incNe.aiTaggedAt, curNe.aiTaggedAt))) {
           curNe.aiTaggedAt = incNe.aiTaggedAt;
+        }
+        if (incNe.aiLinksCheckedAt && (!curNe.aiLinksCheckedAt || _tsGreater(incNe.aiLinksCheckedAt, curNe.aiLinksCheckedAt))) {
+          curNe.aiLinksCheckedAt = incNe.aiLinksCheckedAt;
         }
         const incExtra = String(incNe.extra || "").trim();
         const curExtra = String(curNe.extra || "").trim();
@@ -613,8 +625,14 @@
         }
         if (mergedAiDoms.length) cur.aiDomains = mergedAiDoms;
         if (mergedAiKws.length) cur.aiKeywords = mergedAiKws;
+        if (Array.isArray(iz.aiLinkHints) && iz.aiLinkHints.length && (!Array.isArray(cur.aiLinkHints) || !cur.aiLinkHints.length || _tsGreater(iz.aiLinksCheckedAt, cur.aiLinksCheckedAt))) {
+          cur.aiLinkHints = structuredClone(iz.aiLinkHints.slice(0, 3));
+        }
         if (iz.aiMetaHash) cur.aiMetaHash = iz.aiMetaHash;
         if (iz.aiKindChecked) cur.aiKindChecked = true;
+        if (iz.aiLinksCheckedAt && (!cur.aiLinksCheckedAt || _tsGreater(iz.aiLinksCheckedAt, cur.aiLinksCheckedAt))) {
+          cur.aiLinksCheckedAt = iz.aiLinksCheckedAt;
+        }
         cur.tags = mergedTags;
         cur.links = mergedLinks;
         cur.sourceNoteIds = mergedSources;

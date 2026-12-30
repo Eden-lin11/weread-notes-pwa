@@ -130,7 +130,7 @@
     return `${k.slice(0, 2)}••••${k.slice(-2)}`;
   }
 
-  async function callCloudAiApi(payload, timeoutMs = 28000) {
+  async function callCloudAiApi(payload, timeoutMs = 45000) {
     const key = getCloudAiKey();
     if (!key) throw new Error("尚未填写私人云端 AI 专属口令");
     const res = await fetch(API_ENDPOINT, {
@@ -337,6 +337,381 @@
         </div>
       </div>
     `).join("");
+
+    const offSum = document.getElementById("cloudAiOfflinePendingSummary");
+    if (offSum) {
+      const off = getOfflinePendingStats();
+      offSum.textContent = `待处理：${off.pendingNotes} 书摘 · ${off.pendingZettels} 永久卡 · ${off.pendingBooks} 书`;
+    }
+  }
+
+  // ==================== 离线强 AI 一次性批处理：精简导出未处理数据 + 复制 Prompt + 导入补丁 ====================
+  function getOfflinePendingPackage() {
+    const allNotes = Array.isArray(typeof notes !== "undefined" ? notes : null) ? notes : [];
+    const edits = typeof noteEdits !== "undefined" && noteEdits ? noteEdits : {};
+    const allZettels = Array.isArray(typeof zettelCards !== "undefined" ? zettelCards : null) ? zettelCards : [];
+    const allBooks = Array.isArray(typeof books !== "undefined" ? books : null) ? books : [];
+
+    // 精准囊括所有「未标记阅读随记」且缺用途标签 OR 缺隐形词 OR 缺预制连接标记（含已打标但未预制连接）的书摘
+    const pendingNotes = [];
+    allNotes.forEach((n) => {
+      if (!n || !n.id) return;
+      if (typeof isNoteMuted === "function" && isNoteMuted(n.id)) return;
+      const e = edits[n.id] || {};
+      const hasTags = Array.isArray(e.tags) && e.tags.length > 0;
+      const hasHidden = (Array.isArray(e.aiDomains) && e.aiDomains.length > 0) || (Array.isArray(e.aiKeywords) && e.aiKeywords.length > 0);
+      const hasLinks = Boolean(e.aiLinksCheckedAt);
+      const needTag = !hasTags && !e.aiTaggedAt;
+      const needHidden = !hasHidden && !e.aiTaggedAt;
+      const needLinks = !hasLinks;
+      if (!needTag && !needHidden && !needLinks) return;
+      pendingNotes.push({
+        id: n.id,
+        book: n.book || "",
+        quote: String(n.quote || "").slice(0, 360),
+        thought: String(n.thought || "").slice(0, 220),
+        extra: String(e.extra || "").slice(0, 180),
+        tags: Array.isArray(e.tags) ? e.tags : [],
+        aiDomains: Array.isArray(e.aiDomains) ? e.aiDomains : [],
+        aiKeywords: Array.isArray(e.aiKeywords) ? e.aiKeywords : [],
+        needTag,
+        needHidden,
+        needLinks
+      });
+    });
+
+    const pendingZettels = [];
+    const allZettelsCatalog = [];
+    allZettels.forEach((z) => {
+      if (!z || !z.id) return;
+      allZettelsCatalog.push({
+        id: z.id,
+        code: z.code || "",
+        cardKind: z.cardKind === "concept" ? "concept" : "insight",
+        title: String(z.title || "").slice(0, 90),
+        body: String(z.body || "").slice(0, 260),
+        sourceBook: z.sourceBook || "",
+        tags: Array.isArray(z.tags) ? z.tags : [],
+        sourceNoteIds: Array.isArray(z.sourceNoteIds) ? z.sourceNoteIds : [],
+        links: Array.isArray(z.links) ? z.links : [],
+        aiDomains: Array.isArray(z.aiDomains) ? z.aiDomains : [],
+        aiKeywords: Array.isArray(z.aiKeywords) ? z.aiKeywords : []
+      });
+
+      const hasTags = Array.isArray(z.tags) && z.tags.length > 0;
+      const hasHidden = (Array.isArray(z.aiDomains) && z.aiDomains.length > 0) || (Array.isArray(z.aiKeywords) && z.aiKeywords.length > 0);
+      const hashSame = z.aiMetaHash === getZettelMetaHash(z);
+      const needMeta = !(hashSame && hasHidden && hasTags);
+      const needKind = !z.aiKindChecked;
+      const needLinks = !z.aiLinksCheckedAt;
+      if (needMeta || needKind || needLinks) {
+        pendingZettels.push({
+          id: z.id,
+          code: z.code || "",
+          cardKind: z.cardKind === "concept" ? "concept" : "insight",
+          title: z.title || "",
+          body: z.body || "",
+          tags: Array.isArray(z.tags) ? z.tags : [],
+          sourceNoteIds: Array.isArray(z.sourceNoteIds) ? z.sourceNoteIds : [],
+          links: Array.isArray(z.links) ? z.links : [],
+          needMeta,
+          needKind,
+          needLinks
+        });
+      }
+    });
+
+    const q = getPendingBatchQueues();
+    const pendingBooks = q.pendingBooks.map((bk) => ({
+      title: bk.title,
+      author: bk.author || "",
+      category: bk.category || "",
+      aiSummary: bk.aiSummary || ""
+    }));
+    const pendingDigests = q.pendingDigests.map((bk) => {
+      const bNotes = q.notesByBook.get(bk.title) || [];
+      const ranked = [...bNotes].sort((a, c) => ((c.thought ? 2 : 0) - (a.thought ? 2 : 0)) || ((c.quote?.length || 0) - (a.quote?.length || 0)));
+      return {
+        title: bk.title,
+        author: bk.author || "",
+        totalValidNotes: bNotes.length,
+        highlights: ranked.slice(0, 32).map((n) => ({
+          quote: String(n.quote || "").slice(0, 160),
+          thought: String(n.thought || "").slice(0, 100)
+        }))
+      };
+    });
+
+    return {
+      schema: "weread-ai-pending-export/v1",
+      exportedAt: new Date().toISOString(),
+      allowedPurposeTags: typeof getVisiblePurposeTags === "function"
+        ? getVisiblePurposeTags().map((t) => t.name).filter(Boolean)
+        : ["洞察/观点", "方法/实践", "知识/事实", "金句/文采", "阅读随记"],
+      existingTopicTags: collectExistingZettelTags(),
+      existingDomains: collectExistingDomains(),
+      counts: {
+        pendingNotes: pendingNotes.length,
+        pendingZettels: pendingZettels.length,
+        allZettelsCatalog: allZettelsCatalog.length,
+        pendingBooks: pendingBooks.length,
+        pendingDigests: pendingDigests.length
+      },
+      allZettelsCatalog,
+      pendingNotes,
+      pendingZettels,
+      pendingBooks,
+      pendingDigests
+    };
+  }
+
+  function getOfflinePendingStats() {
+    const pkg = getOfflinePendingPackage();
+    return {
+      pendingNotes: pkg.counts.pendingNotes,
+      pendingZettels: pkg.counts.pendingZettels,
+      pendingBooks: pkg.counts.pendingBooks + pkg.counts.pendingDigests
+    };
+  }
+
+  function buildOfflineAiBatchPromptText() {
+    const off = getOfflinePendingStats();
+    return [
+      "# 微信读书 & 卢曼卡片盒（v2.4.0）离线批量精标 + A/B 预制连接执行指令",
+      "",
+      `我会向你提供由 App 导出的精简待处理数据包 \`weread-ai-pending-*.json\`（当前包含约 ${off.pendingNotes} 条未标「阅读随记」的待处理书摘、${off.pendingZettels} 张待处理永久卡、${off.pendingBooks} 项待补全/脉络摘要书目，已包含“已打用途标签但未预制连接”的书摘）。`,
+      "请你编写本地分批处理脚本（或并发子任务分片处理，严禁单次硬塞全部文本导致截断，也严禁偷懒用简单正则冒充语义标注），产出一个精简增量补丁文件 **`weread-ai-patch.json`** 让我直接一键导回 App。",
+      "",
+      "## 一、输出补丁精确 Schema（必须 100% 严格遵循）",
+      "```json",
+      "{",
+      '  "schema": "weread-ai-enrichment-patch/v1",',
+      '  "generatedAt": "2026-12-31 07:30:00",',
+      '  "notePatches": {',
+      '    "<noteId>": {',
+      '      "tag": "仅当原 needTag=true 时填，严格取自 allowedPurposeTags 之一",',
+      '      "aiDomains": ["学科/领域1", "主题2"],',
+      '      "aiKeywords": ["隐性概念词1", "底层模型词2"],',
+      '      "aiAttachHints": [{"id": "已有永久卡id", "rel": "EVIDENCE|CRITIQUE|SPARK", "reason": "15~24字中文理由", "score": 88}],',
+      '      "aiRelatedNoteIds": ["跨书强相关书摘id1", "id2"],',
+      '      "aiTaggedAt": "2026-12-31 07:30:00",',
+      '      "aiLinksCheckedAt": "2026-12-31 07:30:00"',
+      "    }",
+      "  },",
+      '  "zettelPatches": {',
+      '    "<zettelId>": {',
+      '      "tags": ["仅当原 tags 为空时补齐 1~3 个主题词，优先复用 existingTopicTags"],',
+      '      "cardKind": "insight|concept（仅当 needKind=true 时输出）",',
+      '      "aiKindChecked": true,',
+      '      "aiDomains": ["学科领域1", "领域2"],',
+      '      "aiKeywords": ["跨学科模型词1", "概念词2"],',
+      '      "aiMetaHash": "严格按下方 FNV-1a 算法计算的哈希",',
+      '      "aiLinkHints": [{"id": "另一张永久卡id", "dir": "N|S|W|E", "reason": "15~24字中文理由", "score": 90}],',
+      '      "aiLinksCheckedAt": "2026-12-31 07:30:00"',
+      "    }",
+      "  },",
+      '  "bookPatches": {',
+      '    "<bookTitle>": {',
+      '      "category": "学科分类（缺时补）",',
+      '      "aiSummary": "24~46字一句话核心主旨（缺时补）",',
+      '      "aiDigest": {',
+      '        "summary": "120~180字紧扣读者实际划线与想法的专属阅读脉络",',
+      '        "topics": ["可提炼永久卡议题1", "议题2", "议题3"],',
+      '        "domains": ["领域1", "领域2"],',
+      '        "noteCount": 32,',
+      '        "updatedAt": "2026-12-31 07:30:00"',
+      "      }",
+      "    }",
+      "  }",
+      "}",
+      "```",
+      "",
+      "## 二、关键约束（确保导入零丢失、空间不爆炸、以后只做增量）",
+      "1. **绝不覆盖手动数据**：如果 `pendingNotes` 某条 `needTag === false`（已有标签），不要覆盖它的 `tag`，只补齐 `aiDomains / aiKeywords / aiAttachHints / aiRelatedNoteIds` 并打上 `aiLinksCheckedAt`。",
+      "2. **严格控体积防撑爆 5MB localStorage**：",
+      "   - `aiAttachHints`：每条书摘仅在真正强契合 `allZettelsCatalog` 里某张已有永久卡（score ≥ 72）时才填 **最多 2 条**，无强契合返回 `[]`；",
+      "   - `aiRelatedNoteIds`（B 方案）：每条有效书摘仅存 **最多 2 个**跨书强相关书摘 ID（只存 ID 字符串不存长理由，且目标 ID 必须真实存在、非自身、最好不同书，提炼永久卡时会自动传递置顶）；",
+      "   - `aiLinkHints`（A 方案）：每张永久卡从 `allZettelsCatalog` 中挑出未链接的 **最多 3 张**强关联卡（`dir`: `N`=⬆️溯源 / `S`=⬇️延伸 / `W`=⬅️类比 / `E`=➡️碰撞）；",
+      "   - 所有处理完的书摘必须写 `aiLinksCheckedAt`，所有永久卡必须写 `aiLinksCheckedAt` 与精确 `aiMetaHash`。",
+      "3. **永久卡 `aiMetaHash` 精确算法（必须与 App 字节一致）**：",
+      "```js",
+      "function computeZettelMetaHash(title, body) {",
+      "  const s = `${title || ''}|${body || ''}`;",
+      "  let h = 2166136261;",
+      "  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }",
+      "  return (h >>> 0).toString(36) + '_' + s.length;",
+      "}",
+      "```",
+      "4. **隐形领域词收敛**：`aiDomains` 全库尽量收敛在 30~50 个规范中文领域词内（优先复用 `existingDomains`），以便跨书精准聚合。",
+      "5. **交付前必须跑校验脚本**：验证 JSON 合法、所有引用 ID 真实存在无幻觉、`aiLinkHints <= 3`、`aiAttachHints <= 2`、`aiRelatedNoteIds <= 2`、`aiMetaHash` 100% 匹配，并向我汇报各类标注与预制连接的数量统计。"
+    ].join("\n");
+  }
+
+  async function copyOfflineAiBatchPrompt() {
+    const text = buildOfflineAiBatchPromptText();
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      if (typeof showToast === "function") showToast("📋 已复制离线 AI 批处理 Prompt（含 A+B 预制连接规范），可配合导出数据直接发给 AI");
+    } catch {
+      if (typeof showToast === "function") showToast("复制失败，请检查剪贴板权限");
+    }
+  }
+
+  function exportPendingDataForOfflineAi() {
+    const pkg = getOfflinePendingPackage();
+    const total = pkg.counts.pendingNotes + pkg.counts.pendingZettels + pkg.counts.pendingBooks + pkg.counts.pendingDigests;
+    if (total === 0) {
+      if (typeof showToast === "function") showToast("✅ 当前所有有效书摘、永久卡与书籍均已完成标记与预制连接，暂无待处理数据");
+      return;
+    }
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const fname = `weread-ai-pending-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+    const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    if (typeof showToast === "function") {
+      showToast(`📦 已导出未处理数据：${pkg.counts.pendingNotes} 书摘 · ${pkg.counts.pendingZettels} 永久卡 · ${pkg.counts.pendingBooks + pkg.counts.pendingDigests} 书目`);
+    }
+  }
+
+  async function importOfflineAiPatchFile(event) {
+    const file = event?.target?.files?.[0];
+    if (event?.target) event.target.value = "";
+    if (!file) return;
+    let data = null;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      if (typeof showToast === "function") showToast("❌ 文件不是合法的 JSON");
+      return;
+    }
+    // 兼容直接导入完整备份文件（自动转交原有备份导入弹窗）
+    if (data && data.app === "weread-notes-backup" && typeof restoreJsonBackupWithConfirm === "function") {
+      restoreJsonBackupWithConfirm(data, file.name);
+      return;
+    }
+    if (!data || data.schema !== "weread-ai-enrichment-patch/v1") {
+      if (typeof showToast === "function") showToast("❌ 文件格式不匹配：请导入离线 AI 生成的 weread-ai-patch.json（schema: weread-ai-enrichment-patch/v1）");
+      return;
+    }
+
+    const stamp = data.generatedAt || (typeof nowStamp === "function" ? nowStamp() : new Date().toISOString());
+    const validNoteIds = new Set((notes || []).map((n) => n.id));
+    const validZettelIds = new Set((zettelCards || []).map((z) => z.id));
+    let nCount = 0;
+    let zCount = 0;
+    let bCount = 0;
+
+    // 1. 合并书摘补丁（绝不覆盖手写可见标签）
+    const notePatches = (data.notePatches && typeof data.notePatches === "object") ? data.notePatches : {};
+    Object.keys(notePatches).forEach((nid) => {
+      if (!validNoteIds.has(nid)) return;
+      const p = notePatches[nid];
+      if (!p || typeof p !== "object") return;
+      const cur = noteEdits[nid] || { tags: [], extra: "" };
+      if ((!Array.isArray(cur.tags) || cur.tags.length === 0) && p.tag && typeof p.tag === "string") {
+        cur.tags = [p.tag.trim()];
+        cur.aiTaggedAuto = true;
+      }
+      if (Array.isArray(p.aiDomains) && p.aiDomains.length) cur.aiDomains = mergeUniqueTerms(cur.aiDomains, p.aiDomains, 5);
+      if (Array.isArray(p.aiKeywords) && p.aiKeywords.length) cur.aiKeywords = mergeUniqueTerms(cur.aiKeywords, p.aiKeywords, 6);
+      if (Array.isArray(p.aiAttachHints)) {
+        cur.aiAttachHints = p.aiAttachHints
+          .filter((h) => h && validZettelIds.has(h.id))
+          .slice(0, 2)
+          .map((h) => ({
+            id: h.id,
+            rel: ["EVIDENCE", "CRITIQUE", "SPARK"].includes(String(h.rel || "").toUpperCase()) ? String(h.rel).toUpperCase() : "EVIDENCE",
+            reason: String(h.reason || "").trim().slice(0, 36),
+            score: Math.max(50, Math.min(99, Math.round(Number(h.score) || 80)))
+          }));
+      }
+      if (Array.isArray(p.aiRelatedNoteIds)) {
+        cur.aiRelatedNoteIds = [...new Set(p.aiRelatedNoteIds.filter((rid) => rid && rid !== nid && validNoteIds.has(rid)))].slice(0, 2);
+      }
+      if (p.aiTaggedAt || p.tag || p.aiDomains || p.aiKeywords) cur.aiTaggedAt = p.aiTaggedAt || stamp;
+      if (p.aiLinksCheckedAt || Array.isArray(p.aiAttachHints) || Array.isArray(p.aiRelatedNoteIds)) cur.aiLinksCheckedAt = p.aiLinksCheckedAt || stamp;
+      noteEdits[nid] = cur;
+      nCount++;
+    });
+
+    // 2. 合并永久卡补丁
+    const zettelPatches = (data.zettelPatches && typeof data.zettelPatches === "object") ? data.zettelPatches : {};
+    (zettelCards || []).forEach((z) => {
+      const p = zettelPatches[z.id];
+      if (!p || typeof p !== "object") return;
+      if ((!Array.isArray(z.tags) || z.tags.length === 0) && Array.isArray(p.tags) && p.tags.length) {
+        z.tags = parseTagListInput(p.tags.join(","), 3);
+      }
+      if (!z.aiKindChecked && (p.cardKind === "concept" || p.cardKind === "insight")) {
+        z.cardKind = p.cardKind;
+      }
+      if (p.aiKindChecked) z.aiKindChecked = true;
+      if (Array.isArray(p.aiDomains) && p.aiDomains.length) z.aiDomains = mergeUniqueTerms(z.aiDomains, p.aiDomains, 6);
+      if (Array.isArray(p.aiKeywords) && p.aiKeywords.length) z.aiKeywords = mergeUniqueTerms(z.aiKeywords, p.aiKeywords, 10);
+      if (Array.isArray(p.aiLinkHints)) {
+        z.aiLinkHints = p.aiLinkHints
+          .filter((h) => h && h.id !== z.id && validZettelIds.has(h.id))
+          .slice(0, 3)
+          .map((h) => ({
+            id: h.id,
+            dir: ["N", "S", "W", "E"].includes(String(h.dir || "").toUpperCase()) ? String(h.dir).toUpperCase() : "W",
+            reason: String(h.reason || "").trim().slice(0, 36),
+            score: Math.max(50, Math.min(99, Math.round(Number(h.score) || 82)))
+          }));
+      }
+      z.aiMetaHash = p.aiMetaHash || getZettelMetaHash(z);
+      if (p.aiLinksCheckedAt || Array.isArray(p.aiLinkHints)) z.aiLinksCheckedAt = p.aiLinksCheckedAt || stamp;
+      z.updatedAt = stamp;
+      zCount++;
+    });
+
+    // 3. 合并书籍补丁（绝不碰手写书评 bookEdits.review）
+    const bookPatches = (data.bookPatches && typeof data.bookPatches === "object") ? data.bookPatches : {};
+    (books || []).forEach((bk) => {
+      const p = bookPatches[bk.title];
+      if (!p || typeof p !== "object") return;
+      if (!String(bk.category || "").trim() && p.category) bk.category = String(p.category).trim().slice(0, 24);
+      if (!String(bk.aiSummary || "").trim() && p.aiSummary) bk.aiSummary = String(p.aiSummary).trim().slice(0, 90);
+      if (p.aiDigest && p.aiDigest.summary) {
+        bk.aiDigest = {
+          summary: String(p.aiDigest.summary).trim().slice(0, 300),
+          topics: Array.isArray(p.aiDigest.topics) ? p.aiDigest.topics.slice(0, 4).map((x) => String(x).trim()).filter(Boolean) : [],
+          domains: Array.isArray(p.aiDigest.domains) ? p.aiDigest.domains.slice(0, 3).map((x) => String(x).trim()).filter(Boolean) : [],
+          noteCount: Number(p.aiDigest.noteCount || 0),
+          updatedAt: p.aiDigest.updatedAt || stamp
+        };
+      }
+      bk.updatedAt = stamp;
+      bCount++;
+    });
+
+    if (typeof saveAll === "function") saveAll();
+    if (typeof refreshAllCardViews === "function") refreshAllCardViews();
+    if (typeof renderReviewPoolKpi === "function") renderReviewPoolKpi();
+    if (typeof renderShelf === "function") renderShelf();
+    renderBatchWorkbench();
+    if (typeof showToast === "function") {
+      showToast(`✅ 已无损合入离线 AI 补丁：${nCount} 条书摘 · ${zCount} 张永久卡 · ${bCount} 本书`, 4200);
+    }
   }
 
   function stopCloudAiBatch() {
@@ -845,7 +1220,13 @@
 
     const src = buildZettelSourceFromEditor();
     const curSig = buildEditorDraftSig(src);
-    const cached = state.cache.editorZettels && state.cache.editorZettels.sig === curSig ? state.cache.editorZettels : null;
+    const liveCached = state.cache.editorZettels && state.cache.editorZettels.sig === curSig ? state.cache.editorZettels : null;
+    // A 方案：若编辑的是已有卡片且带有离线预制 aiLinkHints，直接 0ms 瞬时展示无需发网络请求
+    const curCardObj = src.id ? (zettelCards || []).find((z) => z.id === src.id) : null;
+    const presetCached = (!liveCached && curCardObj && Array.isArray(curCardObj.aiLinkHints) && curCardObj.aiLinkHints.length)
+      ? { isPreset: true, elapsedMs: 0, matches: curCardObj.aiLinkHints }
+      : null;
+    const cached = liveCached || presetCached;
     const activeLinks = new Set(typeof draftZettelLinks !== "undefined" ? draftZettelLinks : []);
     const visibleMatches = cached
       ? cached.matches.filter((m) => !activeLinks.has(m.id)).map((m) => ({
@@ -887,11 +1268,13 @@
       `;
     }
 
-    const metaNote = cached ? `<span class="cloud-ai-meta">${esc(formatProviderBadge(cached))}</span>` : "";
+    const metaNote = cached
+      ? (cached.isPreset ? `<span class="cloud-ai-preset-tag">⚡ 离线预制 · 0ms</span>` : `<span class="cloud-ai-meta">${esc(formatProviderBadge(cached))}</span>`)
+      : "";
     box.innerHTML = `
       <div class="cloud-ai-head">
-        <button type="button" class="cloud-ai-trigger-btn" onclick="triggerCloudAiForEditorZettels(${cached ? "true" : "false"})" ${busy ? "disabled" : ""}>
-          ${busy ? "⏳ 云端 AI 思考中…" : (cached ? "🔄 重新用云端 AI 匹配双链" : "☁️ 云端 AI 推荐双链与东西南北方位")}
+        <button type="button" class="cloud-ai-trigger-btn" onclick="triggerCloudAiForEditorZettels(true)" ${busy ? "disabled" : ""}>
+          ${busy ? "⏳ 云端 AI 思考中…" : (cached ? "🔄 实时重新分析双链" : "☁️ 云端 AI 推荐双链与东西南北方位")}
         </button>
         ${metaNote}
       </div>
@@ -913,7 +1296,7 @@
     }
     const excludeIds = new Set(typeof draftZettelLinks !== "undefined" ? draftZettelLinks : []);
     if (src.id) excludeIds.add(src.id);
-    const candidates = selectCandidateZettels(excludeIds, `${src.title} ${src.body} ${src.tags.join(" ")}`, 40, src.domains, src.keywords);
+    const candidates = selectCandidateZettels(excludeIds, `${src.title} ${src.body} ${src.tags.join(" ")}`, 18, src.domains, src.keywords);
     if (!candidates.length) {
       if (typeof showToast === "function") showToast("当前没有可匹配的未关联永久卡");
       return;
@@ -1077,11 +1460,11 @@
 
     let candidates = [];
     if (isNotes) {
-      candidates = selectCandidateNotesForEditor(30);
+      candidates = selectCandidateNotesForEditor(18);
     } else {
       const excludeIds = new Set(typeof draftZettelLinks !== "undefined" ? draftZettelLinks : []);
       if (src.id) excludeIds.add(src.id);
-      candidates = selectCandidateZettels(excludeIds, `${src.title} ${src.body} ${src.tags.join(" ")}`, 40, src.domains, src.keywords);
+      candidates = selectCandidateZettels(excludeIds, `${src.title} ${src.body} ${src.tags.join(" ")}`, 18, src.domains, src.keywords);
     }
     if (!candidates.length) {
       if (typeof showToast === "function") showToast(isNotes ? "暂无可分析的候选书摘" : "暂无可分析的候选永久卡");
@@ -1130,7 +1513,12 @@
       return;
     }
 
-    const cached = state.cache.attachByNote.get(noteId) || null;
+    const liveCached = state.cache.attachByNote.get(noteId) || null;
+    const ne = typeof noteEdits !== "undefined" && noteEdits ? (noteEdits[noteId] || {}) : {};
+    const presetCached = (!liveCached && Array.isArray(ne.aiAttachHints) && ne.aiAttachHints.length)
+      ? { isPreset: true, elapsedMs: 0, matches: ne.aiAttachHints }
+      : null;
+    const cached = liveCached || presetCached;
     const busy = state.busy.attachNote;
     const err = state.errors.attachNote;
 
@@ -1169,11 +1557,13 @@
       }
     }
 
-    const metaNote = cached ? `<span class="cloud-ai-meta">${esc(formatProviderBadge(cached))}</span>` : "";
+    const metaNote = cached
+      ? (cached.isPreset ? `<span class="cloud-ai-preset-tag">⚡ 离线预制 · 0ms</span>` : `<span class="cloud-ai-meta">${esc(formatProviderBadge(cached))}</span>`)
+      : "";
     bar.innerHTML = `
       <div class="cloud-ai-head">
-        <button type="button" class="cloud-ai-trigger-btn" onclick="triggerCloudAiForAttachNote(${cached ? "true" : "false"})" ${busy ? "disabled" : ""}>
-          ${busy ? "⏳ 云端 AI 分析该挂哪张卡…" : (cached ? "🔄 重新用云端 AI 推荐挂入" : "☁️ 云端 AI 帮选挂哪张永久卡")}
+        <button type="button" class="cloud-ai-trigger-btn" onclick="triggerCloudAiForAttachNote(true)" ${busy ? "disabled" : ""}>
+          ${busy ? "⏳ 云端 AI 分析该挂哪张卡…" : (cached ? "🔄 实时重新分析挂入" : "☁️ 云端 AI 帮选挂哪张永久卡")}
         </button>
         ${metaNote}
       </div>
@@ -1209,7 +1599,7 @@
     if (!n) return;
     const ne = typeof noteEdits !== "undefined" && noteEdits ? (noteEdits[n.id] || {}) : {};
     const extra = ne.extra ? String(ne.extra) : "";
-    const candidates = selectCandidateZettels(new Set(), `${n.quote || ""} ${n.thought || ""} ${extra}`, 40, ne.aiDomains || [], ne.aiKeywords || []);
+    const candidates = selectCandidateZettels(new Set(), `${n.quote || ""} ${n.thought || ""} ${extra}`, 18, ne.aiDomains || [], ne.aiKeywords || []);
     if (!candidates.length) {
       if (typeof showToast === "function") showToast("还没有可挂入的永久卡");
       return;
@@ -1250,7 +1640,11 @@
   // ==================== 位置 4：纸卡叠栈「🔍 发现潜在未链接关联」 ====================
   function getCloudAiDeckSectionHtml(card, paneIdx) {
     if (!hasCloudAiKey() || !card || !card.id) return "";
-    const cached = state.cache.deckByCard.get(card.id) || null;
+    const liveCached = state.cache.deckByCard.get(card.id) || null;
+    const presetCached = (!liveCached && Array.isArray(card.aiLinkHints) && card.aiLinkHints.length)
+      ? { isPreset: true, elapsedMs: 0, matches: card.aiLinkHints }
+      : null;
+    const cached = liveCached || presetCached;
     const busy = state.busy.deckCardId === card.id;
     const err = state.errors.deckByCard.get(card.id) || "";
     const linked = new Set(card.links || []);
@@ -1290,12 +1684,14 @@
       `;
     }
 
-    const metaNote = cached ? `<span class="cloud-ai-meta">${esc(formatProviderBadge(cached))}</span>` : "";
+    const metaNote = cached
+      ? (cached.isPreset ? `<span class="cloud-ai-preset-tag">⚡ 离线预制 · 0ms</span>` : `<span class="cloud-ai-meta">${esc(formatProviderBadge(cached))}</span>`)
+      : "";
     return `
       <div class="cloud-ai-deck-box">
         <div class="cloud-ai-head">
-          <button type="button" class="cloud-ai-trigger-btn" onclick="triggerCloudAiForDeckCard('${eAttr(card.id)}', ${cached ? "true" : "false"})" ${busy ? "disabled" : ""}>
-            ${busy ? "⏳ 云端 AI 寻找潜在关联…" : (cached ? "🔄 重新用云端 AI 找关联" : "☁️ 云端 AI 发现潜在关联与方位")}
+          <button type="button" class="cloud-ai-trigger-btn" onclick="triggerCloudAiForDeckCard('${eAttr(card.id)}', true)" ${busy ? "disabled" : ""}>
+            ${busy ? "⏳ 云端 AI 寻找潜在关联…" : (cached ? "🔄 实时重新找关联" : "☁️ 云端 AI 发现潜在关联与方位")}
           </button>
           ${metaNote}
         </div>
@@ -1317,7 +1713,7 @@
     (zettelCards || []).forEach((other) => {
       if ((other.links || []).includes(card.id)) excludeIds.add(other.id);
     });
-    const candidates = selectCandidateZettels(excludeIds, `${card.title || ""} ${card.body || ""} ${(card.tags || []).join(" ")}`, 40, card.aiDomains || [], card.aiKeywords || []);
+    const candidates = selectCandidateZettels(excludeIds, `${card.title || ""} ${card.body || ""} ${(card.tags || []).join(" ")}`, 18, card.aiDomains || [], card.aiKeywords || []);
     if (!candidates.length) {
       if (typeof showToast === "function") showToast("这张卡已和现有卡片充分关联，没有更多候选卡");
       return;
@@ -1365,6 +1761,10 @@
   window.startCloudAiBatch = startCloudAiBatch;
   window.stopCloudAiBatch = stopCloudAiBatch;
   window.undoLastBatchTagNotes = undoLastBatchTagNotes;
+  window.copyOfflineAiBatchPrompt = copyOfflineAiBatchPrompt;
+  window.exportPendingDataForOfflineAi = exportPendingDataForOfflineAi;
+  window.importOfflineAiPatchFile = importOfflineAiPatchFile;
+  window.getOfflinePendingPackage = getOfflinePendingPackage;
   window.saveAndTestCloudAiKey = saveAndTestCloudAiKey;
   window.clearCloudAiKey = clearCloudAiKey;
   window.renderCloudAiEditorBar = renderCloudAiEditorBar;

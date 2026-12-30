@@ -723,6 +723,10 @@ function refreshAllCardViews() {
   if (currentTabName === "review" && currentReviewMode === "zettel" && typeof renderRevisitZettelCard === "function") {
     renderRevisitZettelCard();
   }
+  if (currentTabName === "review" && currentReviewMode === "muted" && typeof renderMutedNotesList === "function") {
+    renderMutedNotesList();
+  }
+  if (typeof updateMutedCountBadge === "function") updateMutedCountBadge();
   if (typeof renderImportDiffModal === "function" && !document.getElementById("importDiffModal")?.classList.contains("hidden")) {
     renderImportDiffModal();
   }
@@ -822,7 +826,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261231-r14";
+const APP_BUILD = "20261231-r15";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -1682,7 +1686,7 @@ function getBookNoteCounts(title) {
 
 // 面板内左右滑动切换：书架与年度切换顶部胶囊，随机回顾/卡片笔记盒切换当前面板顶部板块（不再跨底栏切换主面板）
 (function initPanelSwipe() {
-  const REVIEW_MODES = ["digest", "zettel"];
+  const REVIEW_MODES = ["digest", "zettel", "muted"];
   const VAULT_MODES = ["zettel", "moc", "graph", "lit"];
   const EXCLUDED_SELECTOR = [
     "#noteCarousel",
@@ -1951,6 +1955,7 @@ function openSettingsModal(initialTab = "") {
   if (typeof syncDevModeSettingsUI === "function") syncDevModeSettingsUI();
   if (typeof refreshLocalAiSettingsUI === "function") refreshLocalAiSettingsUI();
   if (typeof refreshCloudAiSettingsUI === "function") refreshCloudAiSettingsUI();
+  if (typeof refreshTtsSettingsUI === "function") refreshTtsSettingsUI();
   switchSettingsTab(initialTab || currentSettingsTab || "sync");
   document.getElementById("settingsModal")?.classList.remove("hidden");
   pushNavState({ tab: currentTabName, view: "modal-settings" });
@@ -2194,6 +2199,7 @@ function switchShelfSubMode() {
 }
 
 function switchTab(name, fromPop = false) {
+  if (typeof stopNoteTts === "function") stopNoteTts();
   let requestedAnnual = false;
   if (name === "books") {
     name = "shelf";
@@ -4016,7 +4022,7 @@ function renderCarousel() {
         </div>
       </div>
       ${timeRowHtml}
-      <div class="quote-box">${escapeHtml(note.quote)}</div>
+      <div class="quote-box has-tts">${escapeHtml(note.quote)}${typeof renderNoteTtsButtonHtml === "function" ? renderNoteTtsButtonHtml(note.id) : ""}</div>
       ${thoughtHtml}
       <div class="review-tags-row">${tagButtons}</div>
       <button type="button" id="extraPrompt-${idx}" class="review-extra-prompt ${hasExtra ? "hidden" : ""}" onclick="openReviewExtraBox(${idx}, '${escAttr(note.id)}')">✏️ 补充一句现在的想法或整理备注...</button>
@@ -4180,6 +4186,7 @@ function goToSlide(idx) {
 
 // 无缝循环切换：1 的上一张平滑向左滑到末尾，末尾下一张平滑向右滑到 1
 function slideBy(delta) {
+  if (typeof stopNoteTts === "function") stopNoteTts();
   goToSlide(currentSlideIdx + delta);
 }
 
@@ -5843,7 +5850,7 @@ function openBookDetail(title, returnCtx = null) {
           ${tagsHtml}
         </div>
       </div>
-      <div class="quote-box">${escapeHtml(n.quote)}</div>
+      <div class="quote-box has-tts">${escapeHtml(n.quote)}${typeof renderNoteTtsButtonHtml === "function" ? renderNoteTtsButtonHtml(n.id) : ""}</div>
       ${n.thought ? `<div class="thought-box">💭 当时想法${n.thoughtCreatedAt ? `<span class="thought-time-badge">🕒 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}：${escapeHtml(n.thought)}</div>` : ""}
       ${ne.extra ? `<div class="muted" style="color: #1d4ed8; font-size: 13px; margin-bottom: 6px;">✍️ 整理备注：${escapeHtml(ne.extra)}</div>` : ""}
       <div class="card-time-meta">${n.createdAt ? `<span>🕒 划线 ${escapeHtml(n.createdAt)}</span>` : ""}${n.thoughtCreatedAt && n.thoughtCreatedAt !== n.createdAt ? `<span>💭 想法 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}<span class="note-card-fold-hint">点卡片展开操作 ▾</span></div>
@@ -7626,6 +7633,14 @@ function scoreNotesForZettelDraft() {
     mergeHiddenAiTerms(parseHiddenAiTerms(document.getElementById("zettelAiKeywordsInput")?.value || "", 12), srcHiddenForNotes.keywords, 14)
       .map((x) => x.toLowerCase())
   );
+  // B 方案传递：把来源书摘预制的跨书关联书摘 ID 聚合进推荐加权集合（0ms 瞬时置顶）
+  const prelinkedNoteIdSet = new Set();
+  (draftZettelSourceNoteIds || []).forEach((sid) => {
+    const sne = noteEdits && noteEdits[sid];
+    if (sne && Array.isArray(sne.aiRelatedNoteIds)) {
+      sne.aiRelatedNoteIds.forEach((rid) => { if (rid && !excluded.has(rid)) prelinkedNoteIdSet.add(rid); });
+    }
+  });
 
   const excluded = new Set([...(draftZettelLinks || []), ...(draftZettelSourceNoteIds || [])]);
   if (draftZettelSourceNoteId) excluded.add(draftZettelSourceNoteId);
@@ -7716,8 +7731,12 @@ function scoreNotesForZettelDraft() {
       reasons.push(`主题词:${sharedConcepts.slice(0, 2).join("/")}`);
     }
 
-    // 4. 轻量中文关键词匹配 + 隐形 AI 领域与隐性概念词跨书精准召回
+    // 4. 轻量中文关键词匹配 + 隐形 AI 领域与隐性概念词 + 预制跨书摘关联（A+B）
     const nEditObj = noteEdits[n.id] || {};
+    if (prelinkedNoteIdSet.has(n.id)) {
+      score += 26;
+      reasons.unshift("🔗 预制跨书关联");
+    }
     const nAiKws = (nEditObj.aiKeywords || []).filter((k) => ctxAiKeywordsLow.has(String(k).toLowerCase()));
     if (nAiKws.length) {
       score += Math.min(24, nAiKws.length * 9);
@@ -13426,8 +13445,14 @@ function scoreZettelForNote(z, note) {
     }
   }
 
-  // 1.5 隐形 AI 领域与隐性概念词匹配（0ms 零字重合召回，无需跑向量模型）
+  // 1.5 隐形 AI 领域与隐性概念词匹配 + 预制挂靠建议（A 方案 0ms 置顶）
   const nEdit = noteEdits[note.id] || {};
+  const presetAttach = Array.isArray(nEdit.aiAttachHints) ? nEdit.aiAttachHints.find((h) => h && h.id === z.id) : null;
+  if (presetAttach) {
+    score += 36;
+    const relIcon = presetAttach.rel === "CRITIQUE" ? "⚡" : (presetAttach.rel === "SPARK" ? "💡" : "📊");
+    reasons.unshift(`⚡ 预制推荐 ${relIcon} ${presetAttach.reason || ""}`.trim());
+  }
   const nAiDomsLow = new Set((nEdit.aiDomains || []).map((d) => String(d).toLowerCase()));
   const nAiKwsLow = new Set((nEdit.aiKeywords || []).map((k) => String(k).toLowerCase()));
   const zSharedAiKws = (z.aiKeywords || []).filter((k) => nAiKwsLow.has(String(k).toLowerCase()));
@@ -13713,7 +13738,7 @@ function renderVault() {
           ${tagsHtml}
         </div>
       </div>
-      <div class="quote-box" style="margin:8px 0;">${escapeHtml(n.quote)}</div>
+      <div class="quote-box has-tts" style="margin:8px 0;">${escapeHtml(n.quote)}${typeof renderNoteTtsButtonHtml === "function" ? renderNoteTtsButtonHtml(n.id) : ""}</div>
       ${n.thought ? `<div class="thought-box">💭 当时想法${n.thoughtCreatedAt ? `<span class="thought-time-badge">🕒 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}：${escapeHtml(n.thought)}</div>` : ""}
       ${e.extra ? `<div class="muted" style="color:#1d4ed8; font-size:13px; margin-bottom:6px;">✍️ 整理备注：${escapeHtml(e.extra)}</div>` : ""}
       <div class="card-time-meta">
@@ -14140,22 +14165,156 @@ function exportOrganizedMarkdown() {
 
 applyPrefilledCatalog();
 syncVaultTagOptions();
-// --- 随机回顾双模式：消化新书摘 vs 重温永久卡（含孤立卡重访） ---
-let currentReviewMode = "digest"; // 'digest' | 'zettel'
+// --- 随机回顾三模式：消化新书摘 / 重温永久卡 / 🔇 阅读随记列表 ---
+let currentReviewMode = "digest"; // 'digest' | 'zettel' | 'muted'
 let currentRevisitZettelId = "";
+let mutedNotesSortField = "createdAt"; // 'createdAt' | 'updatedAt' | 'book' | 'thought' | 'length'
+let mutedNotesSortDesc = true;
+
+function updateMutedCountBadge() {
+  const badge = document.getElementById("reviewMutedCountBadge");
+  if (!badge) return;
+  const cnt = (notes || []).filter((n) => isNoteMuted(n.id)).length;
+  badge.textContent = cnt > 0 ? ` (${cnt})` : "";
+}
+
+function setMutedNotesSort(field) {
+  if (mutedNotesSortField === field) {
+    mutedNotesSortDesc = !mutedNotesSortDesc;
+  } else {
+    mutedNotesSortField = field;
+    mutedNotesSortDesc = field !== "book";
+  }
+  renderMutedNotesList();
+}
+
+function toggleMutedNotesSortDir() {
+  mutedNotesSortDesc = !mutedNotesSortDesc;
+  renderMutedNotesList();
+}
+
+function unmuteNoteFromList(encodedId) {
+  const id = decodeURIComponent(encodedId || "");
+  const ne = noteEdits[id];
+  if (!ne || !Array.isArray(ne.tags)) return;
+  ne.tags = ne.tags.filter((t) => t !== NOTE_MUTE_TAG);
+  ne.aiTaggedAuto = false;
+  ne.updatedAt = nowStamp();
+  saveNoteEditsOnly();
+  updateMutedCountBadge();
+  renderMutedNotesList();
+  if (typeof renderReviewPoolKpi === "function") renderReviewPoolKpi();
+  if (typeof renderWeeklyPipeline === "function") renderWeeklyPipeline();
+  showToast("♻️ 已移出阅读随记，重新回到随机回顾池");
+}
+
+function renderMutedNotesList() {
+  updateMutedCountBadge();
+  const listEl = document.getElementById("reviewMutedList");
+  const sumEl = document.getElementById("reviewMutedSummary");
+  const dirBtn = document.getElementById("mutedSortDirBtn");
+  const sortBar = document.getElementById("reviewMutedSortBar");
+  if (!listEl) return;
+
+  if (dirBtn) dirBtn.textContent = mutedNotesSortDesc ? "↓" : "↑";
+  if (sortBar) {
+    sortBar.querySelectorAll("button[data-sort]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.sort === mutedNotesSortField);
+    });
+  }
+
+  const kw = (document.getElementById("reviewMutedSearch")?.value || "").trim().toLowerCase();
+  const tokens = kw ? kw.split(/\s+/).filter(Boolean) : [];
+  let items = (notes || []).filter((n) => n && isNoteMuted(n.id));
+  const totalMuted = items.length;
+
+  if (tokens.length) {
+    items = items.filter((n) => {
+      const ne = noteEdits[n.id] || {};
+      const hay = `${n.book || ""} ${n.chapter || ""} ${n.quote || ""} ${n.thought || ""} ${ne.extra || ""}`.toLowerCase();
+      return tokens.every((tk) => hay.includes(tk));
+    });
+  }
+
+  const dir = mutedNotesSortDesc ? -1 : 1;
+  items.sort((a, b) => {
+    const ea = noteEdits[a.id] || {};
+    const eb = noteEdits[b.id] || {};
+    if (mutedNotesSortField === "updatedAt") {
+      return String(a.updatedAt || ea.updatedAt || "").localeCompare(String(b.updatedAt || eb.updatedAt || "")) * dir;
+    }
+    if (mutedNotesSortField === "book") {
+      return String(a.book || "").localeCompare(String(b.book || ""), "zh-CN") * dir
+        || String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+    }
+    if (mutedNotesSortField === "thought") {
+      const ha = (a.thought && a.thought.trim()) || (ea.extra && ea.extra.trim()) ? 1 : 0;
+      const hb = (b.thought && b.thought.trim()) || (eb.extra && eb.extra.trim()) ? 1 : 0;
+      if (ha !== hb) return (ha - hb) * dir;
+      return String(a.createdAt || "").localeCompare(String(b.createdAt || "")) * dir;
+    }
+    if (mutedNotesSortField === "length") {
+      return ((a.quote || "").length - (b.quote || "").length) * dir;
+    }
+    return String(a.createdAt || "").localeCompare(String(b.createdAt || "")) * dir;
+  });
+
+  if (sumEl) {
+    sumEl.textContent = kw
+      ? `共 ${totalMuted} 条阅读随记 · 当前匹配 ${items.length} 条（移出随记后会回到随机回顾池）`
+      : `共 ${totalMuted} 条阅读随记（已静默移出随机回顾；点「♻️ 移出随记」随时恢复）`;
+  }
+
+  if (!items.length) {
+    listEl.innerHTML = `<div class="muted" style="text-align:center;padding:22px 8px;font-size:12.5px;">${totalMuted ? "没有匹配的阅读随记" : "暂无标记为「🔇 阅读随记」的书摘"}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = items.slice(0, 300).map((n) => {
+    const ne = noteEdits[n.id] || {};
+    const timeMeta = [
+      n.createdAt ? `🕒 划线 ${escapeHtml(n.createdAt)}` : "",
+      (ne.updatedAt && ne.updatedAt !== n.createdAt) ? `🏷️ 整理 ${escapeHtml(ne.updatedAt)}` : ""
+    ].filter(Boolean).join(" · ");
+    return `
+      <div class="muted-note-card" data-dbl-action="note-edit" data-dbl-id="${escAttr(n.id)}">
+        <div class="between" style="gap:6px;margin-bottom:5px;">
+          <span class="muted clickable-title" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" onclick="openBookFromAnywhere('${escAttr(n.book)}')">📖 ${escapeHtml(formatNoteSource(n))}</span>
+          <button type="button" class="ghost" style="padding:2px 8px;font-size:11px;color:#0f766e;flex-shrink:0;" onclick="unmuteNoteFromList('${escAttr(n.id)}')">♻️ 移出随记</button>
+        </div>
+        <div class="quote-box has-tts" style="margin:0 0 6px;">${escapeHtml(n.quote)}${typeof renderNoteTtsButtonHtml === "function" ? renderNoteTtsButtonHtml(n.id) : ""}</div>
+        ${n.thought ? `<div class="thought-box" style="margin-bottom:5px;">💭 当时想法：${escapeHtml(n.thought)}</div>` : ""}
+        ${ne.extra ? `<div class="muted" style="color:#1d4ed8;font-size:12px;margin-bottom:5px;">✍️ 备注：${escapeHtml(ne.extra)}</div>` : ""}
+        <div class="between" style="gap:6px;font-size:11px;color:#64748b;">
+          <span>${timeMeta}</span>
+          <div class="row" style="gap:4px;">
+            <button type="button" class="ghost" style="padding:2px 7px;font-size:11px;" onclick="openNoteEditModal('${escAttr(n.id)}')">✏️ 编辑</button>
+            <button type="button" class="ghost" style="padding:2px 7px;font-size:11px;color:#4f46e5;" onclick="openZettelFromNote('${escAttr(n.id)}')">🧬 提炼</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("") + (items.length > 300 ? `<div class="muted" style="text-align:center;font-size:11.5px;padding:8px;">仅展示前 300 条，使用顶部搜索框可精准查找更多随记</div>` : "");
+}
 
 function switchReviewMode(mode) {
+  if (typeof stopNoteTts === "function") stopNoteTts();
   currentReviewMode = mode;
   document.getElementById("reviewModeDigestBtn")?.classList.toggle("active", mode === "digest");
   document.getElementById("reviewModeZettelBtn")?.classList.toggle("active", mode === "zettel");
+  document.getElementById("reviewModeMutedBtn")?.classList.toggle("active", mode === "muted");
   document.getElementById("reviewDigestSection")?.classList.toggle("hidden", mode !== "digest");
   document.getElementById("reviewZettelSection")?.classList.toggle("hidden", mode !== "zettel");
+  document.getElementById("reviewMutedSection")?.classList.toggle("hidden", mode !== "muted");
+  updateMutedCountBadge();
   if (mode === "zettel") {
     if (!currentRevisitZettelId || !zettelCards.some((z) => z.id === currentRevisitZettelId)) {
       pickRevisitZettelCard();
     } else {
       renderRevisitZettelCard();
     }
+  } else if (mode === "muted") {
+    renderMutedNotesList();
   }
 }
 
@@ -15638,6 +15797,7 @@ async function initApp() {
   updateZettelBadge();
   updateZettelDraftBadge();
   updateMocBadge();
+  if (typeof updateMutedCountBadge === "function") updateMutedCountBadge();
   updateSummary();
   renderShelf();
   renderBooks();
