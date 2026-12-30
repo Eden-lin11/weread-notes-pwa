@@ -134,7 +134,6 @@
         </div>
         <div class="row shelf-head-actions">
           <button type="button" id="annualResetDateBtn" class="vault-outline-link-btn hidden" onclick="resetDateFilters()">重置筛选</button>
-          <button type="button" id="openAnnualReportBtn" class="vault-subtle-btn annual-report-entry-btn" onclick="openAnnualReportModal()" title="打开本年度互动翻页阅读报告，支持保存阅读书签与全年封面墙长图">📖 年度报告</button>
           <button type="button" id="batchDoubanBtn" class="vault-subtle-btn" onclick="startBatchDoubanLookup()" title="按 ISBN 优先批量自动查询缺失的豆瓣评分并填入">🔍 批量查豆瓣</button>
           <button type="button" class="vault-subtle-btn" onclick="toggleAiHelper()" title="使用 AI 批量补全缺失字数与豆瓣评分">🤖 AI补全</button>
         </div>
@@ -700,6 +699,8 @@
         <div class="settings-section" style="margin-bottom: 0;">
           <div class="settings-section-title">🛠️ 常用管理与帮助</div>
           <div class="settings-tool-grid">
+            <button type="button" id="settingsAnnualReportBtn" class="settings-tool-tile" onclick="closeSettingsModal(); openAnnualReportModal()">📖 年度报告</button>
+            <button type="button" id="settingsUsageStatsBtn" class="settings-tool-tile" onclick="openUsageStatsModal()">📊 使用统计</button>
             <button type="button" class="settings-tool-tile" onclick="openTrashModal()">🗑️ 回收站 <span id="trashBadgeCount"></span></button>
             <button type="button" class="settings-tool-tile" onclick="openTagManagerModal()">🏷️ 标签管理</button>
             <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openHelpGuide('workflow')">📖 完整使用手册</button>
@@ -1666,6 +1667,34 @@
     </div>
   </div>
 
+  <!-- 本地功能使用量统计与 AI 产品复盘导出弹窗（纯本地匿名计数，不含任何笔记内容） -->
+  <div id="usageStatsModal" class="modal-backdrop hidden" style="z-index: 942;" onclick="if(event.target===this) closeUsageStatsModal()">
+    <div class="modal-card" style="max-width: 540px;">
+      <div class="between" style="margin-bottom: 8px; gap: 8px;">
+        <h2 style="margin: 0; font-size: 16px;">📊 功能使用量统计（发给 AI 体检）</h2>
+        <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeUsageStatsModal()">关闭</button>
+      </div>
+      <div class="muted" style="font-size: 11.5px; line-height: 1.55; margin-bottom: 8px;">
+        纯本地静默记录各功能点击与完成次数（绝不含任何书名、划线或笔记内容）。导出报告自带给 AI 的产品复盘与减法审计指令，方便定期评估哪些功能多余或操作繁琐。
+      </div>
+      <div id="usageStatsRangeRow" class="row" style="gap: 5px; margin-bottom: 9px; flex-wrap: wrap;">
+        <button type="button" class="sort-chip" data-days="7" onclick="setUsageStatsRange(7)">近 7 天</button>
+        <button type="button" class="sort-chip active" data-days="30" onclick="setUsageStatsRange(30)">近 30 天</button>
+        <button type="button" class="sort-chip" data-days="90" onclick="setUsageStatsRange(90)">近 90 天</button>
+        <button type="button" class="sort-chip" data-days="0" onclick="setUsageStatsRange(0)">全部记录</button>
+      </div>
+      <div id="usageStatsSummary"></div>
+      <div id="usageStatsList" style="max-height: 44vh; overflow-y: auto; margin-bottom: 10px;"></div>
+      <div class="between" style="gap: 6px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid #e2e8f0;">
+        <button type="button" class="danger-ghost" onclick="confirmResetUsageStats()">🗑️ 清空统计</button>
+        <div class="row" style="gap: 6px;">
+          <button type="button" class="secondary" onclick="downloadUsageAiReport()">💾 导出报告 (.md)</button>
+          <button type="button" onclick="copyUsageAiReport()">📋 复制给 AI 分析</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="appLoadingOverlay" class="app-loading-overlay hidden" role="status" aria-live="polite">
     <div class="app-loading-card">
       <div class="app-loading-spinner" aria-hidden="true"></div>
@@ -1679,6 +1708,7 @@
   <script src="./annual-report.js"></script>
   <script src="./ai-semantic.js"></script>
   <script src="./sync-and-backup.js"></script>
+  <script src="./usage-telemetry.js"></script>
   <script src="./feedback.js"></script>
 <script>
   window.addEventListener("load", () => {

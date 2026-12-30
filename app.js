@@ -406,9 +406,9 @@ function renderReviewPoolKpi() {
   }
 
   const items = [
+    { key: "thought", label: "带个人想法", sub: "高价值", count: thoughtCnt, dot: "#7c3aed", active: thoughtOnly },
     { key: "all", label: "新鲜优先", sub: mutedCnt > 0 ? `不含 ${mutedCnt} 随记` : "全部书摘", count: activeNotes.length, dot: "#2563eb", active: filterVal === "ALL" && !thoughtOnly },
     { key: "untagged", label: "仅未打标", sub: "待分流", count: untaggedCnt, dot: "#f59e0b", active: filterVal === "UNTAGGED" && !thoughtOnly },
-    { key: "thought", label: "带个人想法", sub: "高价值", count: thoughtCnt, dot: "#7c3aed", active: thoughtOnly },
     { key: "collision", label: "双卡碰撞", sub: "灵感组合", count: "⚡", dot: "#0d9488", active: false }
   ];
 
@@ -822,7 +822,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261230-r8";
+const APP_BUILD = "20261230-r9";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -1706,7 +1706,7 @@ function pushNavState(stateObj) {
 }
 
 function getTopOpenModalId() {
-  const order = ["annualReportAiModal", "annualReportOverlay", "helpPopoverModal", "spawnSeedModal", "zettelRecModal", "tagManagerModal", "changelogModal", "manualOverlay", "helpGuideModal", "confirmModal", "feedbackModal", "backupRestoreModal", "trashModal", "settingsModal", "attachZettelModal", "quickCaptureModal", "collisionModal", "mocModal", "zettelModal", "cardEditorModal", "graphPreviewModal", "noteEditModal", "bookEditModal", "importDiffModal"];
+  const order = ["annualReportAiModal", "annualReportOverlay", "helpPopoverModal", "usageStatsModal", "spawnSeedModal", "zettelRecModal", "tagManagerModal", "changelogModal", "manualOverlay", "helpGuideModal", "confirmModal", "feedbackModal", "backupRestoreModal", "trashModal", "settingsModal", "attachZettelModal", "quickCaptureModal", "collisionModal", "mocModal", "zettelModal", "cardEditorModal", "graphPreviewModal", "noteEditModal", "bookEditModal", "importDiffModal"];
   return order.find((id) => {
     const el = document.getElementById(id);
     return el && !el.classList.contains("hidden");
@@ -1719,6 +1719,7 @@ function closeTopModalStep(fromPopState = false) {
   if (topModal === "annualReportAiModal" && typeof closeAnnualReportAiModal === "function") { closeAnnualReportAiModal(); return true; }
   if (topModal === "annualReportOverlay" && typeof closeAnnualReportModal === "function") { closeAnnualReportModal(); return true; }
   if (topModal === "helpPopoverModal" && typeof closeHelpPopover === "function") { closeHelpPopover(); return true; }
+  if (topModal === "usageStatsModal" && typeof closeUsageStatsModal === "function") { closeUsageStatsModal(); return true; }
   if (topModal === "spawnSeedModal" && typeof closeSpawnSeedModal === "function") { closeSpawnSeedModal(); return true; }
   if (topModal === "zettelRecModal" && typeof closeZettelRecModal === "function") { closeZettelRecModal(); return true; }
   if (topModal === "tagManagerModal" && typeof closeTagManagerModal === "function") { closeTagManagerModal(); return true; }
@@ -8482,12 +8483,16 @@ function renderZettelBox() {
     const showTypeChips = curFilter === "all" || curFilter === "insight" || curFilter === "concept";
     filterStrip.classList.toggle("hidden", !showTypeChips);
     if (showTypeChips) {
+      // 仅保留观点卡与概念卡；回看全部直接点上方看板「全部卡片」，或再点一次当前激活胶囊取消筛选
       const filters = [
-        { id: "all", label: `全部 ${zettelCards.length}` },
         { id: "insight", label: `💡 观点卡 ${insightCnt}` },
         { id: "concept", label: `📘 概念卡 ${conceptCnt}` }
       ];
-      filterStrip.innerHTML = filters.map((f) => `<button type="button" class="lit-chip ${curFilter === f.id ? "active" : ""}" onclick="setZettelFilter('${f.id}')">${f.label}</button>`).join("");
+      filterStrip.innerHTML = filters.map((f) => {
+        const isActive = curFilter === f.id;
+        const nextFilter = isActive ? "all" : f.id;
+        return `<button type="button" class="lit-chip ${isActive ? "active" : ""}" onclick="setZettelFilter('${nextFilter}')" aria-pressed="${isActive ? "true" : "false"}">${f.label}</button>`;
+      }).join("");
     } else {
       filterStrip.replaceChildren();
     }

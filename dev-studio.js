@@ -202,7 +202,8 @@
     ];
     for (const [id, label] of openModalChecks) {
       const el = document.getElementById(id);
-      if (el && !el.classList.contains("hidden")) {
+      const isOpen = el && (el.tagName === "DIALOG" ? Boolean(el.open) : !el.classList.contains("hidden"));
+      if (isOpen) {
         ctx += ` > ${label}`;
         break;
       }
