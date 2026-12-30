@@ -191,8 +191,7 @@ async function runSingleRoute(env, route, sys, user, maxTokens = 900) {
         generationConfig: {
           temperature: 0.2,
           maxOutputTokens: maxTokens,
-          responseMimeType: "application/json",
-          thinkingConfig: { thinkingBudget: 0 }
+          responseMimeType: "application/json"
         }
       };
 
@@ -200,7 +199,7 @@ async function runSingleRoute(env, route, sys, user, maxTokens = 900) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(reqBody),
-    signal: AbortSignal.timeout(14000)
+    signal: AbortSignal.timeout(12000)
   });
   if (!resp.ok) {
     const errJson = await resp.json().catch(() => null);
@@ -634,6 +633,11 @@ export async function onRequest(context) {
   const errTrail = [];
 
   for (const route of routes) {
+    // 总耗时超过 28 秒主动熔断，防止串行尝试过多慢模型拖死前端请求
+    if (errTrail.length > 0 && Date.now() - startedAt > 28000) {
+      errTrail.push("已达单次请求时间上限，快速返回交由前端退避重试");
+      break;
+    }
     try {
       const parsed = await runSingleRoute(env, route, sys, user, maxTokens);
       const nextUsed = usedToday + 1;
