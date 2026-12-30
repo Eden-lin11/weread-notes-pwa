@@ -656,11 +656,11 @@
         <div id="cloudAiSettingsSection" class="settings-section" style="padding: 10px 12px;">
           <details id="cloudAiSettingsDetails">
             <summary class="between" style="cursor: pointer; list-style: none; gap: 8px;">
-              <span style="font-size: 13px; font-weight: 700; color: #0f172a;">☁️ 私人云端 AI（Cloudflare Workers AI · 仅本人）</span>
+              <span style="font-size: 13px; font-weight: 700; color: #0f172a;">☁️ 私人云端 AI（CF + Google AI Studio · 仅本人）</span>
               <span id="cloudAiStatusBadge" class="ai-status-pill off">未解锁</span>
             </summary>
             <div id="cloudAiStatusDetail" class="muted" style="font-size: 11.5px; margin-top: 7px; line-height: 1.55;">
-              公开访客默认看不到任何云端 AI 按钮。仅本人在 Cloudflare Pages 配置 AI_ACCESS_KEY 并在此填一次口令后，才解锁按需点击推理。
+              公开访客默认看不到任何云端 AI 按钮。仅本人在 Cloudflare Pages 配置 AI_ACCESS_KEY（及可选 GEMINI_API_KEY）并在此填一次口令后解锁。
             </div>
             <div class="row" style="gap: 6px; margin-top: 8px; flex-wrap: nowrap;">
               <input type="password" id="cloudAiAccessKeyInput" autocomplete="off" placeholder="输入你的专属口令 AI_ACCESS_KEY" style="flex: 1; min-width: 0; font-size: 12.5px; padding: 6px 9px;" />
@@ -668,6 +668,22 @@
             <div class="row" style="gap: 6px; margin-top: 7px; flex-wrap: wrap;">
               <button type="button" id="cloudAiSaveTestBtn" class="secondary" style="padding: 5px 11px; font-size: 12px;" onclick="saveAndTestCloudAiKey()">🔐 保存并验证连接</button>
               <button type="button" id="cloudAiClearBtn" class="ghost hidden" style="padding: 5px 10px; font-size: 12px; color: #dc2626;" onclick="clearCloudAiKey()">清除口令</button>
+            </div>
+            <div id="cloudAiBatchWorkbench" class="hidden" style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;">
+              <div class="between" style="gap: 6px; margin-bottom: 7px; flex-wrap: wrap;">
+                <span style="font-size: 12px; font-weight: 700; color: #0369a1;">⚡ 离线增量知识库预标注台（已处理自动跳过）</span>
+                <select id="cloudAiProviderPrefSelect" onchange="setCloudAiProviderPref(this.value)" style="font-size: 11px; padding: 3px 6px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff;">
+                  <option value="auto">自动接力（实时CF / 批处理AI Studio）</option>
+                  <option value="gemini_first">优先 Google AI Studio 免费池</option>
+                  <option value="cf_only">仅 Cloudflare（零数据留存）</option>
+                </select>
+              </div>
+              <label class="row" style="gap: 6px; cursor: pointer; font-size: 11.5px; color: #475569; margin-bottom: 7px;">
+                <input type="checkbox" id="batchNotesThoughtOnly" checked onchange="renderCloudAiBatchWorkbench()" style="width: 14px; height: 14px; accent-color: #0284c7;" />
+                <span>任务① 优先只扫「带个人想法」的高价值书摘（取消勾选则扫全库未打标）</span>
+              </label>
+              <div id="cloudAiBatchProgress" class="hidden" style="margin-bottom: 8px; padding: 7px 9px; border-radius: 8px; background: #f0f9ff; border: 1px solid #bae6fd;"></div>
+              <div id="cloudAiBatchList" style="display: flex; flex-direction: column; gap: 6px;"></div>
             </div>
           </details>
         </div>
@@ -1230,6 +1246,20 @@
               <span class="muted" style="font-size: 11.5px; margin-left: 6px;">系统自动编号，仅需自定义时修改</span>
             </div>
           </details>
+
+          <details id="zettelAiMetaFold" class="advanced-fold" style="margin-top: 6px;">
+            <summary><span>🔮 隐形语义标签 <span id="zettelAiMetaBadge" class="muted" style="font-size: 11px; font-weight: 400;">（仅用于推荐）</span></span><span style="font-size: 11px; color: #64748b;">查看/修改</span></summary>
+            <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+              <div>
+                <label class="field-label" style="font-size: 11.5px;">学科 / 领域标签（平时隐藏，自动继承自来源书摘，逗号分隔）</label>
+                <input type="text" id="zettelAiDomainsInput" placeholder="如：认知心理学, 行为经济学, 习惯养成" oninput="saveZettelDraft();scheduleZettelNoteRecs()" onblur="autoSaveZettelOnBlur()" style="font-size: 12px;" />
+              </div>
+              <div>
+                <label class="field-label" style="font-size: 11.5px;">隐性概念词（用于零字重合跨书推荐，逗号分隔）</label>
+                <input type="text" id="zettelAiKeywordsInput" placeholder="如：奖励预测误差, 启动阻力, 系统1" oninput="saveZettelDraft();scheduleZettelNoteRecs()" onblur="autoSaveZettelOnBlur()" style="font-size: 12px;" />
+              </div>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -1438,6 +1468,19 @@
         <label class="field-label">🏷️ 书摘用途标签（固定 5 项）</label>
         <div class="row" id="editNoteTagsRow" style="gap: 6px; flex-wrap: wrap;"></div>
       </div>
+      <details id="editNoteAiMetaFold" class="advanced-fold" style="margin: 6px 0 8px;">
+        <summary><span>🔮 隐形语义标签 <span id="editNoteAiMetaBadge" class="muted" style="font-size: 11px; font-weight: 400;">（平时隐藏，仅用于推荐与继承）</span></span><span style="font-size: 11px; color: #64748b;">查看/修改</span></summary>
+        <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+          <div>
+            <label class="field-label" style="font-size: 11.5px;">隐形学科 / 领域标签（转化或挂靠永久卡时自动同步，逗号分隔）</label>
+            <input type="text" id="editNoteAiDomains" placeholder="如：认知心理学, 亲密关系" onblur="autoSaveNoteEditModal()" style="font-size: 12px;" />
+          </div>
+          <div>
+            <label class="field-label" style="font-size: 11.5px;">隐性概念词（用于跨书精准召回，逗号分隔）</label>
+            <input type="text" id="editNoteAiKeywords" placeholder="如：依恋模式, 情绪边界" onblur="autoSaveNoteEditModal()" style="font-size: 12px;" />
+          </div>
+        </div>
+      </details>
       <div class="row" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #f1f5f9; gap: 8px;">
         <button type="button" class="secondary" style="flex: 1; padding: 7px 10px; font-size: 13px;" onclick="attachZettelFromNoteEdit()">📎 挂入已有永久卡</button>
         <button type="button" class="secondary" style="flex: 1; padding: 7px 10px; font-size: 13px;" onclick="refineZettelFromNoteEdit()">🧬 提炼为永久卡</button>

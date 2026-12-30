@@ -1,13 +1,34 @@
 // Cloudflare Pages Function: POST /api/ai
-// 仅限配置了服务端 Secret `AI_ACCESS_KEY` 的本人使用，通过 Workers AI (env.AI) 做按需点击语义匹配。
-// 安全机制：常量时间口令校验 + KV 防爆破锁定（15分钟最多8次失败）+ 每日调用次数软上限保护免费 Neurons 额度。
+// 仅限配置了服务端 Secret `AI_ACCESS_KEY` 的本人使用。
+// 双云免费算力接力池：Cloudflare Workers AI (env.AI) + Google AI Studio (env.GEMINI_API_KEY) 共 8 个免费模型自动降级。
+// 支持：ping（零消耗检测）、match（4 处实时点击语义匹配）、batch（5 项离线增量预标注）。
 
-const DEFAULT_DAILY_LIMIT = 120;
+const DEFAULT_DAILY_LIMIT = 500;
 const FAIL_WINDOW_SECONDS = 15 * 60;
 const MAX_FAIL_ATTEMPTS = 8;
-const DEFAULT_MODELS = [
+
+const CF_MODELS = [
   "@cf/google/gemma-4-26b-a4b-it",
   "@cf/zai-org/glm-4.7-flash"
+];
+
+// Google AI Studio 2026-12 免费层实核模型池（各自独立 RPD 配额池）
+const GEMINI_QUALITY_MODELS = [
+  "gemini-4-hydrogen",
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
+  "gemma-4-31b-it",
+  "gemma-4-26b-a4b-it"
+];
+
+const GEMINI_BATCH_MODELS = [
+  "gemma-4-26b-a4b-it",
+  "gemma-4-31b-it",
+  "gemini-3.5-flash-lite",
+  "gemini-3.6-flash",
+  "gemini-3.8-flash",
+  "gemini-4-hydrogen"
 ];
 
 function jsonRes(payload, status = 200) {
@@ -20,7 +41,6 @@ function jsonRes(payload, status = 200) {
   });
 }
 
-// 常量时间比对，避免口令长度或逐字时序泄露
 function timingSafeEqualStr(a, b) {
   const s1 = String(a || "");
   const s2 = String(b || "");
@@ -54,7 +74,21 @@ function trimStr(val, maxLen) {
   return String(val || "").replace(/\s+/g, " ").trim().slice(0, maxLen);
 }
 
-function extractTextFromAiResult(res) {
+function cleanStrArray(arr, maxItems, maxLen) {
+  if (!Array.isArray(arr)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const x of arr) {
+    const s = trimStr(String(x || "").replace(/^#+/, ""), maxLen);
+    if (!s || s.length < 2 || seen.has(s.toLowerCase())) continue;
+    seen.add(s.toLowerCase());
+    out.push(s);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+function extractTextFromCfResult(res) {
   if (!res) return "";
   if (typeof res === "string") return res;
   if (typeof res.response === "string") return res.response;
@@ -65,6 +99,16 @@ function extractTextFromAiResult(res) {
   }
   if (typeof res.result?.response === "string") return res.result.response;
   return "";
+}
+
+function extractTextFromGeminiResult(res) {
+  const parts = res?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return "";
+  return parts
+    .filter((p) => p && typeof p.text === "string" && !p.thought)
+    .map((p) => p.text)
+    .join("\n")
+    .trim();
 }
 
 function parseJsonFromModelText(rawText) {
@@ -81,7 +125,88 @@ function parseJsonFromModelText(rawText) {
   return JSON.parse(clean);
 }
 
-function buildPrompts(mode, source, candidates) {
+// ==================== 构造双云模型接力序列 ====================
+function buildModelRoute(env, providerPref, isBatch) {
+  const hasCf = Boolean(env && env.AI && typeof env.AI.run === "function");
+  const hasGemini = Boolean(env && env.GEMINI_API_KEY && String(env.GEMINI_API_KEY).trim());
+
+  const cfCustom = env?.CF_AI_MODEL ? String(env.CF_AI_MODEL).trim() : "";
+  const cfList = [cfCustom, ...CF_MODELS]
+    .filter((m, i, a) => m && a.indexOf(m) === i)
+    .map((model) => ({ provider: "cf", model }));
+
+  const geminiCustom = env?.GEMINI_MODEL ? String(env.GEMINI_MODEL).trim() : "";
+  const baseGemini = isBatch ? GEMINI_BATCH_MODELS : GEMINI_QUALITY_MODELS;
+  const geminiList = [geminiCustom, ...baseGemini]
+    .filter((m, i, a) => m && a.indexOf(m) === i)
+    .map((model) => ({ provider: "gemini", model }));
+
+  if (providerPref === "cf_only") return hasCf ? cfList : [];
+  if (providerPref === "gemini_first") {
+    return [...(hasGemini ? geminiList : []), ...(hasCf ? cfList : [])];
+  }
+  // auto：实时交互优先 Cloudflare 零数据留存（限流时无缝切 Google AI Studio）；
+  // 批处理优先走高日配额 Google AI Studio 免费池 + Cloudflare 接力。
+  if (isBatch) {
+    return [...(hasGemini ? geminiList : []), ...(hasCf ? cfList : [])];
+  }
+  return [...(hasCf ? cfList : []), ...(hasGemini ? geminiList : [])];
+}
+
+async function runSingleRoute(env, route, sys, user, maxTokens = 900) {
+  if (route.provider === "cf") {
+    const aiRes = await env.AI.run(route.model, {
+      messages: [
+        { role: "system", content: sys },
+        { role: "user", content: user }
+      ],
+      max_tokens: maxTokens,
+      temperature: 0.2,
+      chat_template_kwargs: { enable_thinking: false }
+    });
+    const rawText = extractTextFromCfResult(aiRes);
+    if (!rawText) throw new Error("CF 返回为空");
+    return parseJsonFromModelText(rawText);
+  }
+
+  // Google AI Studio REST API（通过 Cloudflare 边缘节点直连，不依赖外部 SDK）
+  const apiKey = String(env.GEMINI_API_KEY || "").trim();
+  const isGemma = /^gemma-/i.test(route.model);
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(route.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const reqBody = isGemma
+    ? {
+        contents: [{ role: "user", parts: [{ text: `${sys}\n\n${user}` }] }],
+        generationConfig: { temperature: 0.2, maxOutputTokens: maxTokens }
+      }
+    : {
+        systemInstruction: { parts: [{ text: sys }] },
+        contents: [{ role: "user", parts: [{ text: user }] }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: maxTokens,
+          responseMimeType: "application/json"
+        }
+      };
+
+  const resp = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(reqBody),
+    signal: AbortSignal.timeout(22000)
+  });
+  if (!resp.ok) {
+    const errJson = await resp.json().catch(() => null);
+    const errMsg = errJson?.error?.message || `HTTP ${resp.status}`;
+    throw new Error(`Gemini(${route.model}): ${errMsg}`);
+  }
+  const data = await resp.json();
+  const rawText = extractTextFromGeminiResult(data);
+  if (!rawText) throw new Error(`Gemini(${route.model}) 返回为空`);
+  return parseJsonFromModelText(rawText);
+}
+
+// ==================== 1. 实时点击语义匹配 Prompt 与清洗 ====================
+function buildMatchPrompts(mode, source, candidates) {
   if (mode === "editor_zettels") {
     const sys = [
       "你是卢曼卡片盒（Zettelkasten）与思维罗盘专家。",
@@ -101,11 +226,13 @@ function buildPrompts(mode, source, candidates) {
       `标题：${trimStr(source.title, 100) || "（未填）"}`,
       `正文：${trimStr(source.body, 360) || "（未填）"}`,
       source.book ? `来源书：${trimStr(source.book, 60)}` : "",
-      Array.isArray(source.tags) && source.tags.length ? `标签：${source.tags.slice(0, 5).join("、")}` : ""
+      Array.isArray(source.tags) && source.tags.length ? `标签：${source.tags.slice(0, 5).join("、")}` : "",
+      Array.isArray(source.domains) && source.domains.length ? `隐形领域：${source.domains.slice(0, 4).join("、")}` : "",
+      Array.isArray(source.keywords) && source.keywords.length ? `隐性概念：${source.keywords.slice(0, 6).join("、")}` : ""
     ].filter(Boolean).join("\n");
 
     const candLines = candidates.map((c, idx) =>
-      `${idx + 1}. id="${c.id}" | #${trimStr(c.code, 16)} ${c.kind === "concept" ? "[概念]" : "[观点]"} ${trimStr(c.title, 64)} | ${trimStr(c.body, 110)}${c.book ? ` | 《${trimStr(c.book, 32)}》` : ""}`
+      `${idx + 1}. id="${c.id}" | #${trimStr(c.code, 16)} ${c.kind === "concept" ? "[概念]" : "[观点]"} ${trimStr(c.title, 64)} | ${trimStr(c.body, 110)}${c.book ? ` | 《${trimStr(c.book, 32)}》` : ""}${Array.isArray(c.domains) && c.domains.length ? ` | 领域:${c.domains.slice(0, 2).join("/")}` : ""}${Array.isArray(c.keywords) && c.keywords.length ? ` | 词:${c.keywords.slice(0, 3).join("/")}` : ""}`
     ).join("\n");
 
     return { sys, user: `${srcLines}\n\n【候选永久卡（共 ${candidates.length} 张）】\n${candLines}` };
@@ -115,40 +242,32 @@ function buildPrompts(mode, source, candidates) {
     const sys = [
       "你是卢曼卡片盒知识整理顾问。",
       "任务：从候选原书书摘中，挑出最能支撑、反驳或启发「当前永久卡」的书摘（最多 6 条，宁缺毋滥）。",
-      "必须严格只输出一个 JSON 对象，不要有任何多余文字，格式为：",
+      "必须严格只输出一个 JSON 对象，不要有任何解释或多余文字，格式为：",
       '{"matches":[{"id":"候选id","rel":"EVIDENCE|CRITIQUE|SPARK","reason":"15到26字中文，具体说明这段书摘如何作用到当前卡","score":85}]}',
-      "rel 含义：",
-      "- EVIDENCE：📊 论据（事实、案例或观点支撑当前卡）",
-      "- CRITIQUE：⚡ 批判（与当前卡构成反例、限定边界或可做商榷靶子）",
-      "- SPARK：💡 灵感（跨书启发或联想引子）",
-      "score 为 60~99 的整数，id 必须严格来自候选列表。"
+      "rel 含义：EVIDENCE=📊 论据、CRITIQUE=⚡ 批判/边界、SPARK=💡 灵感。score 为 60~99，id 必须来自候选列表。"
     ].join("\n");
 
     const srcLines = [
       `【当前永久卡】`,
       `标题：${trimStr(source.title, 100) || "（未填）"}`,
       `正文：${trimStr(source.body, 360) || "（未填）"}`,
-      Array.isArray(source.tags) && source.tags.length ? `标签：${source.tags.slice(0, 5).join("、")}` : ""
+      Array.isArray(source.tags) && source.tags.length ? `标签：${source.tags.slice(0, 5).join("、")}` : "",
+      Array.isArray(source.domains) && source.domains.length ? `领域：${source.domains.slice(0, 4).join("、")}` : ""
     ].filter(Boolean).join("\n");
 
     const candLines = candidates.map((n, idx) =>
-      `${idx + 1}. id="${n.id}" | 《${trimStr(n.book, 36)}》 | 划线：${trimStr(n.quote, 120)}${n.thought ? ` | 想法：${trimStr(n.thought, 70)}` : ""}`
+      `${idx + 1}. id="${n.id}" | 《${trimStr(n.book, 36)}》 | 划线：${trimStr(n.quote, 120)}${n.thought ? ` | 想法：${trimStr(n.thought, 70)}` : ""}${Array.isArray(n.domains) && n.domains.length ? ` | 领域:${n.domains.slice(0, 2).join("/")}` : ""}`
     ).join("\n");
 
     return { sys, user: `${srcLines}\n\n【候选书摘（共 ${candidates.length} 条）】\n${candLines}` };
   }
 
-  // attach_note：给定一条书摘，推荐最适合挂入的已有永久卡 + 书摘三标签关系
   const sys = [
     "你是卢曼卡片盒知识整理顾问。",
     "任务：读懂「当前原书书摘与想法」，从候选永久卡中挑出最适合把这条书摘挂进去的已有永久卡（最多 6 张，宁缺毋滥）。",
-    "必须严格只输出一个 JSON 对象，不要有任何多余文字，格式为：",
+    "必须严格只输出一个 JSON 对象，不要有任何解释或多余文字，格式为：",
     '{"matches":[{"id":"候选id","rel":"EVIDENCE|CRITIQUE|SPARK","reason":"15到26字中文，说明为什么适合挂进这张卡","score":85}]}',
-    "rel 含义：",
-    "- EVIDENCE：📊 论据（支撑该永久卡的案例/事实）",
-    "- CRITIQUE：⚡ 批判（作为反例/边界补充或商榷靶子）",
-    "- SPARK：💡 灵感（借题发挥或跨界联想）",
-    "score 为 60~99 的整数，id 必须严格来自候选列表。"
+    "rel 含义：EVIDENCE=📊 论据、CRITIQUE=⚡ 批判/边界、SPARK=💡 灵感。score 为 60~99，id 必须来自候选列表。"
   ].join("\n");
 
   const srcLines = [
@@ -156,11 +275,12 @@ function buildPrompts(mode, source, candidates) {
     source.book ? `书名：《${trimStr(source.book, 60)}》` : "",
     `划线：${trimStr(source.quote, 280) || "（无）"}`,
     source.thought ? `当时想法：${trimStr(source.thought, 180)}` : "",
-    source.extra ? `整理备注：${trimStr(source.extra, 140)}` : ""
+    source.extra ? `整理备注：${trimStr(source.extra, 140)}` : "",
+    Array.isArray(source.domains) && source.domains.length ? `隐形领域：${source.domains.slice(0, 3).join("、")}` : ""
   ].filter(Boolean).join("\n");
 
   const candLines = candidates.map((c, idx) =>
-    `${idx + 1}. id="${c.id}" | #${trimStr(c.code, 16)} ${c.kind === "concept" ? "[概念]" : "[观点]"} ${trimStr(c.title, 64)} | ${trimStr(c.body, 110)}`
+    `${idx + 1}. id="${c.id}" | #${trimStr(c.code, 16)} ${c.kind === "concept" ? "[概念]" : "[观点]"} ${trimStr(c.title, 64)} | ${trimStr(c.body, 110)}${Array.isArray(c.domains) && c.domains.length ? ` | 领域:${c.domains.slice(0, 2).join("/")}` : ""}`
   ).join("\n");
 
   return { sys, user: `${srcLines}\n\n【候选永久卡（共 ${candidates.length} 张）】\n${candLines}` };
@@ -192,6 +312,156 @@ function sanitizeMatches(mode, parsed, validIds) {
   return out;
 }
 
+// ==================== 2. 离线批量增量预标注（5 项任务） ====================
+function buildBatchPrompts(task, payload) {
+  if (task === "tag_notes") {
+    const allowedTags = cleanStrArray(payload.allowedTags, 12, 16);
+    const tagList = allowedTags.length ? allowedTags : ["洞察/观点", "方法/实践", "知识/事实", "金句/文采", "阅读随记"];
+    const existingDomains = cleanStrArray(payload.existingDomains, 35, 16);
+    const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 22);
+
+    const sys = [
+      "你是个人知识库（PKM）书摘精标助手，负责给批量阅读划线一次性生成高价值结构化元数据，以便后续零成本本地精准召回。",
+      "必须严格只输出一个 JSON 对象，不要有任何解释或多余文字，格式为：",
+      '{"results":[{"id":"书摘id","tag":"用途标签","domains":["学科或领域1","主题2"],"keywords":["隐性概念词1","概念词2"]}]}',
+      `1) tag 必须严格从以下列表选 1 个最准确的：${tagList.join("、")}。`,
+      "   判别标准：有深刻规律/反常识判断选「洞察/观点」；有可执行步骤/策略选「方法/实践」；科普概念/历史数据/事实选「知识/事实」；优美文学表达/修辞选「金句/文采」；无独立信息量的剧情片段或零碎感叹选「阅读随记」。",
+      "2) domains（1~3 个，2~6字中文）：标注该条书摘所属的学科、领域或深层主题（例如：认知心理学、行为经济学、亲密关系、系统思维、情绪疗愈、商业策略、神经科学、文学叙事）。" +
+        (existingDomains.length ? `优先复用已有领域词以保持聚合：${existingDomains.join("、")}。` : ""),
+      "3) keywords（2~4 个，2~8字中文）：提炼这段话背后隐含的底层模型、术语或核心概念词（哪怕原文没出现这个词也要提炼，方便跨书零字重合召回）。若为纯「阅读随记」且无实质概念，domains/keywords 可返回空数组。"
+    ].join("\n");
+
+    const user = items.map((n, i) =>
+      `${i + 1}. id="${n.id}" | 《${trimStr(n.book, 32)}》 | 划线：${trimStr(n.quote, 160)}${n.thought ? ` | 想法：${trimStr(n.thought, 90)}` : ""}`
+    ).join("\n");
+
+    return { sys, user, maxTokens: 1700, validIds: new Set(items.map((x) => String(x.id))), tagList };
+  }
+
+  if (task === "tag_zettels") {
+    const existingTags = cleanStrArray(payload.existingTags, 40, 18);
+    const existingDomains = cleanStrArray(payload.existingDomains, 35, 16);
+    const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 15);
+
+    const sys = [
+      "你是卢曼卡片盒知识分类与概念提炼专家。",
+      "必须严格只输出一个 JSON 对象，不要有任何解释或多余文字，格式为：",
+      '{"results":[{"id":"卡片id","tags":["主题词1","主题词2"],"domains":["学科领域1","领域2"],"keywords":["隐性模型词1","词2","词3"]}]}',
+      `1) tags（1~3 个，2~8字中文）：用于 MOC 主题索引聚合，强烈优先复用已有主题词表：${existingTags.length ? existingTags.join("、") : "（暂无，按卡片核心主题凝练）"}。`,
+      `2) domains（1~3 个，2~6字中文）：卡片所属学科/知识领域，优先复用：${existingDomains.length ? existingDomains.join("、") : "认知心理学、经济学、哲学、系统思维、个人成长等"}。`,
+      "3) keywords（3~5 个，2~8字中文）：提炼卡片背后的跨学科底层模型、经典概念或同构术语（用于零字重合跨书推荐召回）。"
+    ].join("\n");
+
+    const user = items.map((z, i) =>
+      `${i + 1}. id="${z.id}" | #${trimStr(z.code, 16)} ${trimStr(z.title, 70)} | ${trimStr(z.body, 180)}${Array.isArray(z.tags) && z.tags.length ? ` | 现有标签:${z.tags.join("/")}` : ""}`
+    ).join("\n");
+
+    return { sys, user, maxTokens: 1500, validIds: new Set(items.map((x) => String(x.id))) };
+  }
+
+  if (task === "audit_zettel_kinds") {
+    const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 20);
+    const sys = [
+      "你是卢曼卡片盒卡片类型体检专家，负责区分永久卡中的「💡 观点卡（insight）」与「📘 概念卡（concept）」。",
+      "必须严格只输出一个 JSON 对象，不要有任何多余文字，格式为：",
+      '{"results":[{"id":"卡片id","kind":"insight|concept","reason":"12字内说明判断依据"}]}',
+      "区分铁律：",
+      "- concept（概念卡）：核心是界定一个可被多张卡反复引用的名词、原理、心理效应、理论框架或思维模型（如“第一性原理”“心理弹性”“认知失调”“复利效应”）。",
+      "- insight（观点卡）：核心是一个完整判断、因果断言、个人心得、经验策略或方法论建议（如“减少启动阻力比靠意志力更有效”）。",
+      "拿不准时默认判为 insight。"
+    ].join("\n");
+
+    const user = items.map((z, i) =>
+      `${i + 1}. id="${z.id}" | #${trimStr(z.code, 16)} 标题：${trimStr(z.title, 70)} | 正文：${trimStr(z.body, 150)}`
+    ).join("\n");
+
+    return { sys, user, maxTokens: 1200, validIds: new Set(items.map((x) => String(x.id))) };
+  }
+
+  if (task === "enrich_books") {
+    const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 16);
+    const sys = [
+      "你是图书元数据与学科分类专家。",
+      "必须严格只输出一个 JSON 对象，不要有任何多余文字，格式为：",
+      '{"results":[{"id":"书名id","category":"学科分类","summary":"24到46字中文，一句话概括全书核心主旨"}]}',
+      "category 示例：心理学、哲学、经济学、商业管理、历史、社会学、自然科学、文学小说、传记、个人成长、思维方法、艺术设计、计算机科学。"
+    ].join("\n");
+
+    const user = items.map((b, i) =>
+      `${i + 1}. id="${b.id}" | 书名：《${trimStr(b.title, 50)}》${b.author ? ` | 作者：${trimStr(b.author, 30)}` : ""}${b.category ? ` | 现分类：${trimStr(b.category, 20)}` : ""}`
+    ).join("\n");
+
+    return { sys, user, maxTokens: 1300, validIds: new Set(items.map((x) => String(x.id))) };
+  }
+
+  // digest_book：单书高划线脉络摘要
+  const book = payload.book || {};
+  const highlights = (Array.isArray(payload.notes) ? payload.notes : []).slice(0, 36);
+  const sys = [
+    "你是个人阅读复盘专家，根据读者在某本书里留下的精选划线与个人想法，提炼这份专属的「全书阅读脉络摘要」。",
+    "必须严格只输出一个 JSON 对象，不要有任何多余文字，格式为：",
+    '{"summary":"120到180字中文，凝练这位读者从本书吸收的核心主线与认知收获，紧扣其划线与想法，不要泛泛书评腔","topics":["可提炼为永久卡的观点议题1（10~22字）","议题2","议题3"],"domains":["本书涉及学科领域1","领域2"]}'
+  ].join("\n");
+
+  const user = [
+    `【书目】《${trimStr(book.title, 60)}》${book.author ? `（${trimStr(book.author, 30)}）` : ""}`,
+    `【读者精选划线与想法（共 ${highlights.length} 条）】`,
+    ...highlights.map((n, i) =>
+      `${i + 1}. ${trimStr(n.quote, 120)}${n.thought ? ` ｜ 读者想法：${trimStr(n.thought, 75)}` : ""}`
+    )
+  ].join("\n");
+
+  return { sys, user, maxTokens: 900, validIds: new Set() };
+}
+
+function sanitizeBatchResult(task, parsed, ctx) {
+  if (task === "digest_book") {
+    return {
+      summary: trimStr(parsed?.summary, 280),
+      topics: cleanStrArray(parsed?.topics, 4, 34),
+      domains: cleanStrArray(parsed?.domains, 3, 14)
+    };
+  }
+  const raw = Array.isArray(parsed?.results) ? parsed.results : [];
+  const validIds = ctx.validIds;
+  const seen = new Set();
+  const out = [];
+
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const id = String(item.id || "").trim();
+    if (!id || !validIds.has(id) || seen.has(id)) continue;
+    seen.add(id);
+
+    if (task === "tag_notes") {
+      const allowed = ctx.tagList || [];
+      const rawTag = trimStr(item.tag, 18);
+      const tag = allowed.includes(rawTag) ? rawTag : (allowed[0] || "洞察/观点");
+      const domains = cleanStrArray(item.domains, 3, 12);
+      const keywords = cleanStrArray(item.keywords, 4, 14);
+      out.push({ id, tag, domains, keywords });
+    } else if (task === "tag_zettels") {
+      out.push({
+        id,
+        tags: cleanStrArray(item.tags, 3, 16),
+        domains: cleanStrArray(item.domains, 3, 12),
+        keywords: cleanStrArray(item.keywords, 5, 14)
+      });
+    } else if (task === "audit_zettel_kinds") {
+      const kind = String(item.kind || "").trim().toLowerCase() === "concept" ? "concept" : "insight";
+      out.push({ id, kind, reason: trimStr(item.reason, 32) });
+    } else if (task === "enrich_books") {
+      out.push({
+        id,
+        category: trimStr(item.category, 20),
+        summary: trimStr(item.summary, 80)
+      });
+    }
+  }
+  return out;
+}
+
+// ==================== 主入口 ====================
 export async function onRequest(context) {
   const { request, env } = context;
 
@@ -215,7 +485,6 @@ export async function onRequest(context) {
   const clientIp = getClientIp(request);
   const failKey = `ai:fail:${clientIp}`;
 
-  // 1. 检查该 IP 是否触发口令防爆破锁定
   if (kv) {
     try {
       const failCount = Number(await kv.get(failKey) || 0);
@@ -229,7 +498,6 @@ export async function onRequest(context) {
     } catch {}
   }
 
-  // 2. 校验专属口令
   const token = extractBearerToken(request);
   if (!token || !timingSafeEqualStr(token, accessKey)) {
     if (kv) {
@@ -245,7 +513,6 @@ export async function onRequest(context) {
     }, 401);
   }
 
-  // 验证通过：清理失败计数
   if (kv) {
     try { await kv.delete(failKey); } catch {}
   }
@@ -258,42 +525,52 @@ export async function onRequest(context) {
   }
 
   const action = String(body?.action || "match").trim();
-  const dailyLimit = Math.max(10, Number(env?.AI_DAILY_LIMIT || DEFAULT_DAILY_LIMIT));
+  const providerPref = ["auto", "cf_only", "gemini_first"].includes(body?.providerPref) ? body.providerPref : "auto";
+  const dailyLimit = Math.max(20, Number(env?.AI_DAILY_LIMIT || DEFAULT_DAILY_LIMIT));
   const usageKey = `ai:usage:${getTodayUtcKey()}`;
   let usedToday = 0;
   if (kv) {
     try { usedToday = Number(await kv.get(usageKey) || 0); } catch {}
   }
 
-  const modelCandidates = [
-    env?.CF_AI_MODEL ? String(env.CF_AI_MODEL).trim() : "",
-    ...DEFAULT_MODELS
-  ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+  const cfReady = Boolean(env && env.AI && typeof env.AI.run === "function");
+  const geminiReady = Boolean(env && env.GEMINI_API_KEY && String(env.GEMINI_API_KEY).trim());
 
-  // 3. 连通性测试（零推理消耗）
+  // 1. 零消耗连通性自检
   if (action === "ping") {
-    const hasAiBinding = Boolean(env && env.AI && typeof env.AI.run === "function");
+    const engines = [];
+    if (cfReady) engines.push("Cloudflare Workers AI (2模型)");
+    if (geminiReady) engines.push("Google AI Studio 免费池 (6模型)");
     return jsonRes({
       ok: true,
-      bindingReady: hasAiBinding,
-      model: modelCandidates[0],
+      bindingReady: cfReady || geminiReady,
+      cfReady,
+      geminiReady,
+      models: {
+        cf: cfReady ? CF_MODELS : [],
+        gemini: geminiReady ? GEMINI_QUALITY_MODELS : []
+      },
       usedToday,
       dailyLimit,
-      message: hasAiBinding
-        ? `验证通过 · Workers AI 已就绪（今日已用 ${usedToday}/${dailyLimit} 次）`
-        : "口令验证通过，但 Cloudflare Pages 尚未绑定 Workers AI（变量名需为 AI）"
+      message: engines.length
+        ? `验证通过 · 已就绪：${engines.join(" + ")}（今日已用 ${usedToday}/${dailyLimit} 次）`
+        : "口令验证通过，但尚未绑定 Workers AI 也未配置 GEMINI_API_KEY"
     }, 200);
   }
 
-  if (action !== "match") {
+  if (action !== "match" && action !== "batch") {
     return jsonRes({ ok: false, error: `不支持的操作类型：${action}` }, 400);
   }
 
-  if (!env || !env.AI || typeof env.AI.run !== "function") {
+  const isBatch = action === "batch";
+  const routes = buildModelRoute(env, providerPref, isBatch);
+  if (!routes.length) {
     return jsonRes({
       ok: false,
-      code: "NO_AI_BINDING",
-      error: "服务端未绑定 Workers AI（请确认 wrangler.toml 已包含 [ai] binding = \"AI\" 并在 Pages 后台生效）。"
+      code: "NO_ENGINE",
+      error: providerPref === "cf_only"
+        ? "当前选择了「仅 Cloudflare」，但服务端未绑定 Workers AI。"
+        : "服务端既未绑定 Workers AI，也未配置 GEMINI_API_KEY。"
     }, 503);
   }
 
@@ -301,49 +578,56 @@ export async function onRequest(context) {
     return jsonRes({
       ok: false,
       code: "DAILY_LIMIT",
-      error: `今日云端 AI 软上限已达 ${dailyLimit} 次（保护免费 Neurons 额度），UTC 次日 00:00 自动重置。`
+      error: `今日云端 AI 软上限已达 ${dailyLimit} 次，UTC 次日 00:00 自动重置。`
     }, 429);
   }
 
-  const mode = String(body?.mode || "").trim();
-  if (!["editor_zettels", "editor_notes", "attach_note"].includes(mode)) {
-    return jsonRes({ ok: false, error: "无效的匹配模式" }, 400);
+  let sys = "";
+  let user = "";
+  let maxTokens = 820;
+  let validIds = new Set();
+  let mode = "";
+  let task = "";
+  let batchCtx = {};
+
+  if (action === "match") {
+    mode = String(body?.mode || "").trim();
+    if (!["editor_zettels", "editor_notes", "attach_note"].includes(mode)) {
+      return jsonRes({ ok: false, error: "无效的匹配模式" }, 400);
+    }
+    const source = body?.source && typeof body.source === "object" ? body.source : null;
+    const maxCand = mode === "editor_notes" ? 30 : 40;
+    const candidates = (Array.isArray(body?.candidates) ? body.candidates.slice(0, maxCand) : [])
+      .filter((c) => c && typeof c === "object" && String(c.id || "").trim())
+      .map((c) => ({ ...c, id: String(c.id).trim() }));
+    if (!source || !candidates.length) {
+      return jsonRes({ ok: true, matches: [], usedToday, dailyLimit }, 200);
+    }
+    validIds = new Set(candidates.map((c) => c.id));
+    const p = buildMatchPrompts(mode, source, candidates);
+    sys = p.sys;
+    user = p.user;
+    maxTokens = 760;
+  } else {
+    task = String(body?.task || "").trim();
+    if (!["tag_notes", "tag_zettels", "audit_zettel_kinds", "enrich_books", "digest_book"].includes(task)) {
+      return jsonRes({ ok: false, error: `不支持的批处理任务：${task}` }, 400);
+    }
+    batchCtx = buildBatchPrompts(task, body?.payload || {});
+    if (task !== "digest_book" && !batchCtx.validIds.size) {
+      return jsonRes({ ok: true, task, results: [], usedToday, dailyLimit }, 200);
+    }
+    sys = batchCtx.sys;
+    user = batchCtx.user;
+    maxTokens = batchCtx.maxTokens || 1400;
   }
 
-  const source = body?.source && typeof body.source === "object" ? body.source : null;
-  const maxCand = mode === "editor_notes" ? 30 : 40;
-  const rawCandidates = Array.isArray(body?.candidates) ? body.candidates.slice(0, maxCand) : [];
-  const candidates = rawCandidates
-    .filter((c) => c && typeof c === "object" && String(c.id || "").trim())
-    .map((c) => ({ ...c, id: String(c.id).trim() }));
-
-  if (!source || !candidates.length) {
-    return jsonRes({ ok: true, matches: [], model: modelCandidates[0], usedToday, dailyLimit }, 200);
-  }
-
-  const validIds = new Set(candidates.map((c) => c.id));
-  const { sys, user } = buildPrompts(mode, source, candidates);
   const startedAt = Date.now();
-  let lastErrMsg = "";
+  const errTrail = [];
 
-  for (const modelId of modelCandidates) {
+  for (const route of routes) {
     try {
-      const aiRes = await env.AI.run(modelId, {
-        messages: [
-          { role: "system", content: sys },
-          { role: "user", content: user }
-        ],
-        max_tokens: 720,
-        temperature: 0.2,
-        chat_template_kwargs: { enable_thinking: false }
-      });
-
-      const rawText = extractTextFromAiResult(aiRes);
-      if (!rawText) throw new Error("模型返回为空");
-      const parsed = parseJsonFromModelText(rawText);
-      const matches = sanitizeMatches(mode, parsed, validIds);
-
-      // 计入当日调用次数
+      const parsed = await runSingleRoute(env, route, sys, user, maxTokens);
       const nextUsed = usedToday + 1;
       if (kv) {
         try {
@@ -351,23 +635,41 @@ export async function onRequest(context) {
         } catch {}
       }
 
+      if (action === "match") {
+        const matches = sanitizeMatches(mode, parsed, validIds);
+        return jsonRes({
+          ok: true,
+          action: "match",
+          mode,
+          provider: route.provider,
+          model: route.model,
+          elapsedMs: Date.now() - startedAt,
+          usedToday: nextUsed,
+          dailyLimit,
+          matches
+        }, 200);
+      }
+
+      const results = sanitizeBatchResult(task, parsed, batchCtx);
       return jsonRes({
         ok: true,
-        mode,
-        model: modelId,
+        action: "batch",
+        task,
+        provider: route.provider,
+        model: route.model,
         elapsedMs: Date.now() - startedAt,
         usedToday: nextUsed,
         dailyLimit,
-        matches
+        results
       }, 200);
     } catch (err) {
-      lastErrMsg = err && err.message ? err.message : String(err || "未知推理错误");
+      errTrail.push(`${route.provider}:${route.model} -> ${err?.message || "失败"}`);
     }
   }
 
   return jsonRes({
     ok: false,
     code: "INFERENCE_FAILED",
-    error: `Cloudflare Workers AI 推理失败：${lastErrMsg}`
+    error: `全部 ${routes.length} 个免费模型均暂不可用：${errTrail.slice(0, 3).join(" | ")}`
   }, 502);
 }

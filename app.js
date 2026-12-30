@@ -822,7 +822,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261231-r10";
+const APP_BUILD = "20261231-r11";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -944,6 +944,84 @@ function saveZettelsOnly() {
   safeStorage.setItem("wr_zettel_cards", JSON.stringify(zettelCards));
   safeStorage.setItem("wr_trash_zettels", JSON.stringify(trashZettels));
   if (zettelCards.length > 0) scheduleFirstDayAutoSnapshot();
+}
+
+// ==================== 隐形 AI 语义标签（领域 · 概念词）读写与自动继承工具 ====================
+function parseHiddenAiTerms(raw, maxItems = 10) {
+  if (typeof parseAiTagListInput === "function") return parseAiTagListInput(raw, maxItems);
+  const parts = String(raw || "").split(/[,，、;；\n]+/).map((s) => s.replace(/^#+/, "").trim()).filter((s) => s.length >= 2);
+  const seen = new Set();
+  const out = [];
+  for (const p of parts) {
+    const low = p.toLowerCase();
+    if (seen.has(low)) continue;
+    seen.add(low);
+    out.push(p.slice(0, 18));
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+function mergeHiddenAiTerms(baseArr, addArr, maxItems = 12) {
+  return parseHiddenAiTerms([...(Array.isArray(baseArr) ? baseArr : []), ...(Array.isArray(addArr) ? addArr : [])].join(","), maxItems);
+}
+
+function collectHiddenMetaFromNoteIds(noteIds) {
+  let domains = [];
+  let keywords = [];
+  (Array.isArray(noteIds) ? noteIds : []).forEach((nid) => {
+    const ne = noteEdits && noteEdits[nid];
+    if (!ne) return;
+    if (Array.isArray(ne.aiDomains) && ne.aiDomains.length) domains = mergeHiddenAiTerms(domains, ne.aiDomains, 8);
+    if (Array.isArray(ne.aiKeywords) && ne.aiKeywords.length) keywords = mergeHiddenAiTerms(keywords, ne.aiKeywords, 12);
+  });
+  return { domains, keywords };
+}
+
+function syncZettelAiMetaInputs(domains = [], keywords = []) {
+  const dEl = document.getElementById("zettelAiDomainsInput");
+  const kEl = document.getElementById("zettelAiKeywordsInput");
+  const badge = document.getElementById("zettelAiMetaBadge");
+  const fold = document.getElementById("zettelAiMetaFold");
+  const dArr = mergeHiddenAiTerms([], domains, 8);
+  const kArr = mergeHiddenAiTerms([], keywords, 12);
+  if (dEl) dEl.value = dArr.join(", ");
+  if (kEl) kEl.value = kArr.join(", ");
+  if (badge) {
+    badge.textContent = (dArr.length || kArr.length)
+      ? `（${dArr.length} 领域 · ${kArr.length} 概念词）`
+      : "（尚未生成，仅用于推荐）";
+  }
+  if (fold) fold.open = false;
+}
+
+function mergeNoteHiddenMetaIntoEditor(noteId) {
+  const ne = noteEdits && noteEdits[noteId];
+  if (!ne) return;
+  const dEl = document.getElementById("zettelAiDomainsInput");
+  const kEl = document.getElementById("zettelAiKeywordsInput");
+  const curD = parseHiddenAiTerms(dEl?.value || "", 8);
+  const curK = parseHiddenAiTerms(kEl?.value || "", 12);
+  const nextD = mergeHiddenAiTerms(curD, ne.aiDomains || [], 8);
+  const nextK = mergeHiddenAiTerms(curK, ne.aiKeywords || [], 12);
+  if (dEl) dEl.value = nextD.join(", ");
+  if (kEl) kEl.value = nextK.join(", ");
+  const badge = document.getElementById("zettelAiMetaBadge");
+  if (badge && (nextD.length || nextK.length)) {
+    badge.textContent = `（${nextD.length} 领域 · ${nextK.length} 概念词）`;
+  }
+}
+
+function syncHiddenMetaFromNoteToZettelCard(zCard, noteId) {
+  if (!zCard || !noteId) return;
+  const ne = noteEdits && noteEdits[noteId];
+  if (!ne) return;
+  if (Array.isArray(ne.aiDomains) && ne.aiDomains.length) {
+    zCard.aiDomains = mergeHiddenAiTerms(zCard.aiDomains || [], ne.aiDomains, 8);
+  }
+  if (Array.isArray(ne.aiKeywords) && ne.aiKeywords.length) {
+    zCard.aiKeywords = mergeHiddenAiTerms(zCard.aiKeywords || [], ne.aiKeywords, 12);
+  }
 }
 
 function saveMocsOnly() {
@@ -4546,6 +4624,20 @@ function openNoteEditModal(encodedId, focusField = "", caretOffset = -1) {
   document.getElementById("editNoteThought").value = n.thought || "";
   const extraEl = document.getElementById("editNoteExtra");
   if (extraEl) extraEl.value = ne.extra || "";
+  const aiDomEl = document.getElementById("editNoteAiDomains");
+  const aiKwEl = document.getElementById("editNoteAiKeywords");
+  const aiBadge = document.getElementById("editNoteAiMetaBadge");
+  const aiFold = document.getElementById("editNoteAiMetaFold");
+  const dArr = Array.isArray(ne.aiDomains) ? ne.aiDomains : [];
+  const kArr = Array.isArray(ne.aiKeywords) ? ne.aiKeywords : [];
+  if (aiDomEl) aiDomEl.value = dArr.join(", ");
+  if (aiKwEl) aiKwEl.value = kArr.join(", ");
+  if (aiBadge) {
+    aiBadge.textContent = (dArr.length || kArr.length)
+      ? `（${dArr.length} 领域 · ${kArr.length} 概念词）`
+      : "（平时隐藏，仅用于推荐与继承）";
+  }
+  if (aiFold) aiFold.open = false;
   draftNoteEditTags = [...(ne.tags || [])];
   renderEditNoteTagsRow();
   noteEditInitialSnap = getNoteEditSnap();
@@ -4594,6 +4686,11 @@ function saveNoteEditModal(isAuto = false) {
   noteEdits[n.id] = noteEdits[n.id] || { tags: [], extra: "" };
   if (extraEl) noteEdits[n.id].extra = extraEl.value.trim();
   noteEdits[n.id].tags = [...draftNoteEditTags];
+  noteEdits[n.id].aiTaggedAuto = false;
+  const aiDomEl = document.getElementById("editNoteAiDomains");
+  const aiKwEl = document.getElementById("editNoteAiKeywords");
+  if (aiDomEl) noteEdits[n.id].aiDomains = parseHiddenAiTerms(aiDomEl.value, 6);
+  if (aiKwEl) noteEdits[n.id].aiKeywords = parseHiddenAiTerms(aiKwEl.value, 8);
 
   if (!modifiedNotes.includes(n.id)) modifiedNotes.push(n.id);
 
@@ -5697,6 +5794,25 @@ function openBookDetail(title, returnCtx = null) {
     </div>
   `;
   notesEl.appendChild(reviewCard);
+
+  // 单书 AI 全书划线脉络摘要（默认折叠展示，独立于手写书评绝不覆盖）
+  if (b.aiDigest && b.aiDigest.summary) {
+    const digWrap = document.createElement("details");
+    digWrap.className = "book-ai-digest-fold";
+    const topicsHtml = Array.isArray(b.aiDigest.topics) && b.aiDigest.topics.length
+      ? `<div style="margin-top:7px;"><div class="muted" style="font-size:11px;margin-bottom:4px;">💡 可继续提炼为永久卡的议题：</div>${b.aiDigest.topics.map((tp) => `<div style="font-size:12px;color:#334155;padding:2px 0;">• ${escapeHtml(tp)}</div>`).join("")}</div>`
+      : "";
+    const domHtml = Array.isArray(b.aiDigest.domains) && b.aiDigest.domains.length
+      ? `<div class="muted" style="font-size:11px;margin-top:6px;">领域：${escapeHtml(b.aiDigest.domains.join(" · "))}</div>`
+      : "";
+    digWrap.innerHTML = `
+      <summary><span>📖 AI 全书划线脉络摘要（基于 ${Number(b.aiDigest.noteCount || bookNotes.length)} 条划线）</span><span class="muted" style="font-size:11px;font-weight:500;">展开查看 ▾</span></summary>
+      <div style="margin-top:7px;line-height:1.62;color:#1e293b;white-space:pre-wrap;">${escapeHtml(b.aiDigest.summary)}</div>
+      ${topicsHtml}
+      ${domHtml}
+    `;
+    notesEl.appendChild(digWrap);
+  }
 
   if (!bookNotes.length) {
     const emptyDiv = document.createElement("div");
@@ -7332,6 +7448,15 @@ function scoreZettelsForZettelDraft() {
   ].join(" ");
   const ctxTags = new Set([...(parentCard?.tags || []), ...draftZettelTags]);
   const ctxConcepts = new Set(THEME_CONCEPTS.filter((w) => ctxText.includes(w)));
+  const srcHidden = collectHiddenMetaFromNoteIds(draftZettelSourceNoteIds);
+  const ctxDomains = new Set(
+    mergeHiddenAiTerms(parseHiddenAiTerms(document.getElementById("zettelAiDomainsInput")?.value || "", 8), srcHidden.domains, 10)
+      .map((x) => x.toLowerCase())
+  );
+  const ctxAiKws = new Set(
+    mergeHiddenAiTerms(parseHiddenAiTerms(document.getElementById("zettelAiKeywordsInput")?.value || "", 12), srcHidden.keywords, 14)
+      .map((x) => x.toLowerCase())
+  );
   const excluded = new Set(draftZettelLinks);
   if (editingZettelId) excluded.add(editingZettelId);
 
@@ -7348,6 +7473,17 @@ function scoreZettelsForZettelDraft() {
     if (semHit) {
       score += Math.round(semHit.sim * 30);
       reasons.push(semHit.semanticBadge || `🧠 语义 ${Math.round(semHit.sim * 100)}%`);
+    }
+    // 隐形 AI 领域与隐性概念词跨书召回（0ms 本地零字重合命中）
+    const sharedAiKws = (z.aiKeywords || []).filter((k) => ctxAiKws.has(String(k).toLowerCase()));
+    if (sharedAiKws.length) {
+      score += Math.min(24, sharedAiKws.length * 9);
+      reasons.push(`概念:${sharedAiKws[0]}`);
+    }
+    const sharedAiDoms = (z.aiDomains || []).filter((d) => ctxDomains.has(String(d).toLowerCase()));
+    if (sharedAiDoms.length) {
+      score += Math.min(18, sharedAiDoms.length * 7);
+      reasons.push(`领域:${sharedAiDoms[0]}`);
     }
     const zTags = z.tags || [];
     const sharedTags = zTags.filter((t) => ctxTags.has(t));
@@ -7481,6 +7617,15 @@ function scoreNotesForZettelDraft() {
   ]);
   const ctxConcepts = new Set(THEME_CONCEPTS.filter((w) => ctxText.includes(w)));
   const ctxKeywords = _extractChineseKeywords(`${curTitle} ${Array.from(ctxTags).join(" ")} ${curBody.slice(0, 80)}`);
+  const srcHiddenForNotes = collectHiddenMetaFromNoteIds(draftZettelSourceNoteIds);
+  const ctxAiDomainsLow = new Set(
+    mergeHiddenAiTerms(parseHiddenAiTerms(document.getElementById("zettelAiDomainsInput")?.value || "", 8), srcHiddenForNotes.domains, 10)
+      .map((x) => x.toLowerCase())
+  );
+  const ctxAiKeywordsLow = new Set(
+    mergeHiddenAiTerms(parseHiddenAiTerms(document.getElementById("zettelAiKeywordsInput")?.value || "", 12), srcHiddenForNotes.keywords, 14)
+      .map((x) => x.toLowerCase())
+  );
 
   const excluded = new Set([...(draftZettelLinks || []), ...(draftZettelSourceNoteIds || [])]);
   if (draftZettelSourceNoteId) excluded.add(draftZettelSourceNoteId);
@@ -7571,7 +7716,18 @@ function scoreNotesForZettelDraft() {
       reasons.push(`主题词:${sharedConcepts.slice(0, 2).join("/")}`);
     }
 
-    // 4. 轻量中文关键词匹配（不依赖写死词表）
+    // 4. 轻量中文关键词匹配 + 隐形 AI 领域与隐性概念词跨书精准召回
+    const nEditObj = noteEdits[n.id] || {};
+    const nAiKws = (nEditObj.aiKeywords || []).filter((k) => ctxAiKeywordsLow.has(String(k).toLowerCase()));
+    if (nAiKws.length) {
+      score += Math.min(24, nAiKws.length * 9);
+      reasons.push(`概念:${nAiKws[0]}`);
+    }
+    const nAiDoms = (nEditObj.aiDomains || []).filter((d) => ctxAiDomainsLow.has(String(d).toLowerCase()));
+    if (nAiDoms.length) {
+      score += Math.min(16, nAiDoms.length * 6);
+      if (!nAiKws.length) reasons.push(`领域:${nAiDoms[0]}`);
+    }
     const kwHits = [];
     ctxKeywords.forEach((kw) => {
       if (nTextLow.includes(kw)) kwHits.push(kw);
@@ -7624,6 +7780,7 @@ function addRecNoteAsLink(encodedId, encodedReason = "") {
   if (reason && !draftZettelLinkReasons[id]) {
     draftZettelLinkReasons[id] = reason;
   }
+  mergeNoteHiddenMetaIntoEditor(id);
   renderZettelSourcePreview();
   renderZettelSelectedLinks();
   renderZettelNoteRecommendations();
@@ -7885,6 +8042,8 @@ function redirectDraftNoteToExistingZettel(encodedZId) {
   if (!z || !n) return;
   z.sourceNoteIds = Array.isArray(z.sourceNoteIds) ? z.sourceNoteIds : [];
   if (!z.sourceNoteIds.includes(n.id)) z.sourceNoteIds.push(n.id);
+  // 书摘挂入永久卡时，自动静默同步书摘的隐形学科/领域与概念词到目标永久卡
+  syncHiddenMetaFromNoteToZettelCard(z, n.id);
   z.linkReasons = z.linkReasons || {};
   const chosenReason = (draftZettelLinkReasons && draftZettelLinkReasons[n.id]) || "📊 论据";
   z.linkReasons[n.id] = chosenReason;
@@ -7967,6 +8126,10 @@ function openZettelModal(zId = "", parentCode = "", focusField = "", caretOffset
   document.getElementById("zettelSourceBookRecs")?.classList.add("hidden");
   syncZettelCodeDisplay();
   toggleZettelArchiveFold(focusField === "sourceBook" || focusField === "code");
+  const initMeta = existing
+    ? { domains: existing.aiDomains || [], keywords: existing.aiKeywords || [] }
+    : collectHiddenMetaFromNoteIds(draftZettelSourceNoteIds);
+  syncZettelAiMetaInputs(initMeta.domains, initMeta.keywords);
   draftZettelTags = existing ? [...(existing.tags || [])] : [];
   draftZettelLinks = existing ? [...(existing.links || [])] : [];
   // 兼容旧入口传入的 parentCode：自动转成一条「⬆️ 溯源」连线，彻底统一到东西南北体系
@@ -8036,6 +8199,8 @@ function openZettelFromNote(encodedNoteId) {
   document.getElementById("zettelSourceBookRecs")?.classList.add("hidden");
   syncZettelCodeDisplay();
   toggleZettelArchiveFold(false);
+  // 从书摘提炼永久卡时，自动静默继承书摘的隐形领域与隐性概念词
+  syncZettelAiMetaInputs(ne.aiDomains || [], ne.aiKeywords || []);
   draftZettelTags = (ne.tags || []).filter((t) => !getAllPurposeTags().some((p) => p.name === t));
   draftZettelLinks = [];
   zettelTagsExpanded = false;
@@ -8145,6 +8310,9 @@ function saveZettelModal(opts = {}) {
   }
 
   const sourceBookVal = (document.getElementById("zettelSourceBookInput")?.value || "").trim();
+  const inheritedFromSources = collectHiddenMetaFromNoteIds(draftZettelSourceNoteIds);
+  const finalAiDomains = mergeHiddenAiTerms(parseHiddenAiTerms(document.getElementById("zettelAiDomainsInput")?.value || "", 8), inheritedFromSources.domains, 8);
+  const finalAiKeywords = mergeHiddenAiTerms(parseHiddenAiTerms(document.getElementById("zettelAiKeywordsInput")?.value || "", 12), inheritedFromSources.keywords, 12);
   const nowTs = nowStamp();
   const wasNew = !editingZettelId;
   let savedId = editingZettelId;
@@ -8157,9 +8325,11 @@ function saveZettelModal(opts = {}) {
         return;
       }
       const oldCode = card.code;
+      const kindChanged = card.cardKind !== draftZettelKind;
       card.code = code;
       card.parentCode = "";
       card.cardKind = draftZettelKind;
+      if (kindChanged) card.aiKindChecked = true;
       card.title = title;
       card.body = body;
       card.tags = tags;
@@ -8167,6 +8337,8 @@ function saveZettelModal(opts = {}) {
       card.linkReasons = { ...(draftZettelLinkReasons || {}) };
       card.sourceNoteIds = [...draftZettelSourceNoteIds];
       card.sourceBook = sourceBookVal;
+      card.aiDomains = finalAiDomains;
+      card.aiKeywords = finalAiKeywords;
       card.isSeed = !!opts.keepAsSeed;
       card.updatedAt = nowTs;
       if (oldCode && oldCode !== code) {
@@ -8198,6 +8370,8 @@ function saveZettelModal(opts = {}) {
       linkReasons: { ...(draftZettelLinkReasons || {}) },
       sourceNoteIds: [...draftZettelSourceNoteIds],
       sourceBook: sourceBookVal || (srcNote ? srcNote.book : ""),
+      aiDomains: finalAiDomains,
+      aiKeywords: finalAiKeywords,
       isSeed: !!opts.keepAsSeed,
       createdAt: nowTs,
       updatedAt: nowTs
@@ -10717,7 +10891,28 @@ function findUnlinkedMentions(cardLike, limit = 5) {
       }
     }
 
-    // 3. 共同主题标签 + 共同核心概念共振（仅在无直接词命中时补充，且需双重命中防止噪音）
+    // 3. 隐形 AI 语义概念词与隐形领域共振（0ms 零字重合跨书召回）
+    if (bestScore === 0) {
+      const selfAiKws = new Set((cardLike.aiKeywords || []).map((k) => String(k).toLowerCase()));
+      const selfAiDoms = new Set((cardLike.aiDomains || []).map((d) => String(d).toLowerCase()));
+      const sharedAiKw = (other.aiKeywords || []).find((k) => selfAiKws.has(String(k).toLowerCase()));
+      if (sharedAiKw) {
+        bestScore = 15;
+        bestTerm = sharedAiKw;
+        directionHint = `隐性概念共振「${sharedAiKw}」`;
+        snippetSource = otherBody || otherTitle;
+      } else {
+        const sharedAiDoms = (other.aiDomains || []).filter((d) => selfAiDoms.has(String(d).toLowerCase()));
+        if (sharedAiDoms.length >= 2) {
+          bestScore = 13;
+          bestTerm = sharedAiDoms[0];
+          directionHint = `同领域共振「${sharedAiDoms.slice(0, 2).join(" / ")}」`;
+          snippetSource = otherBody || otherTitle;
+        }
+      }
+    }
+
+    // 4. 共同主题标签 + 共同核心概念共振（仅在无直接词命中时补充，且需双重命中防止噪音）
     if (bestScore === 0 && selfTagSet.size > 0 && Array.isArray(other.tags) && other.tags.length > 0) {
       const sharedTags = other.tags.filter((t) => selfTagSet.has(t));
       if (sharedTags.length > 0) {
@@ -10825,6 +11020,8 @@ function renderZettelEditorBacklinksAndUnlinked() {
       title: titleVal,
       body: bodyVal,
       tags: draftZettelTags || [],
+      aiDomains: parseHiddenAiTerms(document.getElementById("zettelAiDomainsInput")?.value || "", 8),
+      aiKeywords: parseHiddenAiTerms(document.getElementById("zettelAiKeywordsInput")?.value || "", 12),
       links: draftZettelLinks || [],
       sourceNoteIds: draftZettelSourceNoteIds || []
     }, 4);
@@ -13229,6 +13426,21 @@ function scoreZettelForNote(z, note) {
     }
   }
 
+  // 1.5 隐形 AI 领域与隐性概念词匹配（0ms 零字重合召回，无需跑向量模型）
+  const nEdit = noteEdits[note.id] || {};
+  const nAiDomsLow = new Set((nEdit.aiDomains || []).map((d) => String(d).toLowerCase()));
+  const nAiKwsLow = new Set((nEdit.aiKeywords || []).map((k) => String(k).toLowerCase()));
+  const zSharedAiKws = (z.aiKeywords || []).filter((k) => nAiKwsLow.has(String(k).toLowerCase()));
+  if (zSharedAiKws.length) {
+    score += Math.min(26, zSharedAiKws.length * 10);
+    reasons.push(`概念「${zSharedAiKws[0]}」`);
+  }
+  const zSharedAiDoms = (z.aiDomains || []).filter((d) => nAiDomsLow.has(String(d).toLowerCase()));
+  if (zSharedAiDoms.length) {
+    score += Math.min(18, zSharedAiDoms.length * 7);
+    if (!zSharedAiKws.length) reasons.push(`领域「${zSharedAiDoms[0]}」`);
+  }
+
   // 2. 中文分词关键词重合（过滤高频虚词/泛化词，避免“让我/在世/人性”等误报噪音）
   const noteText = `${note.quote || ""} ${note.thought || ""} ${note.chapter || ""}`;
   const zText = `${z.title || ""} ${z.body || ""} ${(z.tags || []).join(" ")}`;
@@ -13312,6 +13524,8 @@ function confirmAttachNoteToZettel(zId) {
   z.links = Array.isArray(z.links) ? z.links : [];
   const already = z.sourceNoteIds.includes(n.id) || z.links.includes(n.id);
   if (!z.sourceNoteIds.includes(n.id)) z.sourceNoteIds.push(n.id);
+  // 书摘挂入永久卡时，自动静默同步书摘的隐形学科/领域与概念词到目标永久卡
+  syncHiddenMetaFromNoteToZettelCard(z, n.id);
 
   // 统一把书摘关系标签与备注写入 linkReasons，不再粗暴污染原卡正文 z.body
   const comment = (document.getElementById("attachNoteComment")?.value || "").trim();
