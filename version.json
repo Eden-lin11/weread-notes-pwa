@@ -1,5 +1,5 @@
 {
   "version": "v2.4.0",
-  "build": "20261231-r13",
-  "summary": "v2.4.0-r13 移除 Gemini 3.5/3.8/4 不兼容的 thinkingBudget 字段并增加后端 28s 总熔断，双云批处理均秒级稳定返回零中断"
+  "build": "20261231-r14",
+  "summary": "v2.4.0-r14 补全 sync-and-backup.js「智能增量合并」对所有新 AI 隐形语义字段（aiDomains/aiKeywords/aiTaggedAt/aiMetaHash/aiKindChecked/cardKind/aiSummary/aiDigest）的无损合并，确保外部 AI 处理备份导回后零丢失"
 }

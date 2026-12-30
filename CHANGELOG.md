@@ -2,7 +2,10 @@
 
 > 说明：自 `v2.4.0` 起，每次迭代除记录功能更新明细外，还会同步沉淀本轮讨论达成的**核心架构与产品共识**，便于跨设备或在虚拟机中继续与 AI 协作时快速对齐上下文、减少重复沟通。
 
-## v2.4.0（2026-12-31 · 分支 `feat/v2.4` · build `20261231-r13`）
+## v2.4.0（2026-12-31 · 分支 `feat/v2.4` · build `20261231-r14`）
+
+### 📦 r14 备份「智能增量合并」无损保留全部 AI 隐形语义与脉络字段（2026-12-31）
+> - 修复 `sync-and-backup.js` 中 `mergeFullBackupObject` 合并 `books`、`noteEdits`、`zettelCards` 时未拷贝新增 AI 字段的隐患，现已完整无损合并 `aiDomains`、`aiKeywords`、`aiTaggedAt`、`aiMetaHash`、`aiKindChecked`、`cardKind`、`aiSummary`、`aiDigest`，支持外部 AI 离线一次性批处理备份 JSON 后无损导回，后续仅由接口做增量标记。
 
 ### 🛡️ r13 修正 Gemini 3.5/3.8/4 请求字段兼容性 + 后端 28s 总熔断（2026-12-31）
 > - 移除 `r12` 中与 Gemini 3.5/3.8/4 不兼容的 `thinkingBudget` 参数，将单模型超时收敛至 12s 并加入 28s 总循环熔断，确保 Google AI Studio 与 Cloudflare 两条通道均秒级稳定返回。

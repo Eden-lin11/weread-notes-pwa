@@ -471,6 +471,21 @@
     });
     const mergedBN = mergeIncrementalBooksAndNotes(incomingBooks, incomingNotes, reviewMap);
 
+    // 1.5 无损合并书籍的 AI 学科分类、一句话主旨与全书划线脉络摘要
+    const localBookMap = new Map(books.map((b) => [b.title, b]));
+    incomingBooks.forEach((ib) => {
+      if (!ib || !ib.title) return;
+      const curB = localBookMap.get(ib.title);
+      if (!curB) return;
+      if (ib.category && (!curB.category || _tsGreater(ib.updatedAt, curB.updatedAt))) curB.category = ib.category;
+      if (ib.aiSummary && (!curB.aiSummary || _tsGreater(ib.updatedAt, curB.updatedAt))) curB.aiSummary = ib.aiSummary;
+      if (ib.aiDigest && ib.aiDigest.summary) {
+        if (!curB.aiDigest || !curB.aiDigest.summary || _tsGreater(ib.aiDigest.updatedAt, curB.aiDigest.updatedAt)) {
+          curB.aiDigest = structuredClone(ib.aiDigest);
+        }
+      }
+    });
+
     // 2. 合并 bookEdits（补齐空字段；若备份书目更新时间更新则采纳较新评分/进度）
     const incBookMap = new Map(incomingBooks.map((b) => [b.title, b]));
     Object.keys(incomingBookEdits).forEach((title) => {
@@ -509,20 +524,37 @@
       }
     });
 
-    // 3. 合并 noteEdits（标签取并集，备注按更新时间/非空补全）
+    // 3. 合并 noteEdits（标签与隐形领域/概念词取并集，备注按更新时间/非空补全）
     Object.keys(incomingNoteEdits).forEach((nid) => {
       const incNe = incomingNoteEdits[nid];
       if (!incNe || typeof incNe !== "object") return;
+      const incDoms = Array.isArray(incNe.aiDomains) ? incNe.aiDomains.filter(Boolean) : [];
+      const incKws = Array.isArray(incNe.aiKeywords) ? incNe.aiKeywords.filter(Boolean) : [];
       if (!noteEdits[nid]) {
         noteEdits[nid] = {
           tags: Array.isArray(incNe.tags) ? [...new Set(incNe.tags)] : [],
           extra: String(incNe.extra || ""),
-          updatedAt: incNe.updatedAt || ""
+          updatedAt: incNe.updatedAt || "",
+          ...(incDoms.length ? { aiDomains: [...new Set(incDoms)] } : {}),
+          ...(incKws.length ? { aiKeywords: [...new Set(incKws)] } : {}),
+          ...(incNe.aiTaggedAt ? { aiTaggedAt: incNe.aiTaggedAt } : {}),
+          ...(incNe.aiTaggedAuto ? { aiTaggedAuto: true } : {})
         };
       } else {
         const curNe = noteEdits[nid];
         const incTags = Array.isArray(incNe.tags) ? incNe.tags : [];
-        curNe.tags = [...new Set([...(Array.isArray(curNe.tags) ? curNe.tags : []), ...incTags])];
+        // 若本地已有用户手动标签，保留本地可见标签不覆盖；若本地无标签则采纳导入标签
+        if (!Array.isArray(curNe.tags) || curNe.tags.length === 0) {
+          curNe.tags = [...new Set(incTags)];
+          if (incNe.aiTaggedAuto) curNe.aiTaggedAuto = true;
+        } else if (!incNe.aiTaggedAuto) {
+          curNe.tags = [...new Set([...curNe.tags, ...incTags])];
+        }
+        if (incDoms.length) curNe.aiDomains = [...new Set([...(Array.isArray(curNe.aiDomains) ? curNe.aiDomains : []), ...incDoms])];
+        if (incKws.length) curNe.aiKeywords = [...new Set([...(Array.isArray(curNe.aiKeywords) ? curNe.aiKeywords : []), ...incKws])];
+        if (incNe.aiTaggedAt && (!curNe.aiTaggedAt || _tsGreater(incNe.aiTaggedAt, curNe.aiTaggedAt))) {
+          curNe.aiTaggedAt = incNe.aiTaggedAt;
+        }
         const incExtra = String(incNe.extra || "").trim();
         const curExtra = String(curNe.extra || "").trim();
         if (incExtra && (!curExtra || _tsGreater(incNe.updatedAt, curNe.updatedAt))) {
@@ -562,10 +594,13 @@
         const mergedLinks = [...new Set([...(cur.links || []), ...(iz.links || [])])];
         const mergedSources = [...new Set([...(cur.sourceNoteIds || []), ...(iz.sourceNoteIds || [])])];
         const mergedReasons = { ...(cur.linkReasons || {}), ...(iz.linkReasons || {}) };
+        const mergedAiDoms = [...new Set([...(cur.aiDomains || []), ...(iz.aiDomains || [])])];
+        const mergedAiKws = [...new Set([...(cur.aiKeywords || []), ...(iz.aiKeywords || [])])];
         if (incNewer) {
           cur.title = iz.title || cur.title;
           cur.body = iz.body || cur.body;
           cur.sourceBook = iz.sourceBook || cur.sourceBook;
+          if (iz.cardKind) cur.cardKind = iz.cardKind;
           cur.isSeed = Boolean(iz.isSeed);
           cur.updatedAt = iz.updatedAt;
           if (iz.lastReviewedAt && _tsGreater(iz.lastReviewedAt, cur.lastReviewedAt)) {
@@ -574,7 +609,12 @@
           updatedZettels++;
         } else {
           if (cur.isSeed && iz.isSeed === false) cur.isSeed = false;
+          if (!cur.aiKindChecked && iz.aiKindChecked && iz.cardKind) cur.cardKind = iz.cardKind;
         }
+        if (mergedAiDoms.length) cur.aiDomains = mergedAiDoms;
+        if (mergedAiKws.length) cur.aiKeywords = mergedAiKws;
+        if (iz.aiMetaHash) cur.aiMetaHash = iz.aiMetaHash;
+        if (iz.aiKindChecked) cur.aiKindChecked = true;
         cur.tags = mergedTags;
         cur.links = mergedLinks;
         cur.sourceNoteIds = mergedSources;
