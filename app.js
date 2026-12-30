@@ -822,7 +822,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261231-r11";
+const APP_BUILD = "20261231-r12";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 

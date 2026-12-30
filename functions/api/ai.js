@@ -13,22 +13,23 @@ const CF_MODELS = [
 ];
 
 // Google AI Studio 2026-12 免费层实核模型池（各自独立 RPD 配额池）
+// 将原生 JSON + 极速响应的 Flash-Lite / Flash 排在前面，避免每次先在较慢的 Gemma 上浪费时间
 const GEMINI_QUALITY_MODELS = [
-  "gemini-4-hydrogen",
   "gemini-3.8-flash",
+  "gemini-4-hydrogen",
   "gemini-3.6-flash",
   "gemini-3.5-flash-lite",
-  "gemma-4-31b-it",
-  "gemma-4-26b-a4b-it"
+  "gemma-4-26b-a4b-it",
+  "gemma-4-31b-it"
 ];
 
 const GEMINI_BATCH_MODELS = [
-  "gemma-4-26b-a4b-it",
-  "gemma-4-31b-it",
   "gemini-3.5-flash-lite",
-  "gemini-3.6-flash",
   "gemini-3.8-flash",
-  "gemini-4-hydrogen"
+  "gemini-3.6-flash",
+  "gemini-4-hydrogen",
+  "gemma-4-26b-a4b-it",
+  "gemma-4-31b-it"
 ];
 
 function jsonRes(payload, status = 200) {
@@ -145,10 +146,16 @@ function buildModelRoute(env, providerPref, isBatch) {
   if (providerPref === "gemini_first") {
     return [...(hasGemini ? geminiList : []), ...(hasCf ? cfList : [])];
   }
-  // auto：实时交互优先 Cloudflare 零数据留存（限流时无缝切 Google AI Studio）；
-  // 批处理优先走高日配额 Google AI Studio 免费池 + Cloudflare 接力。
+  // auto：实时与批处理均采用「CF 快速模型 ↔ Google AI Studio Flash 极速模型」交叉接力，
+  // 既享 Cloudflare ~1~7 秒高速与零留存，又在任一平台限流时无缝切换另一家免费池
   if (isBatch) {
-    return [...(hasGemini ? geminiList : []), ...(hasCf ? cfList : [])];
+    const interleaved = [];
+    if (hasCf && cfList[0]) interleaved.push(cfList[0]);
+    if (hasGemini && geminiList[0]) interleaved.push(geminiList[0]);
+    if (hasCf && cfList[1]) interleaved.push(cfList[1]);
+    if (hasGemini) interleaved.push(...geminiList.slice(1));
+    if (hasCf) interleaved.push(...cfList.slice(2));
+    return interleaved;
   }
   return [...(hasCf ? cfList : []), ...(hasGemini ? geminiList : [])];
 }
@@ -169,7 +176,7 @@ async function runSingleRoute(env, route, sys, user, maxTokens = 900) {
     return parseJsonFromModelText(rawText);
   }
 
-  // Google AI Studio REST API（通过 Cloudflare 边缘节点直连，不依赖外部 SDK）
+  // Google AI Studio REST API（通过 Cloudflare 边缘节点直连，单模型 14 秒快切防拖死整批）
   const apiKey = String(env.GEMINI_API_KEY || "").trim();
   const isGemma = /^gemma-/i.test(route.model);
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(route.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -184,7 +191,8 @@ async function runSingleRoute(env, route, sys, user, maxTokens = 900) {
         generationConfig: {
           temperature: 0.2,
           maxOutputTokens: maxTokens,
-          responseMimeType: "application/json"
+          responseMimeType: "application/json",
+          thinkingConfig: { thinkingBudget: 0 }
         }
       };
 
@@ -192,7 +200,7 @@ async function runSingleRoute(env, route, sys, user, maxTokens = 900) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(reqBody),
-    signal: AbortSignal.timeout(22000)
+    signal: AbortSignal.timeout(14000)
   });
   if (!resp.ok) {
     const errJson = await resp.json().catch(() => null);
@@ -335,7 +343,7 @@ function buildBatchPrompts(task, payload) {
       `${i + 1}. id="${n.id}" | 《${trimStr(n.book, 32)}》 | 划线：${trimStr(n.quote, 160)}${n.thought ? ` | 想法：${trimStr(n.thought, 90)}` : ""}`
     ).join("\n");
 
-    return { sys, user, maxTokens: 1700, validIds: new Set(items.map((x) => String(x.id))), tagList };
+    return { sys, user, maxTokens: 2600, validIds: new Set(items.map((x) => String(x.id))), tagList };
   }
 
   if (task === "tag_zettels") {
@@ -356,7 +364,7 @@ function buildBatchPrompts(task, payload) {
       `${i + 1}. id="${z.id}" | #${trimStr(z.code, 16)} ${trimStr(z.title, 70)} | ${trimStr(z.body, 180)}${Array.isArray(z.tags) && z.tags.length ? ` | 现有标签:${z.tags.join("/")}` : ""}`
     ).join("\n");
 
-    return { sys, user, maxTokens: 1500, validIds: new Set(items.map((x) => String(x.id))) };
+    return { sys, user, maxTokens: 2400, validIds: new Set(items.map((x) => String(x.id))) };
   }
 
   if (task === "audit_zettel_kinds") {
@@ -375,7 +383,7 @@ function buildBatchPrompts(task, payload) {
       `${i + 1}. id="${z.id}" | #${trimStr(z.code, 16)} 标题：${trimStr(z.title, 70)} | 正文：${trimStr(z.body, 150)}`
     ).join("\n");
 
-    return { sys, user, maxTokens: 1200, validIds: new Set(items.map((x) => String(x.id))) };
+    return { sys, user, maxTokens: 1800, validIds: new Set(items.map((x) => String(x.id))) };
   }
 
   if (task === "enrich_books") {
@@ -391,7 +399,7 @@ function buildBatchPrompts(task, payload) {
       `${i + 1}. id="${b.id}" | 书名：《${trimStr(b.title, 50)}》${b.author ? ` | 作者：${trimStr(b.author, 30)}` : ""}${b.category ? ` | 现分类：${trimStr(b.category, 20)}` : ""}`
     ).join("\n");
 
-    return { sys, user, maxTokens: 1300, validIds: new Set(items.map((x) => String(x.id))) };
+    return { sys, user, maxTokens: 2000, validIds: new Set(items.map((x) => String(x.id))) };
   }
 
   // digest_book：单书高划线脉络摘要

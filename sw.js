@@ -1,4 +1,4 @@
-const CACHE_NAME = "weread-zettel-pwa-v2.4.0-r11";
+const CACHE_NAME = "weread-zettel-pwa-v2.4.0-r12";
 const CORE_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manual.js", "./annual-report.js", "./ai-semantic.js", "./ai-semantic-worker.js", "./cloud-ai.js", "./sync-and-backup.js", "./usage-telemetry.js", "./feedback.js", "./dev-studio.js", "./manifest.json", "./icon-192.svg", "./icon-512.svg"];
 
 self.addEventListener("install", (event) => {
@@ -34,8 +34,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // index.html 使用网络优先，确保手机端部署新版后首次打开立即生效，离线时自动回退缓存
-  if (event.request.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("/index.html")) {
+  // HTML / JS / CSS 统一网络优先（离线回退缓存），确保部署新版后首次刷新立即生效，避免吃到旧版脚本导致新 UI 不出
+  if (
+    event.request.mode === "navigate" ||
+    url.pathname === "/" ||
+    /\.(?:html|js|css)$/.test(url.pathname)
+  ) {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
@@ -45,7 +49,7 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(event.request).then((c) => c || caches.match("./index.html")))
+        .catch(() => caches.match(event.request).then((c) => c || (event.request.mode === "navigate" ? caches.match("./index.html") : undefined)))
     );
     return;
   }

@@ -392,6 +392,34 @@
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 35).map((x) => x[0]);
   }
 
+  async function sleepMs(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  // 批处理专用带自动退避重试的调用器（遇到限流/抖动/单模型慢自动等 2.5s / 6s 重试，不轻易中断）
+  async function callBatchWithRetry(payload, label) {
+    const retryDelays = [2500, 6000];
+    let lastErr = null;
+    for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+      if (state.batch.stopRequested) throw new Error("USER_STOPPED");
+      try {
+        return await callCloudAiApi(payload, 55000);
+      } catch (err) {
+        lastErr = err;
+        const msg = err?.message || "网络超时";
+        // 鉴权/日上限/未配置属于确定性错误，立刻停下不白等
+        if (/口令无效|软上限|未配置|锁定|401/.test(msg)) throw err;
+        if (attempt < retryDelays.length) {
+          const waitSec = (retryDelays[attempt] / 1000).toFixed(1);
+          state.batch.statusText = `⏳ ${label}遇到波动（${msg.slice(0, 26)}），${waitSec}s 后自动重试 (${attempt + 1}/${retryDelays.length})…`;
+          renderBatchWorkbench();
+          await sleepMs(retryDelays[attempt]);
+        }
+      }
+    }
+    throw lastErr || new Error("本批多次重试仍失败");
+  }
+
   async function startCloudAiBatch(task) {
     if (!hasCloudAiKey() || state.batch.running) return;
     const q = getPendingBatchQueues();
@@ -404,6 +432,8 @@
 
     const stamp = typeof nowStamp === "function" ? nowStamp() : new Date().toISOString();
     let updatedTotal = 0;
+    let consecutiveFails = 0;
+    let skippedBatches = 0;
 
     try {
       if (task === "tag_notes") {
@@ -413,27 +443,41 @@
         const allowedTags = typeof getVisiblePurposeTags === "function"
           ? getVisiblePurposeTags().map((t) => t.name).filter(Boolean)
           : ["洞察/观点", "方法/实践", "知识/事实", "金句/文采", "阅读随记"];
-        const BATCH_SIZE = 18;
+        const BATCH_SIZE = 10;
 
         for (let i = 0; i < list.length; i += BATCH_SIZE) {
           if (b.stopRequested) break;
           const chunk = list.slice(i, i + BATCH_SIZE);
           b.statusText = `① 正在增量标注书摘 ${b.done}/${b.total}…`;
           renderBatchWorkbench();
-          const data = await callCloudAiApi({
-            action: "batch",
-            task: "tag_notes",
-            payload: {
-              allowedTags,
-              existingDomains: collectExistingDomains(),
-              items: chunk.map((n) => ({
-                id: n.id,
-                book: n.book || "",
-                quote: n.quote || "",
-                thought: n.thought || ""
-              }))
-            }
-          }, 35000);
+          let data;
+          try {
+            data = await callBatchWithRetry({
+              action: "batch",
+              task: "tag_notes",
+              payload: {
+                allowedTags,
+                existingDomains: collectExistingDomains(),
+                items: chunk.map((n) => ({
+                  id: n.id,
+                  book: n.book || "",
+                  quote: n.quote || "",
+                  thought: n.thought || ""
+                }))
+              }
+            }, "书摘标注");
+            consecutiveFails = 0;
+          } catch (err) {
+            if (err?.message === "USER_STOPPED") break;
+            if (/口令无效|软上限|未配置|锁定|401/.test(err?.message || "")) throw err;
+            consecutiveFails++;
+            skippedBatches++;
+            if (consecutiveFails >= 3) throw err;
+            b.done = Math.min(b.total, i + chunk.length);
+            renderBatchWorkbench();
+            await sleepMs(1500);
+            continue;
+          }
 
           b.lastModel = `${data.provider === "gemini" ? "Google AI Studio" : "Cloudflare"} · ${data.model}`;
           const resMap = new Map((data.results || []).map((r) => [r.id, r]));
@@ -443,7 +487,6 @@
             const prev = noteEdits[n.id] ? structuredClone(noteEdits[n.id]) : null;
             b.lastTagNotesUndo.push({ id: n.id, prevEdit: prev });
             const cur = noteEdits[n.id] || { tags: [], extra: "" };
-            // 若用户原本没打用途标签，则写入 AI 推荐用途标签；已手动打过则绝不覆盖
             if (!Array.isArray(cur.tags) || cur.tags.length === 0) {
               cur.tags = r.tag ? [r.tag] : [];
               cur.aiTaggedAuto = true;
@@ -457,18 +500,19 @@
           b.done = Math.min(b.total, i + chunk.length);
           if (typeof saveNoteEditsOnly === "function") saveNoteEditsOnly();
           renderBatchWorkbench();
+          if (i + BATCH_SIZE < list.length && !b.stopRequested) await sleepMs(800);
         }
       } else if (task === "tag_zettels") {
         const list = q.pendingZettelTags;
         b.total = list.length;
-        const BATCH_SIZE = 12;
+        const BATCH_SIZE = 8;
 
         for (let i = 0; i < list.length; i += BATCH_SIZE) {
           if (b.stopRequested) break;
           const chunk = list.slice(i, i + BATCH_SIZE);
           b.statusText = `② 正在为永久卡补齐主题与隐性概念词 ${b.done}/${b.total}…`;
           renderBatchWorkbench();
-          const data = await callCloudAiApi({
+          const data = await callBatchWithRetry({
             action: "batch",
             task: "tag_zettels",
             payload: {
@@ -482,14 +526,13 @@
                 tags: z.tags || []
               }))
             }
-          }, 35000);
+          }, "永久卡标注");
 
           b.lastModel = `${data.provider === "gemini" ? "Google AI Studio" : "Cloudflare"} · ${data.model}`;
           const resMap = new Map((data.results || []).map((r) => [r.id, r]));
           chunk.forEach((z) => {
             const r = resMap.get(z.id);
             if (!r) return;
-            // 已有主题标签保留不动，仅为空标签卡自动补齐主题词（触发 MOC 涌现）
             if ((!Array.isArray(z.tags) || z.tags.length === 0) && Array.isArray(r.tags) && r.tags.length) {
               z.tags = r.tags.slice(0, 3);
             }
@@ -502,11 +545,12 @@
           b.done = Math.min(b.total, i + chunk.length);
           if (typeof saveZettelsOnly === "function") saveZettelsOnly();
           renderBatchWorkbench();
+          if (i + BATCH_SIZE < list.length && !b.stopRequested) await sleepMs(800);
         }
       } else if (task === "audit_zettel_kinds") {
         const list = q.pendingZettelKinds;
         b.total = list.length;
-        const BATCH_SIZE = 16;
+        const BATCH_SIZE = 12;
         let promotedConcepts = 0;
 
         for (let i = 0; i < list.length; i += BATCH_SIZE) {
@@ -514,7 +558,7 @@
           const chunk = list.slice(i, i + BATCH_SIZE);
           b.statusText = `③ 正在体检观点卡/概念卡 ${b.done}/${b.total}…`;
           renderBatchWorkbench();
-          const data = await callCloudAiApi({
+          const data = await callBatchWithRetry({
             action: "batch",
             task: "audit_zettel_kinds",
             payload: {
@@ -525,7 +569,7 @@
                 body: z.body || ""
               }))
             }
-          }, 32000);
+          }, "卡片类型体检");
 
           b.lastModel = `${data.provider === "gemini" ? "Google AI Studio" : "Cloudflare"} · ${data.model}`;
           const resMap = new Map((data.results || []).map((r) => [r.id, r]));
@@ -544,19 +588,20 @@
           b.done = Math.min(b.total, i + chunk.length);
           if (typeof saveZettelsOnly === "function") saveZettelsOnly();
           renderBatchWorkbench();
+          if (i + BATCH_SIZE < list.length && !b.stopRequested) await sleepMs(800);
         }
         b.statusText = `✅ 体检完成：共核验 ${updatedTotal} 张，识别并转为 📘 概念卡 ${promotedConcepts} 张`;
       } else if (task === "enrich_books") {
         const list = q.pendingBooks;
         b.total = list.length;
-        const BATCH_SIZE = 14;
+        const BATCH_SIZE = 10;
 
         for (let i = 0; i < list.length; i += BATCH_SIZE) {
           if (b.stopRequested) break;
           const chunk = list.slice(i, i + BATCH_SIZE);
           b.statusText = `④ 正在补全书架学科与主旨 ${b.done}/${b.total}…`;
           renderBatchWorkbench();
-          const data = await callCloudAiApi({
+          const data = await callBatchWithRetry({
             action: "batch",
             task: "enrich_books",
             payload: {
@@ -567,7 +612,7 @@
                 category: bk.category || ""
               }))
             }
-          }, 32000);
+          }, "书架补全");
 
           b.lastModel = `${data.provider === "gemini" ? "Google AI Studio" : "Cloudflare"} · ${data.model}`;
           const resMap = new Map((data.results || []).map((r) => [r.id, r]));
@@ -583,6 +628,7 @@
           if (typeof saveBooksOnly === "function") saveBooksOnly();
           else if (typeof saveAll === "function") saveAll();
           renderBatchWorkbench();
+          if (i + BATCH_SIZE < list.length && !b.stopRequested) await sleepMs(800);
         }
       } else if (task === "digest_book") {
         const list = q.pendingDigests;
@@ -591,18 +637,17 @@
           if (b.stopRequested) break;
           const bk = list[i];
           const bNotes = q.notesByBook.get(bk.title) || [];
-          // 优先挑选带个人想法的高价值划线
           const ranked = [...bNotes].sort((a, c) => ((c.thought ? 2 : 0) - (a.thought ? 2 : 0)) || ((c.quote?.length || 0) - (a.quote?.length || 0)));
           b.statusText = `⑤ 正在生成《${bk.title.slice(0, 14)}》全书脉络 ${i + 1}/${b.total}…`;
           renderBatchWorkbench();
-          const data = await callCloudAiApi({
+          const data = await callBatchWithRetry({
             action: "batch",
             task: "digest_book",
             payload: {
               book: { title: bk.title, author: bk.author || "" },
-              notes: ranked.slice(0, 32).map((n) => ({ quote: n.quote || "", thought: n.thought || "" }))
+              notes: ranked.slice(0, 28).map((n) => ({ quote: n.quote || "", thought: n.thought || "" }))
             }
-          }, 32000);
+          }, `《${bk.title.slice(0, 10)}》脉络`);
 
           b.lastModel = `${data.provider === "gemini" ? "Google AI Studio" : "Cloudflare"} · ${data.model}`;
           if (data.results && data.results.summary) {
@@ -620,19 +665,24 @@
           if (typeof saveBooksOnly === "function") saveBooksOnly();
           else if (typeof saveAll === "function") saveAll();
           renderBatchWorkbench();
+          if (i + 1 < list.length && !b.stopRequested) await sleepMs(800);
         }
       }
 
       if (b.stopRequested) {
         b.statusText = `⏸️ 已暂停（已实时落盘 ${updatedTotal} 项，下次点击可断点续跑）`;
       } else if (task !== "audit_zettel_kinds") {
-        b.statusText = `✅ 增量增补完成：本次写入 ${updatedTotal} 项（已随本地数据库保存，支持 .json 备份）`;
+        b.statusText = `✅ 增量增补完成：本次写入 ${updatedTotal} 项${skippedBatches ? `（跳过 ${skippedBatches} 个异常小批，再点一次即可补漏）` : ""}（已保存，支持 .json 备份）`;
       }
       if (typeof refreshAllCardViews === "function") refreshAllCardViews();
       if (typeof renderReviewPoolKpi === "function") renderReviewPoolKpi();
       if (typeof renderShelf === "function") renderShelf();
     } catch (err) {
-      b.statusText = `⚠️ 中断（已保存前 ${updatedTotal} 项）：${err?.message || "请求失败"}`;
+      if (err?.message === "USER_STOPPED") {
+        b.statusText = `⏸️ 已暂停（已实时落盘 ${updatedTotal} 项，下次点击可断点续跑）`;
+      } else {
+        b.statusText = `⚠️ 中断（已保存前 ${updatedTotal} 项）：${err?.message || "请求失败"}`;
+      }
     } finally {
       b.running = false;
       b.stopRequested = false;
