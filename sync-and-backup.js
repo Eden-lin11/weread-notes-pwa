@@ -425,6 +425,9 @@
     noteEdits = data.noteEdits || {};
     bookEdits = data.bookEdits || {};
 
+    if (typeof window.migrateZettelsToV24Compass === "function") {
+      window.migrateZettelsToV24Compass(false);
+    }
     ensureTimestampsAll();
     syncVaultTagOptions();
     saveAll();
@@ -434,6 +437,7 @@
     pickFiveNotes();
     if (typeof renderTrash === "function") renderTrash();
     if (typeof closeSettingsModal === "function") closeSettingsModal();
+    setTimeout(() => runDailyAutoSnapshotIfNeeded(false), 300);
     showToast(`✅ 已恢复备份：${books.length} 本书 · ${notes.length} 条书摘 · ${zettelCards.length} 张永久卡${keepLocalZettels ? "（已保留本地永久卡）" : ""}`);
   }
 
@@ -644,6 +648,9 @@
       window.cleanupUntouchedSampleData(true);
     }
 
+    if (typeof window.migrateZettelsToV24Compass === "function") {
+      window.migrateZettelsToV24Compass(false);
+    }
     ensureTimestampsAll();
     applyPrefilledCatalog();
     syncVaultTagOptions();
@@ -654,6 +661,7 @@
     pickFiveNotes();
     if (typeof renderTrash === "function") renderTrash();
     if (typeof closeSettingsModal === "function") closeSettingsModal();
+    setTimeout(() => runDailyAutoSnapshotIfNeeded(false), 300);
 
     const parts = [];
     if (mergedBN.addedBookCount > 0) parts.push(`+${mergedBN.addedBookCount} 本书`);

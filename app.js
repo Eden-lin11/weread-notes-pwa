@@ -820,7 +820,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261230-r1";
+const APP_BUILD = "20261230-r2";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -928,9 +928,20 @@ function saveDraftsOnly() {
   safeStorage.setItem("wr_zettel_drafts", JSON.stringify(zettelDrafts));
 }
 
+let _ensuredAutoSnapshotDate = "";
+function scheduleFirstDayAutoSnapshot() {
+  const today = getTodayDateKey();
+  if (_ensuredAutoSnapshotDate === today) return;
+  _ensuredAutoSnapshotDate = today;
+  setTimeout(() => {
+    if (typeof runDailyAutoSnapshotIfNeeded === "function") runDailyAutoSnapshotIfNeeded(false);
+  }, 400);
+}
+
 function saveZettelsOnly() {
   safeStorage.setItem("wr_zettel_cards", JSON.stringify(zettelCards));
   safeStorage.setItem("wr_trash_zettels", JSON.stringify(trashZettels));
+  if (zettelCards.length > 0) scheduleFirstDayAutoSnapshot();
 }
 
 function saveMocsOnly() {
@@ -9100,11 +9111,11 @@ function renderMocBox() {
       const topLevelHtml = validIds.map((cid, idx) => {
         const z = zettelCards.find((x) => x.id === cid);
         if (z) {
-          const kMeta = getZettelKindMeta(z);
+          const zIcon = z.cardKind === "concept" ? "📘" : (z.isSeed ? "🌱" : "💡");
           return `<div>
             <div class="moc-seq-item" onclick="event.stopPropagation(); openCardPreview('zettel', '${escAttr(z.id)}', true, false, { originType: 'moc', originId: '${escAttr(m.id)}', viaDir: 'moc', viaLabel: '主题脉络', fromCode: '🗺️ 主题' })">
               <span class="moc-seq-num">${idx + 1}</span>
-              <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${kMeta.icon} <b>${escapeHtml(z.code)}</b> ${highlightText(z.title || z.body || "", tokens)}</span>
+              <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${zIcon} <b>${escapeHtml(z.code)}</b> ${highlightText(z.title || z.body || "", tokens)}</span>
             </div>
           </div>`;
         }
@@ -9130,7 +9141,7 @@ function renderMocBox() {
           </div>
           ${bloatHint}
           <div class="card-time-meta" style="margin-top:8px;">
-            <span>${topLevelIds.length} 主干 / 共 ${validIds.length} 张</span>
+            <span>共收录 ${validIds.length} 张卡片</span>
             ${m.updatedAt ? `<span>编辑 ${escapeHtml(m.updatedAt)}</span>` : ""}
           </div>
           <div class="review-slide-footer" style="margin-top:9px; padding-top:9px;">
@@ -14759,32 +14770,8 @@ function renderMocEmergenceBanner() {
   `;
 }
 
-async function initApp() {
-  const db = await idbStore.open();
-  if (db) {
-    const loadKey = async (key, fallbackVal) => {
-      const fromIdb = await idbStore.get(key);
-      if (fromIdb !== undefined && fromIdb !== null) return fromIdb;
-      // 首次迁移：若 localStorage 里有旧数据，写入 IDB 并释放 localStorage 空间
-      const rawLs = safeStorage.getItem(key);
-      if (rawLs) {
-        try {
-          const parsed = JSON.parse(rawLs);
-          const ok = await idbStore.set(key, parsed);
-          if (ok) safeStorage.removeItem(key);
-          return parsed;
-        } catch {}
-      }
-      return fallbackVal;
-    };
-    books = await loadKey("wr_books", books);
-    notes = await loadKey("wr_notes", notes);
-    noteEdits = await loadKey("wr_note_edits", noteEdits);
-    bookEdits = await loadKey("wr_book_edits", bookEdits);
-    trashBooks = await loadKey("wr_trash_books", trashBooks);
-    trashNotes = await loadKey("wr_trash_notes", trashNotes);
-  }
-  // v2.4 无损迁移：1) 历史父子关系转为「⬆️ 溯源」连线；2) 历史非纯数字子卡（如 1a / 2b）统一重编自然正整数流水号
+// v2.4 无损迁移：1) 历史父子关系转为「⬆️ 溯源」连线；2) 历史非纯数字子卡（如 1a / 2b）统一重编自然正整数流水号
+function migrateZettelsToV24Compass(persist = true) {
   let migratedV24 = false;
   (zettelCards || []).forEach((c) => {
     if (!c) return;
@@ -14810,7 +14797,37 @@ async function initApp() {
       migratedV24 = true;
     });
   }
-  if (migratedV24) saveZettelsOnly();
+  if (migratedV24 && persist) saveZettelsOnly();
+  return migratedV24;
+}
+window.migrateZettelsToV24Compass = migrateZettelsToV24Compass;
+
+async function initApp() {
+  const db = await idbStore.open();
+  if (db) {
+    const loadKey = async (key, fallbackVal) => {
+      const fromIdb = await idbStore.get(key);
+      if (fromIdb !== undefined && fromIdb !== null) return fromIdb;
+      // 首次迁移：若 localStorage 里有旧数据，写入 IDB 并释放 localStorage 空间
+      const rawLs = safeStorage.getItem(key);
+      if (rawLs) {
+        try {
+          const parsed = JSON.parse(rawLs);
+          const ok = await idbStore.set(key, parsed);
+          if (ok) safeStorage.removeItem(key);
+          return parsed;
+        } catch {}
+      }
+      return fallbackVal;
+    };
+    books = await loadKey("wr_books", books);
+    notes = await loadKey("wr_notes", notes);
+    noteEdits = await loadKey("wr_note_edits", noteEdits);
+    bookEdits = await loadKey("wr_book_edits", bookEdits);
+    trashBooks = await loadKey("wr_trash_books", trashBooks);
+    trashNotes = await loadKey("wr_trash_notes", trashNotes);
+  }
+  migrateZettelsToV24Compass(true);
 
   ensureTimestampsAll();
   syncAutoSavePrefUI();
