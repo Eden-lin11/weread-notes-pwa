@@ -31,11 +31,55 @@ const safeStorage = {
   }
 };
 
-// --- 零依赖 IndexedDB 大容量本地存储（存放 books/notes/edits/trash，突破 5MB 上限） ---
-const IDB_LARGE_KEYS = ["wr_books", "wr_notes", "wr_note_edits", "wr_book_edits", "wr_trash_books", "wr_trash_notes"];
+// --- 零依赖 IndexedDB 大容量本地存储（11 项核心数据全进大仓库，突破 5MB 上限 + 读写故障保护 + 代次裁决） ---
+const IDB_LARGE_KEYS = [
+  "wr_books", "wr_notes", "wr_note_edits", "wr_book_edits",
+  "wr_trash_books", "wr_trash_notes",
+  "wr_zettel_cards", "wr_moc_cards", "wr_zettel_drafts",
+  "wr_trash_zettels", "wr_trash_mocs"
+];
+const STORAGE_GEN_KEY = "wr_storage_gen_v1";
+let _storageReadErrorGuard = false;
+let _writeFailWarnedAt = 0;
+
+function notifyStorageWriteFailed(detail = "") {
+  const now = Date.now();
+  if (now - _writeFailWarnedAt < 6000) return;
+  _writeFailWarnedAt = now;
+  if (typeof showToast === "function") {
+    showToast(`⚠️ 保存失败（${detail || "浏览器存储空间不足或权限受限"}）！请立即去「⚙️ 设置」导出备份 (.json)`, 5600);
+  }
+}
+
+function _readStorageGenMap() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_GEN_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function _markStorageGen(key, tier) {
+  try {
+    const map = _readStorageGenMap();
+    const cur = map[key] && typeof map[key] === "object" ? map[key] : {};
+    cur[tier] = Date.now();
+    map[key] = cur;
+    window.localStorage.setItem(STORAGE_GEN_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+function clearStorageReadErrorGuard() {
+  _storageReadErrorGuard = false;
+}
+window.clearStorageReadErrorGuard = clearStorageReadErrorGuard;
+
 const idbStore = (() => {
   let dbPromise = null;
   let available = false;
+  let openFailed = false;
   function open() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve) => {
@@ -46,26 +90,36 @@ const idbStore = (() => {
           const db = e.target.result;
           if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
         };
-        req.onsuccess = (e) => { available = true; resolve(e.target.result); };
-        req.onerror = () => { available = false; resolve(null); };
+        req.onsuccess = (e) => { available = true; openFailed = false; resolve(e.target.result); };
+        req.onerror = () => { available = false; openFailed = true; resolve(null); };
       } catch (err) {
         available = false;
+        openFailed = true;
         resolve(null);
       }
     });
     return dbPromise;
   }
-  async function get(key) {
+  async function getWithStatus(key) {
     const db = await open();
-    if (!db) return undefined;
+    if (!db) return { status: openFailed ? "error" : "unavailable", value: undefined };
     return new Promise((resolve) => {
       try {
         const tx = db.transaction("kv", "readonly");
         const req = tx.objectStore("kv").get(key);
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => resolve(undefined);
-      } catch { resolve(undefined); }
+        req.onsuccess = () => {
+          if (req.result === undefined) resolve({ status: "missing", value: undefined });
+          else resolve({ status: "ok", value: req.result });
+        };
+        req.onerror = (err) => resolve({ status: "error", value: undefined, error: err });
+      } catch (err) {
+        resolve({ status: "error", value: undefined, error: err });
+      }
     });
+  }
+  async function get(key) {
+    const res = await getWithStatus(key);
+    return res.status === "ok" ? res.value : undefined;
   }
   async function set(key, val) {
     const db = await open();
@@ -79,7 +133,7 @@ const idbStore = (() => {
       } catch { resolve(false); }
     });
   }
-  return { open, get, set, isAvailable: () => available };
+  return { open, get, getWithStatus, set, isAvailable: () => available, didOpenFail: () => openFailed };
 })();
 const WORDS_PER_MIN_WAN = 0.04;
 
@@ -826,7 +880,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261231-r29";
+const APP_BUILD = "20261231-r30";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -932,19 +986,32 @@ let pendingCoverBookTitle = "";
 let isPeriodExpanded = false;
 
 function persistLargeKey(key, value) {
+  // 若启动时底层数据库读取报错，拒绝静默覆盖磁盘原数据，直到用户刷新或主动导入备份
+  if (_storageReadErrorGuard) {
+    notifyStorageWriteFailed("处于只读保护模式，请刷新或恢复备份");
+    return false;
+  }
   if (idbStore.isAvailable()) {
     idbStore.set(key, value).then((ok) => {
-      if (!ok && !safeStorage.setItem(key, JSON.stringify(value))) {
-        notifyStorageQuotaExceeded();
+      if (ok) {
+        _markStorageGen(key, "idb");
+        safeStorage.removeItem(key);
+      } else {
+        const lsOk = safeStorage.setItem(key, JSON.stringify(value));
+        if (lsOk) _markStorageGen(key, "ls");
+        else notifyStorageWriteFailed(key);
       }
     });
-  } else {
-    safeStorage.setItem(key, JSON.stringify(value));
+    return true;
   }
+  const lsOk = safeStorage.setItem(key, JSON.stringify(value));
+  if (lsOk) _markStorageGen(key, "ls");
+  else notifyStorageWriteFailed(key);
+  return lsOk;
 }
 
 function saveDraftsOnly() {
-  safeStorage.setItem("wr_zettel_drafts", JSON.stringify(zettelDrafts));
+  return persistLargeKey("wr_zettel_drafts", zettelDrafts);
 }
 
 let _ensuredAutoSnapshotDate = "";
@@ -958,9 +1025,10 @@ function scheduleFirstDayAutoSnapshot() {
 }
 
 function saveZettelsOnly() {
-  safeStorage.setItem("wr_zettel_cards", JSON.stringify(zettelCards));
-  safeStorage.setItem("wr_trash_zettels", JSON.stringify(trashZettels));
+  const ok1 = persistLargeKey("wr_zettel_cards", zettelCards);
+  const ok2 = persistLargeKey("wr_trash_zettels", trashZettels);
   if (zettelCards.length > 0) scheduleFirstDayAutoSnapshot();
+  return ok1 && ok2;
 }
 
 // ==================== 隐形 AI 语义标签（领域 · 概念词）读写与自动继承工具 ====================
@@ -1042,46 +1110,71 @@ function syncHiddenMetaFromNoteToZettelCard(zCard, noteId) {
 }
 
 function saveMocsOnly() {
-  safeStorage.setItem("wr_moc_cards", JSON.stringify(mocCards));
-  safeStorage.setItem("wr_trash_mocs", JSON.stringify(trashMocs));
+  const ok1 = persistLargeKey("wr_moc_cards", mocCards);
+  const ok2 = persistLargeKey("wr_trash_mocs", trashMocs);
+  return ok1 && ok2;
 }
 
 function savePrefsOnly() {
-  safeStorage.setItem("wr_app_prefs", JSON.stringify(appPrefs));
+  if (_storageReadErrorGuard) return false;
+  const ok = safeStorage.setItem("wr_app_prefs", JSON.stringify(appPrefs));
+  if (!ok) notifyStorageWriteFailed("偏好设置");
+  return ok;
 }
 window.saveAppPrefs = savePrefsOnly;
 
 function saveCustomTagsOnly() {
-  safeStorage.setItem("wr_custom_tags", JSON.stringify(customTags));
+  if (_storageReadErrorGuard) return false;
+  const ok = safeStorage.setItem("wr_custom_tags", JSON.stringify(customTags));
+  if (!ok) notifyStorageWriteFailed("自定义标签");
+  return ok;
 }
 
 function saveNoteEditsOnly() {
-  persistLargeKey("wr_note_edits", noteEdits);
-  persistLargeKey("wr_notes", notes);
+  const ok1 = persistLargeKey("wr_note_edits", noteEdits);
+  const ok2 = persistLargeKey("wr_notes", notes);
+  return ok1 && ok2;
 }
 
 function saveAll() {
-  // 高价值轻量数据最优先写入 localStorage，杜绝超限时丢永久卡与索引
-  safeStorage.setItem("wr_zettel_cards", JSON.stringify(zettelCards));
-  safeStorage.setItem("wr_moc_cards", JSON.stringify(mocCards));
-  safeStorage.setItem("wr_zettel_drafts", JSON.stringify(zettelDrafts));
-  safeStorage.setItem("wr_app_prefs", JSON.stringify(appPrefs));
-  safeStorage.setItem("wr_trash_zettels", JSON.stringify(trashZettels));
-  safeStorage.setItem("wr_trash_mocs", JSON.stringify(trashMocs));
-  safeStorage.setItem("wr_seen_notes", JSON.stringify(seenNoteIds));
-  safeStorage.setItem("wr_deleted_books", JSON.stringify(deletedBooks));
-  safeStorage.setItem("wr_deleted_notes", JSON.stringify(deletedNotes));
-  safeStorage.setItem("wr_dropped_books", JSON.stringify(droppedBooks));
-  safeStorage.setItem("wr_custom_tags", JSON.stringify(customTags));
-  safeStorage.setItem("wr_modified_books", JSON.stringify(modifiedBooks));
-  safeStorage.setItem("wr_modified_notes", JSON.stringify(modifiedNotes));
-  // 大体积书库与书摘优先写入 IndexedDB（不支持时自动回退 localStorage）
-  persistLargeKey("wr_books", books);
-  persistLargeKey("wr_notes", notes);
-  persistLargeKey("wr_note_edits", noteEdits);
-  persistLargeKey("wr_book_edits", bookEdits);
-  persistLargeKey("wr_trash_books", trashBooks);
-  persistLargeKey("wr_trash_notes", trashNotes);
+  if (_storageReadErrorGuard) {
+    notifyStorageWriteFailed("只读保护模式");
+    return false;
+  }
+  // 全部核心内容集合（含永久卡、主题索引、草稿箱、书库、书摘与回收站）统一写入 IndexedDB 大仓库，彻底解除 5MB 上限
+  let allOk = true;
+  const largePairs = [
+    ["wr_zettel_cards", zettelCards],
+    ["wr_moc_cards", mocCards],
+    ["wr_zettel_drafts", zettelDrafts],
+    ["wr_trash_zettels", trashZettels],
+    ["wr_trash_mocs", trashMocs],
+    ["wr_books", books],
+    ["wr_notes", notes],
+    ["wr_note_edits", noteEdits],
+    ["wr_book_edits", bookEdits],
+    ["wr_trash_books", trashBooks],
+    ["wr_trash_notes", trashNotes]
+  ];
+  largePairs.forEach(([k, v]) => {
+    if (!persistLargeKey(k, v)) allOk = false;
+  });
+  // 极轻量配置与名单保留在 localStorage 并严格检查写入返回值，失败明确报错
+  const smallPairs = [
+    ["wr_app_prefs", appPrefs],
+    ["wr_seen_notes", seenNoteIds],
+    ["wr_deleted_books", deletedBooks],
+    ["wr_deleted_notes", deletedNotes],
+    ["wr_dropped_books", droppedBooks],
+    ["wr_custom_tags", customTags],
+    ["wr_modified_books", modifiedBooks],
+    ["wr_modified_notes", modifiedNotes]
+  ];
+  smallPairs.forEach(([k, v]) => {
+    if (!safeStorage.setItem(k, JSON.stringify(v))) allOk = false;
+  });
+  if (!allOk) notifyStorageWriteFailed("部分数据未能写入");
+  return allOk;
 }
 
 function getBookDate(b) {
@@ -15435,19 +15528,48 @@ window.migrateZettelsToV24Compass = migrateZettelsToV24Compass;
 
 async function initApp() {
   const db = await idbStore.open();
+  let hadReadError = false;
+  if (idbStore.didOpenFail && idbStore.didOpenFail()) {
+    hadReadError = true;
+  }
   if (db) {
+    const genMap = _readStorageGenMap();
     const loadKey = async (key, fallbackVal) => {
-      const fromIdb = await idbStore.get(key);
-      if (fromIdb !== undefined && fromIdb !== null) return fromIdb;
-      // 首次迁移：若 localStorage 里有旧数据，写入 IDB 并释放 localStorage 空间
+      const idbRes = await idbStore.getWithStatus(key);
+      if (idbRes.status === "error") {
+        hadReadError = true;
+        return fallbackVal;
+      }
       const rawLs = safeStorage.getItem(key);
+      let lsParsed = undefined;
       if (rawLs) {
-        try {
-          const parsed = JSON.parse(rawLs);
-          const ok = await idbStore.set(key, parsed);
-          if (ok) safeStorage.removeItem(key);
-          return parsed;
-        } catch {}
+        try { lsParsed = JSON.parse(rawLs); } catch {}
+      }
+      const g = genMap[key] || {};
+      const lsNewerThanIdb = lsParsed !== undefined && Number(g.ls || 0) > Number(g.idb || 0);
+
+      // 若上次 IDB 写失败回退存进了 localStorage（代次更新），启动时自动采纳更新版本并同步回 IDB
+      if (lsNewerThanIdb) {
+        const ok = await idbStore.set(key, lsParsed);
+        if (ok) {
+          _markStorageGen(key, "idb");
+          safeStorage.removeItem(key);
+        }
+        return lsParsed;
+      }
+
+      if (idbRes.status === "ok" && idbRes.value !== undefined && idbRes.value !== null) {
+        return idbRes.value;
+      }
+
+      // 首次从 localStorage 平滑迁入 IndexedDB 大仓库（含永久卡/主题/草稿箱）
+      if (lsParsed !== undefined) {
+        const ok = await idbStore.set(key, lsParsed);
+        if (ok) {
+          _markStorageGen(key, "idb");
+          safeStorage.removeItem(key);
+        }
+        return lsParsed;
       }
       return fallbackVal;
     };
@@ -15457,8 +15579,21 @@ async function initApp() {
     bookEdits = await loadKey("wr_book_edits", bookEdits);
     trashBooks = await loadKey("wr_trash_books", trashBooks);
     trashNotes = await loadKey("wr_trash_notes", trashNotes);
+    zettelCards = await loadKey("wr_zettel_cards", zettelCards);
+    mocCards = await loadKey("wr_moc_cards", mocCards);
+    zettelDrafts = await loadKey("wr_zettel_drafts", zettelDrafts);
+    trashZettels = await loadKey("wr_trash_zettels", trashZettels);
+    trashMocs = await loadKey("wr_trash_mocs", trashMocs);
   }
-  migrateZettelsToV24Compass(true);
+  if (hadReadError) {
+    _storageReadErrorGuard = true;
+    setTimeout(() => {
+      showToast("⚠️ 本地大仓库读取异常，已开启只读防覆盖保护！请刷新页面重试或从设置页导入备份", 7000);
+    }, 350);
+  }
+  if (!_storageReadErrorGuard) {
+    migrateZettelsToV24Compass(true);
+  }
 
   ensureTimestampsAll();
   syncAutoSavePrefUI();

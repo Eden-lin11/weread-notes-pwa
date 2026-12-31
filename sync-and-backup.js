@@ -379,10 +379,88 @@
     return raw;
   }
 
+  const BACKUP_SCHEMA_VERSION = 2;
+
+  function _validateBackupPayload(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return { ok: false, error: "备份文件内容不是合法的对象" };
+    }
+    if (raw.app !== "weread-notes-backup") {
+      return { ok: false, error: "该 JSON 文件不是本应用的备份格式（缺少 weread-notes-backup 标识）" };
+    }
+    if (raw.schemaVersion !== undefined) {
+      const sv = Number(raw.schemaVersion);
+      if (!Number.isFinite(sv) || sv < 1 || sv > BACKUP_SCHEMA_VERSION) {
+        return { ok: false, error: `备份格式版本（v${raw.schemaVersion}）超出当前应用支持范围，请先更新到最新版` };
+      }
+    }
+    const arrayKeys = ["books", "notes", "zettelCards", "mocCards", "zettelDrafts", "deletedBooks", "deletedNotes", "droppedBooks", "customTags", "modifiedBooks", "modifiedNotes", "trashBooks", "trashNotes", "trashZettels", "trashMocs", "seenNoteIds"];
+    for (const k of arrayKeys) {
+      if (raw[k] !== undefined && !Array.isArray(raw[k])) {
+        return { ok: false, error: `备份文件字段 ${k} 格式损坏（应为列表）` };
+      }
+    }
+    const objKeys = ["noteEdits", "bookEdits", "appPrefs", "readingStats"];
+    for (const k of objKeys) {
+      if (raw[k] !== undefined && raw[k] !== null && (typeof raw[k] !== "object" || Array.isArray(raw[k]))) {
+        return { ok: false, error: `备份文件字段 ${k} 格式损坏（应为对象）` };
+      }
+    }
+    return { ok: true };
+  }
+
+  function _captureLiveStateForRollback() {
+    return structuredClone({
+      books,
+      notes,
+      noteEdits,
+      bookEdits,
+      seenNoteIds: typeof seenNoteIds !== "undefined" ? seenNoteIds : [],
+      deletedBooks,
+      deletedNotes,
+      droppedBooks,
+      customTags,
+      modifiedBooks,
+      modifiedNotes,
+      trashBooks,
+      trashNotes,
+      trashZettels,
+      trashMocs,
+      zettelCards,
+      mocCards,
+      zettelDrafts,
+      appPrefs
+    });
+  }
+
+  function _restoreLiveStateFromRollback(snap) {
+    if (!snap) return;
+    books = snap.books;
+    notes = snap.notes;
+    noteEdits = snap.noteEdits;
+    bookEdits = snap.bookEdits;
+    if (typeof seenNoteIds !== "undefined") seenNoteIds = snap.seenNoteIds;
+    deletedBooks = snap.deletedBooks;
+    deletedNotes = snap.deletedNotes;
+    droppedBooks = snap.droppedBooks;
+    customTags = snap.customTags;
+    modifiedBooks = snap.modifiedBooks;
+    modifiedNotes = snap.modifiedNotes;
+    trashBooks = snap.trashBooks;
+    trashNotes = snap.trashNotes;
+    trashZettels = snap.trashZettels;
+    trashMocs = snap.trashMocs;
+    zettelCards = snap.zettelCards;
+    mocCards = snap.mocCards;
+    zettelDrafts = snap.zettelDrafts;
+    appPrefs = snap.appPrefs;
+  }
+
   function buildFullBackupPayload() {
     // 严格只包含应用知识库状态；SYNC_TOKEN 与 API Key 存储在独立 localStorage 键中，绝不写入此处
     return {
       app: "weread-notes-backup",
+      schemaVersion: BACKUP_SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
       books,
       notes,
@@ -408,64 +486,78 @@
   }
 
   function applyFullBackupObject(rawData, keepLocalZettels = false) {
-    const data = _sanitizeImportedPayload(structuredClone(rawData));
-    const prevZettels = keepLocalZettels ? structuredClone(zettelCards) : null;
-    const prevMocs = keepLocalZettels ? structuredClone(mocCards) : null;
-    const prevDrafts = keepLocalZettels ? structuredClone(zettelDrafts) : null;
-
-    deletedBooks = data.deletedBooks || [];
-    deletedNotes = data.deletedNotes || [];
-    droppedBooks = data.droppedBooks || [];
-    customTags = data.customTags || [];
-    modifiedBooks = data.modifiedBooks || [];
-    modifiedNotes = data.modifiedNotes || [];
-    if (Array.isArray(data.seenNoteIds) && typeof seenNoteIds !== "undefined") {
-      seenNoteIds = [...new Set(data.seenNoteIds.filter(Boolean))];
+    const check = _validateBackupPayload(rawData);
+    if (!check.ok) {
+      showToast(`❌ 无法导入：${check.error}`, 4200);
+      return false;
     }
-    trashBooks = data.trashBooks || [];
-    trashNotes = data.trashNotes || [];
-    trashZettels = data.trashZettels || [];
-    trashMocs = data.trashMocs || [];
-    zettelCards = keepLocalZettels ? prevZettels : (data.zettelCards || []);
-    mocCards = keepLocalZettels ? prevMocs : (data.mocCards || []);
-    zettelDrafts = keepLocalZettels ? prevDrafts : (data.zettelDrafts || []);
+    const rollbackSnap = _captureLiveStateForRollback();
+    try {
+      const data = _sanitizeImportedPayload(structuredClone(rawData));
+      const prevZettels = keepLocalZettels ? structuredClone(zettelCards) : null;
+      const prevMocs = keepLocalZettels ? structuredClone(mocCards) : null;
+      const prevDrafts = keepLocalZettels ? structuredClone(zettelDrafts) : null;
 
-    if (data.readingStats && typeof data.readingStats === "object") {
-      saveWeReadReadingStats(data.readingStats);
+      deletedBooks = data.deletedBooks || [];
+      deletedNotes = data.deletedNotes || [];
+      droppedBooks = data.droppedBooks || [];
+      customTags = data.customTags || [];
+      modifiedBooks = data.modifiedBooks || [];
+      modifiedNotes = data.modifiedNotes || [];
+      if (Array.isArray(data.seenNoteIds) && typeof seenNoteIds !== "undefined") {
+        seenNoteIds = [...new Set(data.seenNoteIds.filter(Boolean))];
+      }
+      trashBooks = data.trashBooks || [];
+      trashNotes = data.trashNotes || [];
+      trashZettels = data.trashZettels || [];
+      trashMocs = data.trashMocs || [];
+      zettelCards = keepLocalZettels ? prevZettels : (data.zettelCards || []);
+      mocCards = keepLocalZettels ? prevMocs : (data.mocCards || []);
+      zettelDrafts = keepLocalZettels ? prevDrafts : (data.zettelDrafts || []);
+
+      if (data.readingStats && typeof data.readingStats === "object") {
+        saveWeReadReadingStats(data.readingStats);
+      }
+
+      if (data.appPrefs) {
+        appPrefs = {
+          ...DEFAULT_APP_PREFS,
+          ...data.appPrefs,
+          habitLog: (data.appPrefs.habitLog && typeof data.appPrefs.habitLog === "object") ? data.appPrefs.habitLog : (appPrefs.habitLog || {}),
+          sorts: { ...DEFAULT_APP_PREFS.sorts, ...(data.appPrefs.sorts || {}) }
+        };
+        if (typeof syncAutoSavePrefUI === "function") syncAutoSavePrefUI();
+        if (typeof syncReviewThoughtOnlyUI === "function") syncReviewThoughtOnlyUI();
+      }
+
+      books = (data.books || []).filter((b) => b && !deletedBooks.includes(b.title));
+      notes = (data.notes || []).filter((n) => n && !deletedBooks.includes(n.book) && !deletedNotes.includes(n.id));
+      noteEdits = data.noteEdits || {};
+      bookEdits = data.bookEdits || {};
+
+      if (typeof window.clearStorageReadErrorGuard === "function") window.clearStorageReadErrorGuard();
+      if (typeof window.migrateZettelsToV24Compass === "function") {
+        window.migrateZettelsToV24Compass(false);
+      }
+      ensureTimestampsAll();
+      applyPrefilledCatalog();
+      syncVaultTagOptions();
+      saveAll();
+      updateSummary();
+      refreshAllCardViews();
+      renderShelf();
+      renderBooks();
+      pickFiveNotes();
+      if (typeof renderTrash === "function") renderTrash();
+      if (typeof closeSettingsModal === "function") closeSettingsModal();
+      setTimeout(() => runDailyAutoSnapshotIfNeeded(false), 300);
+      showToast(`✅ 已恢复备份：${books.length} 本书 · ${notes.length} 条书摘 · ${zettelCards.length} 张永久卡${keepLocalZettels ? "（已保留本地永久卡）" : ""}`);
+      return true;
+    } catch (err) {
+      // 事务回滚：中途任何异常均完整还原内存状态，绝不产出半成品
+      _restoreLiveStateFromRollback(rollbackSnap);
+      throw err;
     }
-
-    if (data.appPrefs) {
-      appPrefs = {
-        ...DEFAULT_APP_PREFS,
-        ...data.appPrefs,
-        habitLog: (data.appPrefs.habitLog && typeof data.appPrefs.habitLog === "object") ? data.appPrefs.habitLog : (appPrefs.habitLog || {}),
-        sorts: { ...DEFAULT_APP_PREFS.sorts, ...(data.appPrefs.sorts || {}) }
-      };
-      if (typeof syncAutoSavePrefUI === "function") syncAutoSavePrefUI();
-      if (typeof syncReviewThoughtOnlyUI === "function") syncReviewThoughtOnlyUI();
-    }
-
-    books = (data.books || []).filter((b) => !deletedBooks.includes(b.title));
-    notes = (data.notes || []).filter((n) => !deletedBooks.includes(n.book) && !deletedNotes.includes(n.id));
-    noteEdits = data.noteEdits || {};
-    bookEdits = data.bookEdits || {};
-
-    if (typeof window.migrateZettelsToV24Compass === "function") {
-      window.migrateZettelsToV24Compass(false);
-    }
-    ensureTimestampsAll();
-    applyPrefilledCatalog();
-    syncVaultTagOptions();
-    saveAll();
-    updateSummary();
-    refreshAllCardViews();
-    renderShelf();
-    renderBooks();
-    pickFiveNotes();
-    if (typeof renderTrash === "function") renderTrash();
-    if (typeof closeSettingsModal === "function") closeSettingsModal();
-    setTimeout(() => runDailyAutoSnapshotIfNeeded(false), 300);
-    showToast(`✅ 已恢复备份：${books.length} 本书 · ${notes.length} 条书摘 · ${zettelCards.length} 张永久卡${keepLocalZettels ? "（已保留本地永久卡）" : ""}`);
   }
 
   let _pendingRestorePayload = null;
@@ -496,8 +588,14 @@
   }
 
   function mergeFullBackupObject(rawData) {
-    if (!rawData || rawData.app !== "weread-notes-backup") return false;
-    const data = _sanitizeImportedPayload(structuredClone(rawData));
+    const check = _validateBackupPayload(rawData);
+    if (!check.ok) {
+      showToast(`❌ 无法合并：${check.error}`, 4200);
+      return false;
+    }
+    const rollbackSnap = _captureLiveStateForRollback();
+    try {
+      const data = _sanitizeImportedPayload(structuredClone(rawData));
 
     const incomingBooks = Array.isArray(data.books) ? data.books : [];
     const incomingNotes = Array.isArray(data.notes) ? data.notes : [];
@@ -813,6 +911,7 @@
       window.cleanupUntouchedSampleData(true);
     }
 
+    if (typeof window.clearStorageReadErrorGuard === "function") window.clearStorageReadErrorGuard();
     if (typeof window.migrateZettelsToV24Compass === "function") {
       window.migrateZettelsToV24Compass(false);
     }
@@ -840,6 +939,10 @@
     const summaryStr = parts.length ? parts.join(" · ") : "所有条目均已是最新";
     showToast(`🔀 增量合并完成：${summaryStr}`);
     return true;
+    } catch (err) {
+      _restoreLiveStateFromRollback(rollbackSnap);
+      throw err;
+    }
   }
 
   function _formatDiffDelta(localVal, incVal) {
@@ -969,16 +1072,47 @@
     _pendingRestorePayload = null;
   }
 
+  async function savePreImportEmergencySnapshot(modeLabel = "") {
+    try {
+      const noteCount = typeof notes !== "undefined" && Array.isArray(notes) ? notes.length : 0;
+      const zettelCount = typeof zettelCards !== "undefined" && Array.isArray(zettelCards) ? zettelCards.length : 0;
+      const bookCount = typeof books !== "undefined" && Array.isArray(books) ? books.length : 0;
+      if (noteCount === 0 && zettelCount === 0 && bookCount === 0) return false;
+      const list = await loadAutoSnapshots();
+      const nowMs = Date.now();
+      const entry = {
+        id: `preimport_${nowMs}`,
+        dateKey: _todayDateKey(new Date(nowMs)),
+        createdAtMs: nowMs,
+        isPreImport: true,
+        label: modeLabel ? `导入前留底（${modeLabel}）` : "导入前自动留底",
+        stats: { books: bookCount, notes: noteCount, zettels: zettelCount },
+        payload: structuredClone(buildFullBackupPayload())
+      };
+      const preImports = [entry, ...list.filter((s) => s && s.isPreImport)].slice(0, 2);
+      const dailies = list.filter((s) => s && !s.isPreImport).slice(0, AUTO_SNAPSHOT_MAX);
+      await saveAutoSnapshots([...preImports, ...dailies]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function confirmBackupRestoreAction(mode) {
     const data = _pendingRestorePayload;
+    const meta = { ..._pendingRestoreMeta };
     closeBackupRestoreModal();
     if (!data) return;
     if (typeof window.setAppLoadingOverlay === "function") {
-      window.setAppLoadingOverlay(true, mode === "merge" ? "正在智能合并备份数据，请稍候…" : "正在导入备份数据，请稍候…");
+      window.setAppLoadingOverlay(true, mode === "merge" ? "正在留底并智能合并备份数据，请稍候…" : "正在留底并导入备份数据，请稍候…");
     }
     requestAnimationFrame(() => {
-      setTimeout(() => {
+      setTimeout(async () => {
         try {
+          // 后悔药：只要当前本地已有数据，执行覆盖或合并前先强制留 1 份独立的导入前应急快照
+          if (!meta.isSnapshot) {
+            await savePreImportEmergencySnapshot(mode === "merge" ? "合并前" : "覆盖前");
+          }
           if (mode === "merge") {
             mergeFullBackupObject(data);
           } else if (mode === "overwrite_keep_zettels") {
@@ -988,7 +1122,7 @@
           }
         } catch (err) {
           console.error("Backup restore failed:", err);
-          showToast(`⚠️ 导入备份时发生异常：${err && err.message ? err.message : "请重试"}`, 4200);
+          showToast(`⚠️ 导入备份时发生异常，原有数据已完整保留：${err && err.message ? err.message : "请检查文件"}`, 4800);
         } finally {
           if (typeof window.setAppLoadingOverlay === "function") window.setAppLoadingOverlay(false);
         }
@@ -997,8 +1131,9 @@
   }
 
   function restoreJsonBackupWithConfirm(data, sourceLabel = "", opts = {}) {
-    if (!data || data.app !== "weread-notes-backup") {
-      showToast("该 JSON 文件不是本应用的备份格式，请确认后重试");
+    const check = _validateBackupPayload(data);
+    if (!check.ok) {
+      showToast(`❌ ${check.error}`, 4200);
       return false;
     }
 
@@ -1389,14 +1524,18 @@
       } catch (_) {}
     }
     list.sort((a, b) => (Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0)));
-    _cachedAutoSnapshots = list.slice(0, AUTO_SNAPSHOT_MAX);
+    const preImports = list.filter((s) => s && s.isPreImport).slice(0, 2);
+    const dailies = list.filter((s) => s && !s.isPreImport).slice(0, AUTO_SNAPSHOT_MAX);
+    _cachedAutoSnapshots = [...preImports, ...dailies];
     return _cachedAutoSnapshots;
   }
 
   async function saveAutoSnapshots(list) {
-    const trimmed = (Array.isArray(list) ? list : [])
-      .sort((a, b) => (Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0)))
-      .slice(0, AUTO_SNAPSHOT_MAX);
+    const sorted = (Array.isArray(list) ? list : [])
+      .sort((a, b) => (Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0)));
+    const preImports = sorted.filter((s) => s && s.isPreImport).slice(0, 2);
+    const dailies = sorted.filter((s) => s && !s.isPreImport).slice(0, AUTO_SNAPSHOT_MAX);
+    const trimmed = [...preImports, ...dailies];
     _cachedAutoSnapshots = trimmed;
     let savedToIdb = false;
     try {
@@ -1426,7 +1565,7 @@
 
       const list = await loadAutoSnapshots();
       const todayKey = _todayDateKey();
-      if (!force && list.some((s) => s && s.dateKey === todayKey)) {
+      if (!force && list.some((s) => s && !s.isPreImport && s.dateKey === todayKey)) {
         refreshBackupStatusUI();
         return false;
       }
@@ -1441,9 +1580,10 @@
         stats: { books: bookCount, notes: noteCount, zettels: zettelCount },
         payload
       };
-      // 同一天强制触发时覆盖当日快照，保持每日 1 份、最多 7 份滚动
-      const next = [entry, ...list.filter((s) => s && s.dateKey !== todayKey)].slice(0, AUTO_SNAPSHOT_MAX);
-      await saveAutoSnapshots(next);
+      // 同一天强制触发时覆盖当日快照，保留 2 份导入前留底 + 最多 7 份每日滚动
+      const preImports = list.filter((s) => s && s.isPreImport).slice(0, 2);
+      const dailies = [entry, ...list.filter((s) => s && !s.isPreImport && s.dateKey !== todayKey)].slice(0, AUTO_SNAPSHOT_MAX);
+      await saveAutoSnapshots([...preImports, ...dailies]);
       return true;
     } catch (_) {
       return false;
@@ -1483,10 +1623,13 @@
     }
     listEl.innerHTML = list.map((snap, idx) => {
       const st = snap.stats || {};
+      const titleLabel = snap.isPreImport
+        ? `🛡️ ${_escHtml(snap.label || "导入前自动留底")}`
+        : `${idx === 0 ? "🕒 " : ""}${_escHtml(snap.dateKey || "")} 自动快照${idx === 0 ? "（最新）" : ""}`;
       return `
         <div class="cloud-item">
           <div style="min-width: 0; flex: 1;">
-            <div style="font-weight: 600; color: #0f172a;">${idx === 0 ? "🕒 " : ""}${_escHtml(snap.dateKey || "")} 自动快照${idx === 0 ? "（最新）" : ""}</div>
+            <div style="font-weight: 600; color: #0f172a;">${titleLabel}</div>
             <div class="muted" style="font-size: 11px; margin-top: 2px;">${_formatDateTimeReadable(snap.createdAtMs)} · ${st.books || 0} 本书 · ${st.notes || 0} 条书摘 · ${st.zettels || 0} 张卡片</div>
           </div>
           <button type="button" class="secondary" style="padding: 4px 10px; font-size: 12px; flex-shrink: 0;" onclick="restoreAutoSnapshotByIndex(${idx})">回滚</button>
