@@ -488,9 +488,9 @@ function sanitizeBatchResult(task, parsed, ctx) {
 }
 
 // ==================== 主入口 ====================
-// ==================== 3. 私人云端自然中文朗读（Cloudflare MeloTTS + Gemini 3.8 Flash TTS） ====================
+// ==================== 3. 私人云端自然中文朗读（Google AI Studio · Gemini 3.8 Flash TTS） ====================
 const GEMINI_TTS_MODEL = "gemini-3.8-flash-tts";
-const GEMINI_TTS_VOICES = new Set(["Kore", "Puck", "Aoede", "Charon"]);
+const GEMINI_TTS_VOICES = new Set(["Kore", "Aoede", "Leda", "Puck", "Charon", "Fenrir"]);
 
 function uint8ToBase64(bytes) {
   let bin = "";
@@ -531,30 +531,6 @@ function wrapPcmAsWavBase64(pcmBase64, sampleRate = 24000, channels = 1, bitsPer
   dv.setUint32(40, pcm.length, true);
   wav.set(pcm, 44);
   return uint8ToBase64(wav);
-}
-
-async function runCloudflareMeloTts(env, text) {
-  let timer = null;
-  const out = await Promise.race([
-    env.AI.run("@cf/myshell-ai/melotts", { prompt: text, lang: "zh" }),
-    new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error("Cloudflare MeloTTS 超时（16s）")), 16000);
-    })
-  ]).finally(() => { if (timer) clearTimeout(timer); });
-  if (out && typeof out === "object" && typeof out.audio === "string" && out.audio.length > 32) {
-    return { mimeType: "audio/mpeg", audioBase64: out.audio, model: "@cf/myshell-ai/melotts" };
-  }
-  let bytes = null;
-  if (out instanceof Uint8Array) bytes = out;
-  else if (out instanceof ArrayBuffer) bytes = new Uint8Array(out);
-  else if (out && typeof out.arrayBuffer === "function") bytes = new Uint8Array(await out.arrayBuffer());
-  else if (out && typeof out.getReader === "function") {
-    bytes = new Uint8Array(await new Response(out).arrayBuffer());
-  }
-  if (bytes && bytes.length > 64) {
-    return { mimeType: "audio/mpeg", audioBase64: uint8ToBase64(bytes), model: "@cf/myshell-ai/melotts" };
-  }
-  throw new Error("Cloudflare MeloTTS 未返回有效音频数据");
 }
 
 function extractAudioFromGeminiInteraction(data) {
@@ -629,27 +605,23 @@ async function runGeminiFlashTts(env, text, voiceName = "Kore") {
   return { mimeType, audioBase64, model: `${GEMINI_TTS_MODEL} (${voice})` };
 }
 
-async function handleTtsAction({ env, body, cfReady, geminiReady, usedToday, dailyLimit, kv, usageKey }) {
-  const engine = String(body?.engine || "cf_melotts").trim();
+async function handleTtsAction({ env, body, geminiReady, usedToday, dailyLimit, kv, usageKey }) {
+  const engine = String(body?.engine || "gemini_tts").trim();
   const voice = String(body?.voice || "Kore").trim();
   const text = trimStr(String(body?.text || "").replace(/\s+/g, " "), 480);
   if (!text) return jsonRes({ ok: false, error: "朗读文本为空" }, 400);
   if (usedToday >= dailyLimit) {
     return jsonRes({ ok: false, code: "DAILY_LIMIT", error: `今日云端 AI 软上限已达 ${dailyLimit} 次` }, 429);
   }
+  if (engine !== "gemini_tts") {
+    return jsonRes({ ok: false, error: `不支持的语音引擎：${engine}` }, 400);
+  }
+  if (!geminiReady) {
+    return jsonRes({ ok: false, code: "NO_ENGINE", error: "服务端未配置 GEMINI_API_KEY" }, 503);
+  }
   const startedAt = Date.now();
   try {
-    let result;
-    if (engine === "gemini_tts") {
-      if (!geminiReady) return jsonRes({ ok: false, code: "NO_ENGINE", error: "服务端未配置 GEMINI_API_KEY" }, 503);
-      result = await runGeminiFlashTts(env, text, voice);
-    } else if (engine === "cf_melotts") {
-      if (!cfReady) return jsonRes({ ok: false, code: "NO_ENGINE", error: "服务端未绑定 Cloudflare Workers AI" }, 503);
-      result = await runCloudflareMeloTts(env, text);
-    } else {
-      return jsonRes({ ok: false, error: `不支持的语音引擎：${engine}` }, 400);
-    }
-
+    const result = await runGeminiFlashTts(env, text, voice);
     const nextUsed = usedToday + 1;
     if (kv) {
       try { await kv.put(usageKey, String(nextUsed), { expirationTtl: 48 * 60 * 60 }); } catch {}
@@ -657,7 +629,7 @@ async function handleTtsAction({ env, body, cfReady, geminiReady, usedToday, dai
     return jsonRes({
       ok: true,
       action: "tts",
-      engine,
+      engine: "gemini_tts",
       model: result.model,
       mimeType: result.mimeType,
       audioBase64: result.audioBase64,
@@ -669,7 +641,7 @@ async function handleTtsAction({ env, body, cfReady, geminiReady, usedToday, dai
     return jsonRes({
       ok: false,
       code: "TTS_FAILED",
-      engine,
+      engine: "gemini_tts",
       error: `云端语音合成失败：${err && err.message ? err.message : "未知错误"}`
     }, 502);
   }

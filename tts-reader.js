@@ -4,11 +4,12 @@
   const PREFS_KEY = "wr_tts_prefs_v1";
   const CLOUD_KEY_STORAGE = "wr_cf_ai_access_key";
   const MAX_AUDIO_CACHE = 25;
+  const VALID_GEMINI_VOICES = ["Kore", "Aoede", "Leda", "Puck", "Charon", "Fenrir"];
   const DEFAULT_PREFS = {
-    engine: "local", // 'local' | 'cf_melotts' | 'gemini_tts'
+    engine: "local", // 'local' | 'gemini_tts'
     rate: 1.0,
     voiceURI: "", // 本地语音 URI（空表示自动优选）
-    geminiVoice: "Kore", // 'Kore' | 'Puck' | 'Aoede' | 'Charon'
+    geminiVoice: "Kore",
     includeThought: false // 默认仅读划线原文
   };
 
@@ -28,8 +29,9 @@
       if (raw) {
         const p = JSON.parse(raw);
         if (p && typeof p === "object") {
-          const eng = ["local", "cf_melotts", "gemini_tts"].includes(p.engine) ? p.engine : "local";
-          const gv = ["Kore", "Puck", "Aoede", "Charon"].includes(p.geminiVoice) ? p.geminiVoice : "Kore";
+          // 若旧版存过已下线的 cf_melotts，自动平滑切到 gemini_tts
+          const eng = (p.engine === "gemini_tts" || p.engine === "cf_melotts") ? "gemini_tts" : "local";
+          const gv = VALID_GEMINI_VOICES.includes(p.geminiVoice) ? p.geminiVoice : "Kore";
           return {
             engine: eng,
             rate: Math.max(0.6, Math.min(2.0, Number(p.rate) || 1.0)),
@@ -406,7 +408,7 @@
       return;
     }
     const eng = getEffectiveEngine();
-    if (eng === "cf_melotts" || eng === "gemini_tts") {
+    if (eng === "gemini_tts") {
       speakCloudText(clean, noteId, eng);
     } else {
       speakLocalText(clean, noteId);
@@ -490,30 +492,26 @@
           hintEl.textContent = "当前浏览器不支持本地系统朗读（Web Speech API）。";
         } else if (distinctVoices.length <= 1) {
           const extra = collapsedGenericCount > 0 ? `（已自动合并 ${collapsedGenericCount} 个底层同音色地区变体）` : "";
-          hintEl.textContent = `当前浏览器仅开放 1 个本地默认中文音色${extra}。${unlocked ? "可在上方切换为 Cloudflare MeloTTS 或 Gemini 3.8 云端自然声试听对比。" : "想换更自然的声音，可在手机系统「文字转语音」切换语音包，或用 Edge 浏览器打开。"}`;
+          hintEl.textContent = `当前浏览器仅开放 1 个本地默认中文音色${extra}。${unlocked ? "可在上方切换为「✨ Gemini 3.8 自然人声」（6 种男女声线，免费额度）试听对比。" : "想换更自然的声音，可在手机系统「文字转语音」切换语音包，或用 Edge 浏览器打开。"}`;
         } else {
           hintEl.textContent = `已检测到 ${distinctVoices.length} 个本地中文声线，已按清晰度自动排序（默认仅读划线原文）。`;
         }
       }
     } else if (hintEl) {
-      if (effEngine === "cf_melotts") {
-        hintEl.textContent = "☁️ Cloudflare MeloTTS：18.63 Neurons/分钟（免费池约 9 小时/天），本机自动缓存最近 25 条音频，重复播 0 消耗；断网或失败自动回退本地朗读。";
-      } else if (effEngine === "gemini_tts") {
-        hintEl.textContent = "✨ Gemini 3.8 自然人声：走你的免费 GEMINI_API_KEY，中文自然度高且支持 4 种人声切换，本机缓存最近 25 条；遇限流自动回退本地朗读。";
-      }
+      hintEl.textContent = "✨ Gemini 3.8 自然人声：走你的免费 GEMINI_API_KEY，中文自然度高且支持 6 种男女声线切换；本机自动缓存最近 25 条，重复播 0 消耗，断网或限流自动回退本地朗读。";
     }
     syncSpeakButtonStates();
   }
 
   function setTtsEngine(eng) {
-    _prefs.engine = ["local", "cf_melotts", "gemini_tts"].includes(eng) ? eng : "local";
+    _prefs.engine = eng === "gemini_tts" ? "gemini_tts" : "local";
     savePrefs();
     stopNoteTts();
     refreshTtsSettingsUI();
   }
 
   function setTtsGeminiVoice(voice) {
-    _prefs.geminiVoice = ["Kore", "Puck", "Aoede", "Charon"].includes(voice) ? voice : "Kore";
+    _prefs.geminiVoice = VALID_GEMINI_VOICES.includes(voice) ? voice : "Kore";
     savePrefs();
     refreshTtsSettingsUI();
   }

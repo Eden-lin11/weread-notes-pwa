@@ -1,5 +1,5 @@
 {
   "version": "v2.4.0",
-  "build": "20261231-r19",
-  "summary": "v2.4.0-r19 接入双云端自然中文朗读引擎（Cloudflare MeloTTS + Google AI Studio Gemini 3.8 Flash TTS 四种人声），设置页支持「本地离线 / CF MeloTTS / Gemini 3.8」自由试听切换，内置 25 条本机 LRU 音频缓存、手机同步音频手势解锁、倍速全引擎联动与异常自动降级本地"
+  "build": "20261231-r20",
+  "summary": "v2.4.0-r20 实测移除已于 2026-11-20 下线的 Cloudflare MeloTTS，保留已实测打通的「本地离线 + Gemini 3.8 自然人声」双引擎切换并扩展至 6 种男女声线（含 25 条本机 LRU 缓存与失败自动回退本地）"
 }
