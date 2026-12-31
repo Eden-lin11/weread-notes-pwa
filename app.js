@@ -826,7 +826,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261231-r27";
+const APP_BUILD = "20261231-r28";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -6607,12 +6607,19 @@ function renderZettelTagPicker() {
   if (!row) return;
   const allTags = getAllAvailableTags();
   const selectedSet = new Set(draftZettelTags);
-  // P2-2: 固定标签顺序绝不因点击而动态洗牌；✨ 智能推荐拆为上方独立一行，不顶掉原标签位置
-  const recTags = getSmartZettelTagRecs(allTags, selectedSet);
-  const recHtml = recTags.length
+  // P2-2: 固定标签顺序绝不因点击而动态洗牌；✨ 智能推荐拆为上方独立一行，融合云端 AI 推荐主题词
+  const aiTags = (typeof getCloudAiSuggestedTags === "function" ? getCloudAiSuggestedTags() : [])
+    .filter((t) => t && !selectedSet.has(t));
+  const aiSet = new Set(aiTags);
+  const localRecTags = getSmartZettelTagRecs(allTags, selectedSet).filter((t) => !aiSet.has(t));
+  const mergedRecs = [
+    ...aiTags.map((t) => ({ tag: t, isAi: true })),
+    ...localRecTags.map((t) => ({ tag: t, isAi: false }))
+  ].slice(0, 4);
+  const recHtml = mergedRecs.length
     ? `<div class="zettel-tag-rec-row">
-        <span class="muted" style="font-size:11px; flex-shrink:0;">✨ 推荐：</span>
-        ${recTags.map((t) => `<button type="button" class="tag-btn rec-tag" style="padding:3px 9px;font-size:11.5px;" title="根据当前内容智能推荐" onclick="toggleZettelDraftTag('${encodeURIComponent(t)}')">✨ ${escapeHtml(t)}</button>`).join("")}
+        <span class="muted" style="font-size:11px; flex-shrink:0;">${aiTags.length ? "☁️ AI 推荐：" : "✨ 推荐："}</span>
+        ${mergedRecs.map(({ tag: t, isAi }) => `<button type="button" class="tag-btn rec-tag" style="padding:3px 9px;font-size:11.5px;" title="${isAi ? "云端 AI 结合你的主题词库推荐（点击一键添加）" : "根据当前内容智能推荐"}" onclick="toggleZettelDraftTag('${encodeURIComponent(t)}')">${isAi ? "☁️" : "✨"} ${escapeHtml(t)}</button>`).join("")}
       </div>`
     : "";
 
@@ -7590,15 +7597,20 @@ function addRecNoteAsLink(encodedId, encodedReason = "") {
   if (!draftZettelLinks.includes(id)) {
     draftZettelLinks.push(id);
   }
-  if (reason && !draftZettelLinkReasons[id]) {
-    draftZettelLinkReasons[id] = reason;
+  if (reason) {
+    const curParsed = parseLinkReason(draftZettelLinkReasons[id] || "");
+    if (!draftZettelLinkReasons[id] || !curParsed.noteRel) {
+      draftZettelLinkReasons[id] = reason;
+    }
   }
   mergeNoteHiddenMetaIntoEditor(id);
   renderZettelSourcePreview();
   renderZettelSelectedLinks();
   renderZettelNoteRecommendations();
   saveZettelDraft();
-  showToast("已加入顶部「📖 书摘来源」");
+  const addedParsed = parseLinkReason(draftZettelLinkReasons[id] || "");
+  const relMeta = addedParsed.noteRel ? NOTE_LINK_RELATIONS[addedParsed.noteRel] : null;
+  showToast(relMeta ? `已加入顶部「📖 书摘来源」并自动标为 ${relMeta.full}` : "已加入顶部「📖 书摘来源」");
 }
 
 function insertRecNoteInspiration(encodedId) {
@@ -15045,26 +15057,28 @@ function executeDeletePurposeTag(encodedName, mode) {
 }
 
 // --- 衍生下一张雏形卡队列 ---
-function openSpawnSeedModal(sourceType, encodedNoteId) {
+function openSpawnSeedModal(sourceType, encodedNoteId, prefill = null) {
   const noteId = encodedNoteId ? decodeURIComponent(encodedNoteId) : "";
   spawnModalContext = { sourceType: sourceType || "blank", noteId };
   const previewEl = document.getElementById("spawnSeedSourcePreview");
   const titleInp = document.getElementById("spawnSeedTitleInput");
   const reasonInp = document.getElementById("spawnSeedReasonInput");
   const inheritChk = document.getElementById("spawnSeedInheritTopic");
-  if (titleInp) titleInp.value = "";
-  if (reasonInp) reasonInp.value = "";
+  const hasPrefill = Boolean(prefill && typeof prefill === "object");
+  if (titleInp) titleInp.value = hasPrefill && prefill.title ? String(prefill.title).trim() : "";
+  if (reasonInp) reasonInp.value = hasPrefill && prefill.reason ? String(prefill.reason).trim() : "";
   if (inheritChk) inheritChk.checked = true;
-  setSpawnSeedKind("insight");
-  setSpawnSeedDir("S");
+  setSpawnSeedKind(hasPrefill && prefill.kind === "concept" ? "concept" : "insight");
+  setSpawnSeedDir(hasPrefill && prefill.dir && LINK_COMPASS_DIRS[prefill.dir] ? prefill.dir : "S");
 
   if (previewEl) {
     if (noteId) {
       const n = notes.find((x) => x.id === noteId);
+      const aiHint = hasPrefill ? `<div style="margin-top:4px;font-size:11.5px;color:#0f766e;">☁️ 已由云端 AI 预填方位、类型、标题与一句话联系，可直接确认或微调</div>` : "";
       previewEl.innerHTML = n
-        ? `<b>🌱 由书摘升为雏形卡：</b>${escapeHtml(formatNoteSource(n))}<br/>“${escapeHtml((n.quote || "").slice(0, 120))}${(n.quote || "").length > 120 ? "…" : ""}”`
+        ? `<b>🌱 由书摘升为雏形卡：</b>${escapeHtml(formatNoteSource(n))}<br/>“${escapeHtml((n.quote || "").slice(0, 120))}${(n.quote || "").length > 120 ? "…" : ""}”${aiHint}`
         : "🌱 顺手记下一张关联雏形卡";
-      if (n && titleInp) titleInp.value = (n.quote || "").slice(0, 26);
+      if (n && titleInp && !titleInp.value) titleInp.value = (n.quote || "").slice(0, 26);
     } else {
       previewEl.innerHTML = "🌱 保存当前永久卡后，将自动建立所选方位的双链并弹出这张雏形卡供你继续完善；随时可跳过留在卡片盒中。";
     }

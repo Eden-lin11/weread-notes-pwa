@@ -31,6 +31,8 @@
     },
     cache: {
       editorZettels: null,
+      editorNotes: null,
+      editorSuggestedTags: null,
       recNotes: null,
       recZettels: null,
       attachByNote: new Map(),
@@ -156,6 +158,8 @@
     try { window.localStorage.setItem(PROVIDER_PREF_STORAGE, v); } catch {}
     // 切换通道策略后清空内存实时缓存与自动触发记录，避免同一张卡继续显示旧通道结果
     state.cache.editorZettels = null;
+    state.cache.editorNotes = null;
+    state.cache.editorSuggestedTags = null;
     state.cache.recNotes = null;
     state.cache.recZettels = null;
     state.cache.attachByNote.clear();
@@ -1422,7 +1426,57 @@
     return `${p}${shortModel} · ${cached.elapsedMs}ms · 今日 ${cached.usedToday}/${cached.dailyLimit}`;
   }
 
-  // ==================== 位置 1：永久卡编辑器双链区 ====================
+  // ==================== 位置 1：永久卡编辑器双链与书摘联合区 ====================
+  function getCloudAiSuggestedTags() {
+    const src = buildZettelSourceFromEditor();
+    const curSig = buildEditorDraftSig(src);
+    if (!state.cache.editorSuggestedTags || state.cache.editorSuggestedTags.sig !== curSig) return [];
+    return Array.isArray(state.cache.editorSuggestedTags.tags) ? state.cache.editorSuggestedTags.tags : [];
+  }
+
+  function spawnSeedFromCloudAiNote(encodedNoteId, dir, kind, encodedTitle, encodedReason) {
+    if (typeof openSpawnSeedModal !== "function") return;
+    const title = encodedTitle ? decodeURIComponent(encodedTitle) : "";
+    const reason = encodedReason ? decodeURIComponent(encodedReason) : "";
+    openSpawnSeedModal("note", encodedNoteId, {
+      dir: COMPASS_META[dir] ? dir : "S",
+      kind: kind === "concept" ? "concept" : "insight",
+      title,
+      reason
+    });
+  }
+
+  function renderCloudAiNoteItemHtml(m, afterAddExpr = "renderCloudAiEditorBar();") {
+    const rm = NOTE_REL_META[m.rel] || NOTE_REL_META.EVIDENCE;
+    const fullReason = `${rm.prefix}${m.reason}`;
+    const seedDir = COMPASS_META[m.seedDir] ? m.seedDir : (m.rel === "CRITIQUE" ? "E" : (m.rel === "SPARK" ? "W" : "S"));
+    const seedMeta = COMPASS_META[seedDir] || COMPASS_META.S;
+    const seedKind = m.seedKind === "concept" ? "concept" : "insight";
+    const seedTitle = m.seedTitle || String(m.note.quote || "").slice(0, 22);
+    const seedReason = m.seedReason || m.reason || "";
+    return `
+      <div class="cloud-ai-item cloud-ai-note-item">
+        <div class="cloud-ai-item-main">
+          <div class="cloud-ai-item-top">
+            <span class="cloud-ai-dir ${rm.cls}">${rm.badge}</span>
+            <span class="cloud-ai-title">📖 《${esc(m.note.book || "未命名书目")}》</span>
+            <span class="cloud-ai-score">${m.score}%</span>
+          </div>
+          <div class="cloud-ai-quote">${esc(String(m.note.quote || "").slice(0, 96))}</div>
+          <div class="cloud-ai-reason">✨ ${esc(m.reason)}</div>
+          <div class="cloud-ai-seed-hint">
+            <span class="cloud-ai-dir ${seedMeta.cls}">${seedMeta.badge}</span>
+            <span>🌱 ${seedKind === "concept" ? "📘" : "💡"} ${esc(seedTitle)}${seedReason ? ` · ${esc(seedReason)}` : ""}</span>
+          </div>
+        </div>
+        <div class="cloud-ai-item-actions">
+          <button type="button" class="unlinked-quick-btn cloud-ai-act-btn" title="加入顶部书摘来源并自动选中 ${rm.badge}" onclick="addRecNoteAsLink('${eAttr(m.note.id)}', '${eAttr(fullReason)}'); ${afterAddExpr}">＋ 加入</button>
+          <button type="button" class="unlinked-quick-btn cloud-ai-seed-btn" title="以 AI 判定的方位与一句话联系延伸为雏形卡" onclick="spawnSeedFromCloudAiNote('${eAttr(m.note.id)}', '${seedDir}', '${seedKind}', '${eAttr(seedTitle)}', '${eAttr(seedReason)}')">🌱 雏形</button>
+        </div>
+      </div>
+    `;
+  }
+
   function renderCloudAiEditorBar() {
     const box = document.getElementById("zettelEditorCloudAiBox");
     if (!box) return;
@@ -1434,74 +1488,107 @@
 
     const src = buildZettelSourceFromEditor();
     const curSig = buildEditorDraftSig(src);
-    const liveCached = state.cache.editorZettels && state.cache.editorZettels.sig === curSig ? state.cache.editorZettels : null;
-    // A 方案：若编辑的是已有卡片且带有离线预制 aiLinkHints，直接 0ms 瞬时展示无需发网络请求
+    const liveZettels = state.cache.editorZettels && state.cache.editorZettels.sig === curSig ? state.cache.editorZettels : null;
+    const liveNotes = state.cache.editorNotes && state.cache.editorNotes.sig === curSig ? state.cache.editorNotes : null;
+    // A 方案：若编辑的是已有卡片且带有离线预制 aiLinkHints，直接 0ms 瞬时展示永久卡，同时仍补查书摘与三标签
     const curCardObj = src.id ? (zettelCards || []).find((z) => z.id === src.id) : null;
-    const presetCached = (!liveCached && curCardObj && Array.isArray(curCardObj.aiLinkHints) && curCardObj.aiLinkHints.length)
+    const presetZettels = (!liveZettels && curCardObj && Array.isArray(curCardObj.aiLinkHints) && curCardObj.aiLinkHints.length)
       ? { isPreset: true, elapsedMs: 0, matches: curCardObj.aiLinkHints }
       : null;
-    const cached = liveCached || presetCached;
+    const cachedZettels = liveZettels || presetZettels;
+    const cachedAny = liveNotes || liveZettels || presetZettels;
     const online = isCloudAiOnlinePrimary();
     // 断网且无预制推荐时隐藏云端框，完全让位给本地离线 AI 向量兜底
-    if (!online && !cached) {
+    if (!online && !cachedAny) {
       box.classList.add("hidden");
       box.replaceChildren();
       return;
     }
     const activeLinks = new Set(typeof draftZettelLinks !== "undefined" ? draftZettelLinks : []);
-    const visibleMatches = cached
-      ? cached.matches.filter((m) => !activeLinks.has(m.id)).map((m) => ({
+    const excludedNotes = new Set([
+      ...activeLinks,
+      ...(typeof draftZettelSourceNoteIds !== "undefined" ? draftZettelSourceNoteIds : [])
+    ]);
+    const visibleZettels = cachedZettels
+      ? cachedZettels.matches.filter((m) => !activeLinks.has(m.id)).map((m) => ({
           ...m,
           card: (zettelCards || []).find((z) => z.id === m.id)
         })).filter((m) => m.card)
+      : [];
+    const visibleNotes = liveNotes
+      ? liveNotes.matches.filter((m) => !excludedNotes.has(m.id)).map((m) => ({
+          ...m,
+          note: (notes || []).find((n) => n.id === m.id)
+        })).filter((m) => m.note)
       : [];
 
     box.classList.remove("hidden");
     const busy = state.busy.editorZettels;
     const err = state.errors.editorZettels;
 
-    let bodyHtml = "";
+    const sections = [];
     if (err) {
-      bodyHtml = `<div class="cloud-ai-msg is-err">⚠️ ${esc(err)}（已自动切回本机离线推荐兜底）</div>`;
-    } else if (busy && !visibleMatches.length) {
-      bodyHtml = `<div class="cloud-ai-msg">⏳ 云端 AI 正在自动为你匹配相关永久卡与东西南北方位…</div>`;
-    } else if (cached && !visibleMatches.length) {
-      bodyHtml = `<div class="cloud-ai-msg">已完成分析（${cached.elapsedMs}ms），当前草稿暂无强关联的未链接旧卡。</div>`;
-    } else if (visibleMatches.length) {
-      bodyHtml = `
-        <div class="cloud-ai-list">
-          ${visibleMatches.map((m) => {
-            const cm = COMPASS_META[m.dir] || COMPASS_META.W;
-            const fullReason = `${cm.prefix}${m.reason}`;
-            return `
-              <div class="cloud-ai-item">
-                <div class="cloud-ai-item-main" onclick="openCardPreview('zettel', '${eAttr(m.card.id)}', true)">
-                  <div class="cloud-ai-item-top">
-                    <span class="cloud-ai-dir ${cm.cls}">${cm.badge}</span>
-                    <span class="cloud-ai-title">${m.card.cardKind === "concept" ? "📘" : "🧬"} ${esc(m.card.code)} ${esc(m.card.title || "未命名观点")}</span>
-                    <span class="cloud-ai-score">${m.score}%</span>
+      sections.push(`<div class="cloud-ai-msg is-err">⚠️ ${esc(err)}（已自动切回本机离线推荐兜底）</div>`);
+    } else if (busy && !visibleZettels.length && !visibleNotes.length) {
+      sections.push(`<div class="cloud-ai-msg">⏳ 云端 AI 正在自动检索相关永久卡、匹配书摘（含延伸雏形判断）与标签…</div>`);
+    } else {
+      if (visibleZettels.length) {
+        sections.push(`
+          <div class="cloud-ai-section-label">🧬 推荐双链永久卡（${visibleZettels.length} 张）</div>
+          <div class="cloud-ai-list">
+            ${visibleZettels.map((m) => {
+              const cm = COMPASS_META[m.dir] || COMPASS_META.W;
+              const fullReason = `${cm.prefix}${m.reason}`;
+              return `
+                <div class="cloud-ai-item">
+                  <div class="cloud-ai-item-main" onclick="openCardPreview('zettel', '${eAttr(m.card.id)}', true)">
+                    <div class="cloud-ai-item-top">
+                      <span class="cloud-ai-dir ${cm.cls}">${cm.badge}</span>
+                      <span class="cloud-ai-title">${m.card.cardKind === "concept" ? "📘" : "🧬"} ${esc(m.card.code)} ${esc(m.card.title || "未命名观点")}</span>
+                      <span class="cloud-ai-score">${m.score}%</span>
+                    </div>
+                    <div class="cloud-ai-reason">${esc(m.reason)}</div>
                   </div>
-                  <div class="cloud-ai-reason">${esc(m.reason)}</div>
+                  <button type="button" class="unlinked-quick-btn cloud-ai-act-btn" onclick="addUnlinkedToZettelDraft('${eAttr(m.card.id)}', '${eAttr(fullReason)}'); renderCloudAiEditorBar();">＋ 关联</button>
                 </div>
-                <button type="button" class="unlinked-quick-btn cloud-ai-act-btn" onclick="addUnlinkedToZettelDraft('${eAttr(m.card.id)}', '${eAttr(fullReason)}'); renderCloudAiEditorBar();">＋ 关联</button>
-              </div>
-            `;
-          }).join("")}
-        </div>
-      `;
+              `;
+            }).join("")}
+          </div>
+        `);
+      }
+      if (visibleNotes.length) {
+        const topNotes = visibleNotes.slice(0, 2);
+        const moreNotes = visibleNotes.slice(2);
+        const moreHtml = moreNotes.length
+          ? `<details class="cloud-ai-fold"><summary>展开其余 ${moreNotes.length} 条匹配书摘 ▾</summary><div class="cloud-ai-list">${moreNotes.map((m) => renderCloudAiNoteItemHtml(m, "renderCloudAiEditorBar(); renderCloudAiRecBar();")).join("")}</div></details>`
+          : "";
+        sections.push(`
+          <div class="cloud-ai-section-label">📖 匹配书摘（可自动标三标签加入，或 🌱 延伸为雏形卡）</div>
+          <div class="cloud-ai-list">
+            ${topNotes.map((m) => renderCloudAiNoteItemHtml(m, "renderCloudAiEditorBar(); renderCloudAiRecBar();")).join("")}
+          </div>
+          ${moreHtml}
+        `);
+      } else if (busy && visibleZettels.length) {
+        sections.push(`<div class="cloud-ai-msg">⏳ 正在补查匹配书摘（含雏形延伸判断）…</div>`);
+      }
+      if (!busy && cachedAny && !visibleZettels.length && !visibleNotes.length) {
+        sections.push(`<div class="cloud-ai-msg">已完成分析（${cachedAny.elapsedMs}ms），当前草稿暂无强关联的未链接永久卡或书摘。</div>`);
+      }
     }
 
-    const metaNote = cached
-      ? (cached.isPreset ? `<span class="cloud-ai-preset-tag">⚡ 离线预制 · 0ms</span>` : `<span class="cloud-ai-meta">${esc(formatProviderBadge(cached))}</span>`)
-      : "";
+    const liveMeta = liveNotes || liveZettels;
+    const metaNote = liveMeta
+      ? `<span class="cloud-ai-meta">${esc(formatProviderBadge(liveMeta))}</span>`
+      : (presetZettels ? `<span class="cloud-ai-preset-tag">⚡ 离线预制 · 0ms</span>` : "");
     box.innerHTML = `
       <div class="cloud-ai-head">
         <button type="button" class="cloud-ai-trigger-btn" onclick="triggerCloudAiForEditorZettels(true)" ${busy || !online ? "disabled" : ""}>
-          ${busy ? "⏳ 云端 AI 匹配中…" : (cached ? "🔄 重新推荐双链" : "☁️ 云端 AI 推荐双链与方位")}
+          ${busy ? "⏳ 云端 AI 联合检索中…" : (cachedAny ? "🔄 重新匹配双链与书摘" : "☁️ 云端 AI 联合匹配双链、书摘与标签")}
         </button>
         ${metaNote}
       </div>
-      ${bodyHtml}
+      ${sections.join("")}
     `;
   }
 
@@ -1515,67 +1602,139 @@
       const m = document.getElementById("zettelModal");
       if (!m || m.classList.contains("hidden")) return;
       const src = buildZettelSourceFromEditor();
-      if (`${src.title}${src.body}`.trim().length < 6) return;
-      const curCardObj = src.id ? (zettelCards || []).find((z) => z.id === src.id) : null;
-      if (curCardObj && Array.isArray(curCardObj.aiLinkHints) && curCardObj.aiLinkHints.length) return;
+      const hasSrcNotes = typeof draftZettelSourceNoteIds !== "undefined" && Array.isArray(draftZettelSourceNoteIds) && draftZettelSourceNoteIds.length > 0;
+      if (`${src.title}${src.body}`.trim().length < 4 && !hasSrcNotes) return;
       const sig = buildEditorDraftSig(src);
-      if (state.cache.editorZettels && state.cache.editorZettels.sig === sig) return;
+      const hasBothCached = state.cache.editorNotes && state.cache.editorNotes.sig === sig && (
+        (state.cache.editorZettels && state.cache.editorZettels.sig === sig) ||
+        Boolean(src.id && (zettelCards || []).find((z) => z.id === src.id)?.aiLinkHints?.length)
+      );
+      if (hasBothCached) return;
       if (state.autoTried.editorSig === sig) return;
       state.autoTried.editorSig = sig;
       triggerCloudAiForEditorZettels(false, { silent: true });
     };
-    if (immediate) state.editorAutoTimer = setTimeout(run, 180);
-    else state.editorAutoTimer = setTimeout(run, 1100);
+    if (immediate) state.editorAutoTimer = setTimeout(run, 150);
+    else state.editorAutoTimer = setTimeout(run, 1000);
+  }
+
+  function collectPendingSourceNotesForEditor() {
+    if (typeof draftZettelSourceNoteIds === "undefined" || !Array.isArray(draftZettelSourceNoteIds)) return [];
+    const reasons = typeof draftZettelLinkReasons !== "undefined" && draftZettelLinkReasons ? draftZettelLinkReasons : {};
+    const out = [];
+    for (const nid of draftZettelSourceNoteIds) {
+      const parsed = typeof parseLinkReason === "function" ? parseLinkReason(reasons[nid] || "") : { noteRel: "" };
+      if (parsed.noteRel) continue;
+      const n = (notes || []).find((x) => x.id === nid);
+      if (!n) continue;
+      out.push({
+        id: n.id,
+        book: String(n.book || "").slice(0, 32),
+        quote: String(n.quote || "").slice(0, 120),
+        thought: String(n.thought || "").slice(0, 60)
+      });
+      if (out.length >= 5) break;
+    }
+    return out;
+  }
+
+  function applyAutoSourceNoteRels(sourceRels) {
+    if (!Array.isArray(sourceRels) || !sourceRels.length) return false;
+    if (typeof draftZettelLinkReasons === "undefined" || !draftZettelLinkReasons) return false;
+    let changed = false;
+    for (const item of sourceRels) {
+      if (!item || !item.id || !NOTE_REL_META[item.rel]) continue;
+      const curRaw = draftZettelLinkReasons[item.id] || "";
+      const parsed = typeof parseLinkReason === "function" ? parseLinkReason(curRaw) : { noteRel: "", text: curRaw };
+      // 绝不覆盖用户已经手动选好的三标签
+      if (parsed.noteRel) continue;
+      const rm = NOTE_REL_META[item.rel];
+      const text = (parsed.text || item.reason || "").trim();
+      draftZettelLinkReasons[item.id] = text ? `${rm.prefix}${text}` : rm.badge;
+      changed = true;
+    }
+    if (changed) {
+      if (typeof renderZettelSourcePreview === "function") renderZettelSourcePreview();
+      if (typeof renderZettelSelectedLinks === "function") renderZettelSelectedLinks();
+      if (typeof saveZettelDraft === "function") saveZettelDraft();
+    }
+    return changed;
   }
 
   async function triggerCloudAiForEditorZettels(force = false, opts = {}) {
     const silent = Boolean(opts && opts.silent);
     if (!isCloudAiOnlinePrimary() || state.busy.editorZettels) return;
     const src = buildZettelSourceFromEditor();
-    if (!src.title && !src.body) {
+    const srcNoteIds = typeof draftZettelSourceNoteIds !== "undefined" && Array.isArray(draftZettelSourceNoteIds) ? draftZettelSourceNoteIds : [];
+    const sourceContext = srcNoteIds.slice(0, 2).map((nid) => {
+      const n = (notes || []).find((x) => x.id === nid);
+      return n ? `《${n.book || ""}》${String(n.quote || "").slice(0, 90)}${n.thought ? `（想法：${String(n.thought).slice(0, 45)}）` : ""}` : "";
+    }).filter(Boolean).join("；");
+    if (!src.title && !src.body && !sourceContext) {
       if (!silent && typeof showToast === "function") showToast("请先写一句观点标题或正文，再点击云端 AI 匹配");
       return;
     }
     const sig = buildEditorDraftSig(src);
-    if (!force && state.cache.editorZettels && state.cache.editorZettels.sig === sig) {
+    const curCardObj = src.id ? (zettelCards || []).find((z) => z.id === src.id) : null;
+    const hasPresetZettels = !force && Boolean(curCardObj && Array.isArray(curCardObj.aiLinkHints) && curCardObj.aiLinkHints.length);
+    if (!force && state.cache.editorNotes && state.cache.editorNotes.sig === sig && (hasPresetZettels || (state.cache.editorZettels && state.cache.editorZettels.sig === sig))) {
       renderCloudAiEditorBar();
       return;
     }
+
     const excludeIds = new Set(typeof draftZettelLinks !== "undefined" ? draftZettelLinks : []);
     if (src.id) excludeIds.add(src.id);
-    const candidates = selectCandidateZettels(excludeIds, `${src.title} ${src.body} ${src.tags.join(" ")}`, 18, src.domains, src.keywords);
-    if (!candidates.length) {
-      if (!silent && typeof showToast === "function") showToast("当前没有可匹配的未关联永久卡");
+    const zettelCandidates = hasPresetZettels
+      ? []
+      : selectCandidateZettels(excludeIds, `${src.title} ${src.body} ${sourceContext} ${src.tags.join(" ")}`, 14, src.domains, src.keywords);
+    const noteCandidates = selectCandidateNotesForEditor(14);
+    const sourceNotes = collectPendingSourceNotesForEditor();
+    if (!zettelCandidates.length && !noteCandidates.length && !sourceNotes.length) {
+      if (!silent && typeof showToast === "function") showToast("当前没有可匹配的未关联永久卡或书摘");
       return;
     }
 
+    const existingTags = typeof getAllAvailableTags === "function" ? getAllAvailableTags().slice(0, 40) : collectExistingZettelTags();
     state.busy.editorZettels = true;
     state.errors.editorZettels = "";
     renderCloudAiEditorBar();
     try {
       const data = await callCloudAiApi({
         action: "match",
-        mode: "editor_zettels",
-        source: src,
-        candidates
+        mode: "editor_combo",
+        source: { ...src, sourceContext, existingTags },
+        zettelCandidates,
+        noteCandidates,
+        sourceNotes
       });
-      state.cache.editorZettels = {
+      const metaPack = {
         sig,
         provider: data.provider,
         model: data.model,
         elapsedMs: data.elapsedMs || 0,
         usedToday: data.usedToday || 0,
-        dailyLimit: data.dailyLimit || 500,
-        matches: data.matches || []
+        dailyLimit: data.dailyLimit || 500
       };
+      if (zettelCandidates.length) {
+        state.cache.editorZettels = { ...metaPack, matches: data.zettels || [] };
+        state.cache.recZettels = state.cache.editorZettels;
+      }
+      state.cache.editorNotes = { ...metaPack, matches: data.notes || [] };
+      state.cache.recNotes = state.cache.editorNotes;
+      state.cache.editorSuggestedTags = { sig, tags: Array.isArray(data.tags) ? data.tags : [] };
+      applyAutoSourceNoteRels(data.sourceRels || []);
+      if (typeof renderZettelTagPicker === "function") renderZettelTagPicker();
       if (!silent && typeof showToast === "function") {
-        showToast(data.matches?.length ? `☁️ 云端 AI 找到 ${data.matches.length} 张强关联永久卡` : "☁️ 云端 AI 分析完成：暂未发现强关联旧卡");
+        const zCnt = (data.zettels || []).length;
+        const nCnt = (data.notes || []).length;
+        showToast(zCnt || nCnt ? `☁️ 云端 AI 找到 ${zCnt} 张永久卡 + ${nCnt} 条书摘` : "☁️ 云端 AI 分析完成：暂未发现强关联内容");
       }
     } catch (err) {
       state.errors.editorZettels = err && err.message ? err.message : "请求失败";
     } finally {
       state.busy.editorZettels = false;
       renderCloudAiEditorBar();
+      renderCloudAiRecBar();
       // 若云端失败，立刻放开本机离线向量兜底显示
       if (state.errors.editorZettels && typeof scheduleDraftSemanticRecs === "function") {
         scheduleDraftSemanticRecs(true);
@@ -1626,24 +1785,7 @@
         } else {
           resultHtml = `
             <div class="cloud-ai-list">
-              ${hits.map((m) => {
-                const rm = NOTE_REL_META[m.rel] || NOTE_REL_META.EVIDENCE;
-                const fullReason = `${rm.prefix}${m.reason}`;
-                return `
-                  <div class="cloud-ai-item">
-                    <div class="cloud-ai-item-main">
-                      <div class="cloud-ai-item-top">
-                        <span class="cloud-ai-dir ${rm.cls}">${rm.badge}</span>
-                        <span class="cloud-ai-title">📖 《${esc(m.note.book || "未命名书目")}》</span>
-                        <span class="cloud-ai-score">${m.score}%</span>
-                      </div>
-                      <div class="cloud-ai-quote">${esc(String(m.note.quote || "").slice(0, 96))}</div>
-                      <div class="cloud-ai-reason">✨ ${esc(m.reason)}</div>
-                    </div>
-                    <button type="button" class="unlinked-quick-btn cloud-ai-act-btn" onclick="addRecNoteAsLink('${eAttr(m.note.id)}', '${eAttr(fullReason)}'); renderCloudAiRecBar();">＋ 加入</button>
-                  </div>
-                `;
-              }).join("")}
+              ${hits.map((m) => renderCloudAiNoteItemHtml(m, "renderCloudAiRecBar(); renderCloudAiEditorBar();")).join("")}
             </div>
           `;
         }
@@ -2097,6 +2239,8 @@
   window.getOfflinePendingPackage = getOfflinePendingPackage;
   window.saveAndTestCloudAiKey = saveAndTestCloudAiKey;
   window.clearCloudAiKey = clearCloudAiKey;
+  window.getCloudAiSuggestedTags = getCloudAiSuggestedTags;
+  window.spawnSeedFromCloudAiNote = spawnSeedFromCloudAiNote;
   window.renderCloudAiEditorBar = renderCloudAiEditorBar;
   window.scheduleAutoCloudAiForEditorZettels = scheduleAutoCloudAiForEditorZettels;
   window.triggerCloudAiForEditorZettels = triggerCloudAiForEditorZettels;

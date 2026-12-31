@@ -442,13 +442,69 @@ function buildMatchPrompts(mode, source, candidates) {
     return { sys, user: `${srcLines}\n\n【候选永久卡（共 ${candidates.length} 张）】\n${candLines}` };
   }
 
+  if (mode === "editor_combo") {
+    const zettels = Array.isArray(candidates?.zettels) ? candidates.zettels : [];
+    const notes = Array.isArray(candidates?.notes) ? candidates.notes : [];
+    const sourceNotes = Array.isArray(candidates?.sourceNotes) ? candidates.sourceNotes : [];
+    const existingTags = cleanStrArray(source?.existingTags, 40, 16);
+
+    const sys = [
+      "你是卢曼卡片盒（Zettelkasten）与思维罗盘专家。请用一次分析同时完成当前永久卡草稿的多维智能匹配。",
+      "必须严格只输出一个 JSON 对象，不要有任何解释或多余文字，格式为：",
+      '{"zettels":[{"id":"永久卡id","dir":"N|S|W|E","reason":"15到24字中文说明为何相关","score":85}],"notes":[{"id":"书摘id","rel":"EVIDENCE|CRITIQUE|SPARK","reason":"14到22字说明如何作用到当前卡","score":85,"seedDir":"N|S|W|E","seedKind":"insight|concept","seedTitle":"8到18字精炼雏形卡标题","seedReason":"12到22字说明延伸成雏形卡后与当前卡的思想联系"}],"sourceRels":[{"id":"来源书摘id","rel":"EVIDENCE|CRITIQUE|SPARK","reason":"12到22字说明来源书摘与当前卡的关系"}],"tags":["主题词1","主题词2"]}',
+      "规则如下：",
+      "1) zettels（仅当提供了候选永久卡时输出，最多 5 张，宁缺毋滥；未提供或无强关联返回 []）：",
+      "   dir（站在当前卡视角指向候选卡）：N=⬆️ 溯源（底层原理/前置假设/定义）、S=⬇️ 延伸（案例/推论/落地）、W=⬅️ 类比（跨领域相似模型/共鸣）、E=➡️ 碰撞（反例/失效边界/张力）。",
+      "2) notes（仅当提供了候选书摘时输出，最多 5 条，宁缺毋滥；未提供或无强关联返回 []）：",
+      "   - rel：EVIDENCE=📊 论据、CRITIQUE=⚡ 批判/边界、SPARK=💡 灵感。",
+      "   - 同时必须判断如果把该书摘延伸孵化为一张独立「雏形卡」时：seedDir（N|S|W|E 方位，站在当前卡视角指向新雏形卡）、seedKind（concept=概念/模型/效应定义，insight=观点/因果判断/策略）、seedTitle（8~18字凝练标题，不要机械截断原句）、seedReason（12~22字一句话联系）。",
+      "3) sourceRels（仅当提供了【待判关系的顶部来源书摘】时，为每条判定最贴切的 rel（EVIDENCE|CRITIQUE|SPARK）与 12~22 字 reason；未提供返回 []）。",
+      `4) tags（1~2 个，2~8字中文，用于个人专题与 MOC 聚合）：强烈优先复用已有主题词表（${existingTags.length ? existingTags.join("、") : "暂无已有词，按核心议题凝练"}），不要生造学科大类，实在不贴合才提 1 个新词。`,
+      "score 为 60~99 的整数并按相关度降序。所有 id 必须严格来自对应候选列表。"
+    ].join("\n");
+
+    const srcLines = [
+      `【当前永久卡草稿】`,
+      `标题：${trimStr(source.title, 100) || "（未填）"}`,
+      `正文：${trimStr(source.body, 360) || "（未填）"}`,
+      source.book ? `来源书：${trimStr(source.book, 60)}` : "",
+      Array.isArray(source.tags) && source.tags.length ? `已选主题词：${source.tags.slice(0, 5).join("、")}` : "",
+      Array.isArray(source.domains) && source.domains.length ? `隐形领域：${source.domains.slice(0, 4).join("、")}` : "",
+      Array.isArray(source.keywords) && source.keywords.length ? `隐性概念：${source.keywords.slice(0, 6).join("、")}` : "",
+      source.sourceContext ? `来源书摘上下文：${trimStr(source.sourceContext, 240)}` : ""
+    ].filter(Boolean).join("\n");
+
+    const parts = [srcLines];
+    if (zettels.length) {
+      const zLines = zettels.map((c, idx) =>
+        `${idx + 1}. id="${c.id}" | #${trimStr(c.code, 16)} ${c.kind === "concept" ? "[概念]" : "[观点]"} ${trimStr(c.title, 60)} | ${trimStr(c.body, 95)}${c.book ? ` | 《${trimStr(c.book, 28)}》` : ""}${Array.isArray(c.domains) && c.domains.length ? ` | 领域:${c.domains.slice(0, 2).join("/")}` : ""}`
+      ).join("\n");
+      parts.push(`【候选永久卡（共 ${zettels.length} 张）】\n${zLines}`);
+    }
+    if (notes.length) {
+      const nLines = notes.map((n, idx) =>
+        `${idx + 1}. id="${n.id}" | 《${trimStr(n.book, 32)}》 | 划线：${trimStr(n.quote, 110)}${n.thought ? ` | 想法：${trimStr(n.thought, 60)}` : ""}${Array.isArray(n.domains) && n.domains.length ? ` | 领域:${n.domains.slice(0, 2).join("/")}` : ""}`
+      ).join("\n");
+      parts.push(`【候选书摘（共 ${notes.length} 条）】\n${nLines}`);
+    }
+    if (sourceNotes.length) {
+      const sLines = sourceNotes.map((n, idx) =>
+        `${idx + 1}. id="${n.id}" | 《${trimStr(n.book, 32)}》 | 划线：${trimStr(n.quote, 120)}${n.thought ? ` | 想法：${trimStr(n.thought, 60)}` : ""}`
+      ).join("\n");
+      parts.push(`【待判关系的顶部来源书摘（共 ${sourceNotes.length} 条）】\n${sLines}`);
+    }
+
+    return { sys, user: parts.join("\n\n") };
+  }
+
   if (mode === "editor_notes") {
     const sys = [
       "你是卢曼卡片盒知识整理顾问。",
-      "任务：从候选原书书摘中，挑出最能支撑、反驳或启发「当前永久卡」的书摘（最多 6 条，宁缺毋滥）。",
+      "任务：从候选原书书摘中，挑出最能支撑、反驳或启发「当前永久卡」的书摘（最多 6 条，宁缺毋滥），并同时判断若将其延伸为独立雏形卡的方位与一句话联系。",
       "必须严格只输出一个 JSON 对象，不要有任何解释或多余文字，格式为：",
-      '{"matches":[{"id":"候选id","rel":"EVIDENCE|CRITIQUE|SPARK","reason":"15到26字中文，具体说明这段书摘如何作用到当前卡","score":85}]}',
-      "rel 含义：EVIDENCE=📊 论据、CRITIQUE=⚡ 批判/边界、SPARK=💡 灵感。score 为 60~99，id 必须来自候选列表。"
+      '{"matches":[{"id":"候选id","rel":"EVIDENCE|CRITIQUE|SPARK","reason":"15到24字中文说明这段书摘如何作用到当前卡","score":85,"seedDir":"N|S|W|E","seedKind":"insight|concept","seedTitle":"8到18字精炼雏形卡标题","seedReason":"12到22字说明延伸成雏形卡后与当前卡的思想联系"}]}',
+      "rel 含义：EVIDENCE=📊 论据、CRITIQUE=⚡ 批判/边界、SPARK=💡 灵感。",
+      "seedDir 含义（站在当前卡视角指向新雏形卡）：N=⬆️ 溯源、S=⬇️ 延伸、W=⬅️ 类比、E=➡️ 碰撞；seedKind：concept=概念定义、insight=观点判断。score 为 60~99，id 必须来自候选列表。"
     ].join("\n");
 
     const srcLines = [
@@ -490,6 +546,21 @@ function buildMatchPrompts(mode, source, candidates) {
   return { sys, user: `${srcLines}\n\n【候选永久卡（共 ${candidates.length} 张）】\n${candLines}` };
 }
 
+function sanitizeNoteMatchItem(item) {
+  const score = Math.max(50, Math.min(99, Math.round(Number(item.score) || 78)));
+  const reason = trimStr(item.reason, 48) || "与当前主题语义高度契合";
+  const rawRel = String(item.rel || "EVIDENCE").trim().toUpperCase();
+  const rel = ["EVIDENCE", "CRITIQUE", "SPARK"].includes(rawRel) ? rawRel : "EVIDENCE";
+  const rawSeedDir = String(item.seedDir || "").trim().toUpperCase();
+  const seedDir = ["N", "S", "W", "E"].includes(rawSeedDir)
+    ? rawSeedDir
+    : (rel === "CRITIQUE" ? "E" : (rel === "SPARK" ? "W" : "S"));
+  const seedKind = String(item.seedKind || "").trim().toLowerCase() === "concept" ? "concept" : "insight";
+  const seedTitle = trimStr(item.seedTitle, 28);
+  const seedReason = trimStr(item.seedReason, 48) || reason;
+  return { rel, reason, score, seedDir, seedKind, seedTitle, seedReason };
+}
+
 function sanitizeMatches(mode, parsed, validIds) {
   const rawList = Array.isArray(parsed?.matches) ? parsed.matches : [];
   const seen = new Set();
@@ -499,13 +570,17 @@ function sanitizeMatches(mode, parsed, validIds) {
     const id = String(item.id || "").trim();
     if (!id || !validIds.has(id) || seen.has(id)) continue;
     seen.add(id);
-    const score = Math.max(50, Math.min(99, Math.round(Number(item.score) || 78)));
-    const reason = trimStr(item.reason, 48);
     if (mode === "editor_zettels") {
+      const score = Math.max(50, Math.min(99, Math.round(Number(item.score) || 78)));
+      const reason = trimStr(item.reason, 48);
       const rawDir = String(item.dir || "W").trim().toUpperCase();
       const dir = ["N", "S", "W", "E"].includes(rawDir) ? rawDir : "W";
       out.push({ id, dir, reason: reason || "语义内核相通", score });
+    } else if (mode === "editor_notes") {
+      out.push({ id, ...sanitizeNoteMatchItem(item) });
     } else {
+      const score = Math.max(50, Math.min(99, Math.round(Number(item.score) || 78)));
+      const reason = trimStr(item.reason, 48);
       const rawRel = String(item.rel || "EVIDENCE").trim().toUpperCase();
       const rel = ["EVIDENCE", "CRITIQUE", "SPARK"].includes(rawRel) ? rawRel : "EVIDENCE";
       out.push({ id, rel, reason: reason || "与当前主题语义高度契合", score });
@@ -514,6 +589,52 @@ function sanitizeMatches(mode, parsed, validIds) {
   }
   out.sort((a, b) => b.score - a.score);
   return out;
+}
+
+function sanitizeComboResult(parsed, ctx) {
+  const zettels = [];
+  const seenZ = new Set();
+  for (const item of (Array.isArray(parsed?.zettels) ? parsed.zettels : [])) {
+    if (!item || typeof item !== "object") continue;
+    const id = String(item.id || "").trim();
+    if (!id || !ctx.validZettelIds.has(id) || seenZ.has(id)) continue;
+    seenZ.add(id);
+    const score = Math.max(50, Math.min(99, Math.round(Number(item.score) || 78)));
+    const reason = trimStr(item.reason, 48) || "语义内核相通";
+    const rawDir = String(item.dir || "W").trim().toUpperCase();
+    const dir = ["N", "S", "W", "E"].includes(rawDir) ? rawDir : "W";
+    zettels.push({ id, dir, reason, score });
+    if (zettels.length >= 5) break;
+  }
+  zettels.sort((a, b) => b.score - a.score);
+
+  const notes = [];
+  const seenN = new Set();
+  for (const item of (Array.isArray(parsed?.notes) ? parsed.notes : [])) {
+    if (!item || typeof item !== "object") continue;
+    const id = String(item.id || "").trim();
+    if (!id || !ctx.validNoteIds.has(id) || seenN.has(id)) continue;
+    seenN.add(id);
+    notes.push({ id, ...sanitizeNoteMatchItem(item) });
+    if (notes.length >= 5) break;
+  }
+  notes.sort((a, b) => b.score - a.score);
+
+  const sourceRels = [];
+  const seenS = new Set();
+  for (const item of (Array.isArray(parsed?.sourceRels) ? parsed.sourceRels : [])) {
+    if (!item || typeof item !== "object") continue;
+    const id = String(item.id || "").trim();
+    if (!id || !ctx.validSourceNoteIds.has(id) || seenS.has(id)) continue;
+    seenS.add(id);
+    const rawRel = String(item.rel || "EVIDENCE").trim().toUpperCase();
+    const rel = ["EVIDENCE", "CRITIQUE", "SPARK"].includes(rawRel) ? rawRel : "EVIDENCE";
+    const reason = trimStr(item.reason, 48) || "";
+    sourceRels.push({ id, rel, reason });
+  }
+
+  const tags = cleanStrArray(parsed?.tags, 2, 16);
+  return { zettels, notes, sourceRels, tags };
 }
 
 // ==================== 2. 离线批量增量预标注（5 项任务） ====================
@@ -986,29 +1107,54 @@ export async function onRequest(context) {
   let user = "";
   let maxTokens = 820;
   let validIds = new Set();
+  let comboCtx = null;
   let mode = "";
   let task = "";
   let batchCtx = {};
 
   if (action === "match") {
     mode = String(body?.mode || "").trim();
-    if (!["editor_zettels", "editor_notes", "attach_note"].includes(mode)) {
+    if (!["editor_zettels", "editor_notes", "attach_note", "editor_combo"].includes(mode)) {
       return jsonRes({ ok: false, error: "无效的匹配模式" }, 400);
     }
     const source = body?.source && typeof body.source === "object" ? body.source : null;
-    // 实时匹配候选收紧至 18 条（前端已先靠隐形领域/概念词精准初筛），Token 减半、响应提速至 2~5 秒
-    const maxCand = 18;
-    const candidates = (Array.isArray(body?.candidates) ? body.candidates.slice(0, maxCand) : [])
-      .filter((c) => c && typeof c === "object" && String(c.id || "").trim())
-      .map((c) => ({ ...c, id: String(c.id).trim() }));
-    if (!source || !candidates.length) {
-      return jsonRes({ ok: true, matches: [], usedToday, dailyLimit }, 200);
+    if (mode === "editor_combo") {
+      const zettelCandidates = (Array.isArray(body?.zettelCandidates) ? body.zettelCandidates.slice(0, 14) : [])
+        .filter((c) => c && typeof c === "object" && String(c.id || "").trim())
+        .map((c) => ({ ...c, id: String(c.id).trim() }));
+      const noteCandidates = (Array.isArray(body?.noteCandidates) ? body.noteCandidates.slice(0, 14) : [])
+        .filter((c) => c && typeof c === "object" && String(c.id || "").trim())
+        .map((c) => ({ ...c, id: String(c.id).trim() }));
+      const sourceNotes = (Array.isArray(body?.sourceNotes) ? body.sourceNotes.slice(0, 5) : [])
+        .filter((c) => c && typeof c === "object" && String(c.id || "").trim())
+        .map((c) => ({ ...c, id: String(c.id).trim() }));
+      if (!source || (!zettelCandidates.length && !noteCandidates.length && !sourceNotes.length)) {
+        return jsonRes({ ok: true, action: "match", mode, zettels: [], notes: [], sourceRels: [], tags: [], usedToday, dailyLimit }, 200);
+      }
+      comboCtx = {
+        validZettelIds: new Set(zettelCandidates.map((c) => c.id)),
+        validNoteIds: new Set(noteCandidates.map((c) => c.id)),
+        validSourceNoteIds: new Set(sourceNotes.map((c) => c.id))
+      };
+      const p = buildMatchPrompts(mode, source, { zettels: zettelCandidates, notes: noteCandidates, sourceNotes });
+      sys = p.sys;
+      user = p.user;
+      maxTokens = 1350;
+    } else {
+      // 实时匹配候选收紧至 18 条（前端已先靠隐形领域/概念词精准初筛），Token 减半、响应提速至 2~5 秒
+      const maxCand = 18;
+      const candidates = (Array.isArray(body?.candidates) ? body.candidates.slice(0, maxCand) : [])
+        .filter((c) => c && typeof c === "object" && String(c.id || "").trim())
+        .map((c) => ({ ...c, id: String(c.id).trim() }));
+      if (!source || !candidates.length) {
+        return jsonRes({ ok: true, matches: [], usedToday, dailyLimit }, 200);
+      }
+      validIds = new Set(candidates.map((c) => c.id));
+      const p = buildMatchPrompts(mode, source, candidates);
+      sys = p.sys;
+      user = p.user;
+      maxTokens = mode === "editor_notes" ? 960 : 760;
     }
-    validIds = new Set(candidates.map((c) => c.id));
-    const p = buildMatchPrompts(mode, source, candidates);
-    sys = p.sys;
-    user = p.user;
-    maxTokens = 760;
   } else {
     task = String(body?.task || "").trim();
     if (!["tag_notes", "tag_zettels", "audit_zettel_kinds", "enrich_books", "digest_book"].includes(task)) {
@@ -1042,6 +1188,20 @@ export async function onRequest(context) {
       }
 
       if (action === "match") {
+        if (mode === "editor_combo") {
+          const combo = sanitizeComboResult(parsed, comboCtx);
+          return jsonRes({
+            ok: true,
+            action: "match",
+            mode,
+            provider: route.provider,
+            model: route.model,
+            elapsedMs: Date.now() - startedAt,
+            usedToday: nextUsed,
+            dailyLimit,
+            ...combo
+          }, 200);
+        }
         const matches = sanitizeMatches(mode, parsed, validIds);
         return jsonRes({
           ok: true,
