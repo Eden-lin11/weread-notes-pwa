@@ -359,6 +359,26 @@
     return `weread-notes-backup_${stamp}.json`;
   }
 
+  function _sanitizeImportedPayload(raw) {
+    if (!raw || typeof raw !== "object") return raw;
+    const cleanId = (v) => String(v || "").replace(/[\u0000-\u001F\u007F<>'"`\\]/g, "").trim();
+    const cleanIcon = (v) => String(v || "").replace(/[<>'"`]/g, "").trim().slice(0, 8);
+    if (raw.appPrefs && Array.isArray(raw.appPrefs.notePurposeTags)) {
+      raw.appPrefs.notePurposeTags.forEach((t) => {
+        if (t && typeof t === "object" && t.icon !== undefined) t.icon = cleanIcon(t.icon);
+      });
+    }
+    ["zettelCards", "mocCards", "zettelDrafts"].forEach((k) => {
+      if (!Array.isArray(raw[k])) return;
+      raw[k].forEach((item) => {
+        if (!item || typeof item !== "object") return;
+        if (item.id !== undefined) item.id = cleanId(item.id);
+        if (item.code !== undefined) item.code = cleanId(item.code);
+      });
+    });
+    return raw;
+  }
+
   function buildFullBackupPayload() {
     // 严格只包含应用知识库状态；SYNC_TOKEN 与 API Key 存储在独立 localStorage 键中，绝不写入此处
     return {
@@ -368,6 +388,7 @@
       notes,
       noteEdits,
       bookEdits,
+      seenNoteIds: typeof seenNoteIds !== "undefined" && Array.isArray(seenNoteIds) ? seenNoteIds : [],
       deletedBooks,
       deletedNotes,
       droppedBooks,
@@ -386,10 +407,11 @@
     };
   }
 
-  function applyFullBackupObject(data, keepLocalZettels = false) {
-    const prevZettels = keepLocalZettels ? [...zettelCards] : null;
-    const prevMocs = keepLocalZettels ? [...mocCards] : null;
-    const prevDrafts = keepLocalZettels ? [...zettelDrafts] : null;
+  function applyFullBackupObject(rawData, keepLocalZettels = false) {
+    const data = _sanitizeImportedPayload(structuredClone(rawData));
+    const prevZettels = keepLocalZettels ? structuredClone(zettelCards) : null;
+    const prevMocs = keepLocalZettels ? structuredClone(mocCards) : null;
+    const prevDrafts = keepLocalZettels ? structuredClone(zettelDrafts) : null;
 
     deletedBooks = data.deletedBooks || [];
     deletedNotes = data.deletedNotes || [];
@@ -397,6 +419,9 @@
     customTags = data.customTags || [];
     modifiedBooks = data.modifiedBooks || [];
     modifiedNotes = data.modifiedNotes || [];
+    if (Array.isArray(data.seenNoteIds) && typeof seenNoteIds !== "undefined") {
+      seenNoteIds = [...new Set(data.seenNoteIds.filter(Boolean))];
+    }
     trashBooks = data.trashBooks || [];
     trashNotes = data.trashNotes || [];
     trashZettels = data.trashZettels || [];
@@ -446,16 +471,33 @@
   let _pendingRestorePayload = null;
   let _pendingRestoreMeta = { sourceLabel: "", isSnapshot: false, keepLocalZettelsDefault: false };
 
+  function _toEpochMs(val) {
+    if (typeof val === "number" && Number.isFinite(val)) return val;
+    const s = String(val || "").trim();
+    if (!s) return NaN;
+    // 兼容 YYYY-MM-DD / YYYY-MM-DD HH:mm / ISO 8601，统一按 UTC+8 或标准 ISO 解析为毫秒时间戳
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return Date.parse(`${s}T00:00:00+08:00`);
+    if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(?::\d{2})?$/.test(s)) {
+      const norm = s.replace(/\s+/, "T");
+      return Date.parse(norm.length === 16 ? `${norm}:00+08:00` : `${norm}+08:00`);
+    }
+    return Date.parse(s);
+  }
+
   function _tsGreater(a, b) {
     const sa = String(a || "").trim();
     const sb = String(b || "").trim();
     if (!sa) return false;
     if (!sb) return true;
+    const ta = _toEpochMs(sa);
+    const tb = _toEpochMs(sb);
+    if (!Number.isNaN(ta) && !Number.isNaN(tb)) return ta > tb;
     return sa > sb;
   }
 
-  function mergeFullBackupObject(data) {
-    if (!data || data.app !== "weread-notes-backup") return false;
+  function mergeFullBackupObject(rawData) {
+    if (!rawData || rawData.app !== "weread-notes-backup") return false;
+    const data = _sanitizeImportedPayload(structuredClone(rawData));
 
     const incomingBooks = Array.isArray(data.books) ? data.books : [];
     const incomingNotes = Array.isArray(data.notes) ? data.notes : [];
@@ -681,6 +723,69 @@
     if (Array.isArray(data.droppedBooks)) {
       droppedBooks = [...new Set([...droppedBooks, ...data.droppedBooks])];
     }
+    if (Array.isArray(data.seenNoteIds) && typeof seenNoteIds !== "undefined") {
+      seenNoteIds = [...new Set([...(Array.isArray(seenNoteIds) ? seenNoteIds : []), ...data.seenNoteIds.filter(Boolean)])];
+    }
+
+    // 6.5 多设备同步删除（合并墓碑与回收站，A 设备删掉的书/笔记/卡片在 B 设备同步移除，且回收站可反悔）
+    if (Array.isArray(data.deletedBooks) && data.deletedBooks.length) {
+      deletedBooks = [...new Set([...deletedBooks, ...data.deletedBooks.filter(Boolean)])];
+    }
+    if (Array.isArray(data.deletedNotes) && data.deletedNotes.length) {
+      deletedNotes = [...new Set([...deletedNotes, ...data.deletedNotes.filter(Boolean)])];
+    }
+    const _getTrashKey = (item, kind) => {
+      if (!item || typeof item !== "object") return "";
+      if (kind === "book") return item.book?.title || "";
+      if (kind === "note") return item.note?.id || "";
+      if (kind === "zettel") return item.card?.id || "";
+      if (kind === "moc") return item.moc?.id || "";
+      return "";
+    };
+    const _mergeTrashArr = (localArr, incArr, kind) => {
+      if (!Array.isArray(incArr) || !incArr.length) return;
+      const seen = new Set(localArr.map((x) => _getTrashKey(x, kind)).filter(Boolean));
+      incArr.forEach((item) => {
+        const k = _getTrashKey(item, kind);
+        if (k && !seen.has(k)) {
+          localArr.push(structuredClone(item));
+          seen.add(k);
+        }
+      });
+    };
+    _mergeTrashArr(trashBooks, data.trashBooks, "book");
+    _mergeTrashArr(trashNotes, data.trashNotes, "note");
+    _mergeTrashArr(trashZettels, data.trashZettels, "zettel");
+    _mergeTrashArr(trashMocs, data.trashMocs, "moc");
+
+    const delBookSet = new Set(deletedBooks);
+    const delNoteSet = new Set(deletedNotes);
+    let syncedDeletedBooks = 0;
+    let syncedDeletedNotes = 0;
+    if (delBookSet.size) {
+      const beforeB = books.length;
+      books = books.filter((b) => b && !delBookSet.has(b.title));
+      syncedDeletedBooks = beforeB - books.length;
+    }
+    if (delBookSet.size || delNoteSet.size) {
+      const beforeN = notes.length;
+      notes = notes.filter((n) => n && !delBookSet.has(n.book) && !delNoteSet.has(n.id));
+      syncedDeletedNotes = beforeN - notes.length;
+    }
+    const trashedZById = new Map(trashZettels.filter((x) => x?.card?.id).map((x) => [x.card.id, x.deletedAt || ""]));
+    if (trashedZById.size) {
+      zettelCards = zettelCards.filter((z) => {
+        const delAt = trashedZById.get(z?.id);
+        return !delAt || _tsGreater(z.updatedAt, delAt);
+      });
+    }
+    const trashedMById = new Map(trashMocs.filter((x) => x?.moc?.id).map((x) => [x.moc.id, x.deletedAt || ""]));
+    if (trashedMById.size) {
+      mocCards = mocCards.filter((m) => {
+        const delAt = trashedMById.get(m?.id);
+        return !delAt || _tsGreater(m.updatedAt, delAt);
+      });
+    }
 
     // 7. 合并习惯打卡记录（每天取并集/较大值）
     if (data.appPrefs && data.appPrefs.habitLog && typeof data.appPrefs.habitLog === "object") {
@@ -730,6 +835,8 @@
     if (addedZettels > 0) parts.push(`+${addedZettels} 张永久卡`);
     if (updatedZettels > 0) parts.push(`更新 ${updatedZettels} 张永久卡`);
     if (addedMocs > 0) parts.push(`+${addedMocs} 个主题索引`);
+    if (syncedDeletedBooks > 0) parts.push(`同步删除 ${syncedDeletedBooks} 本书`);
+    if (syncedDeletedNotes > 0) parts.push(`同步删除 ${syncedDeletedNotes} 条书摘`);
     const summaryStr = parts.length ? parts.join(" · ") : "所有条目均已是最新";
     showToast(`🔀 增量合并完成：${summaryStr}`);
     return true;
@@ -1113,7 +1220,8 @@
     try {
       const targetDir = await _getBackupSubdirHandle(handle, true);
       const filename = buildTimestampedBackupFilename();
-      const payload = buildFullBackupPayload();
+      // 深拷贝生成独立快照，杜绝与当前内存全局数组共享引用导致回滚拿到改坏的数据
+      const payload = structuredClone(buildFullBackupPayload());
       const content = JSON.stringify(payload, null, 2);
       const fileHandle = await targetDir.getFileHandle(filename, { create: true });
       const writable = await fileHandle.createWritable();
@@ -1323,7 +1431,8 @@
         return false;
       }
 
-      const payload = buildFullBackupPayload();
+      // 深拷贝生成独立快照，杜绝与当前内存全局数组共享引用导致回滚拿到改坏的数据
+      const payload = structuredClone(buildFullBackupPayload());
       const nowMs = Date.now();
       const entry = {
         id: `snap_${nowMs}`,
@@ -1393,7 +1502,7 @@
       showToast("未找到该自动快照，请重试");
       return;
     }
-    restoreJsonBackupWithConfirm(snap.payload, `${snap.dateKey || ""} 自动快照`, { isSnapshot: true });
+    restoreJsonBackupWithConfirm(structuredClone(snap.payload), `${snap.dateKey || ""} 自动快照`, { isSnapshot: true });
   }
 
   // ==================== 4. 微信读书 Skills 按书增量同步 + 全量元数据回填 + 变更追踪 ====================
@@ -1772,13 +1881,27 @@
         let thoughtAdded = false;
         let timeUpdated = false;
 
-        if (!(existNote.thought || "").trim() && (nn.thought || "").trim()) {
+        const incomingThought = (nn.thought || "").trim();
+        const existingThought = (existNote.thought || "").trim();
+        const isLocallyModified = Array.isArray(modifiedNotes) && modifiedNotes.includes(existNote.id);
+        if (!existingThought && incomingThought) {
           existNote.thought = nn.thought;
           if (nn.thoughtCreatedAt) existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
           noteChanged = true;
           thoughtAdded = true;
-        } else if ((existNote.thought || "").trim()) {
-          if (officialTimestamps) {
+        } else if (existingThought) {
+          // 微信读书端修改/补充了想法，且本地未手动编辑过该条时，按官方时间同步更新想法正文
+          const thoughtUpdatedInWeRead = incomingThought
+            && incomingThought !== existingThought
+            && !isLocallyModified
+            && (officialTimestamps || _tsGreater(nn.thoughtCreatedAt, existNote.thoughtCreatedAt));
+          if (thoughtUpdatedInWeRead) {
+            existNote.thought = nn.thought;
+            if (nn.thoughtCreatedAt) existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
+            noteChanged = true;
+            thoughtAdded = true;
+            timeUpdated = true;
+          } else if (officialTimestamps) {
             if (nn.officialThoughtCreatedAt !== false && _isValidDateLike(nn.thoughtCreatedAt) && nn.thoughtCreatedAt !== existNote.thoughtCreatedAt) {
               existNote.thoughtCreatedAt = nn.thoughtCreatedAt;
               noteChanged = true;

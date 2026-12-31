@@ -367,6 +367,19 @@ async function fetchSubjectRating(subjectId, fallbackMeta = {}) {
 export async function onRequestGet(context) {
   try {
     const reqUrl = new URL(context.request.url);
+    // 轻量同源防护：拒绝非本站来源网页盗刷豆瓣查询接口（直访或同源页面正常放行）
+    const reqOrigin = (context.request.headers.get("Origin") || "").trim();
+    const reqReferer = (context.request.headers.get("Referer") || "").trim();
+    if (reqOrigin && reqOrigin !== reqUrl.origin) {
+      return jsonRes({ ok: false, status: "forbidden", reason: "拒绝跨站调用" }, 403, 0);
+    }
+    if (!reqOrigin && reqReferer) {
+      try {
+        if (new URL(reqReferer).origin !== reqUrl.origin) {
+          return jsonRes({ ok: false, status: "forbidden", reason: "拒绝跨站调用" }, 403, 0);
+        }
+      } catch {}
+    }
     const rawTitle = (reqUrl.searchParams.get("title") || "").trim().slice(0, 120);
     const rawAuthor = (reqUrl.searchParams.get("author") || "").trim().slice(0, 120);
     const rawIsbn = (reqUrl.searchParams.get("isbn") || "").trim().slice(0, 32);

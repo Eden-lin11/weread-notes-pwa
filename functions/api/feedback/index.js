@@ -191,6 +191,13 @@ export async function onRequest(context) {
     return jsonRes({ ok: false, error: "仅支持 POST 请求" }, 405, request);
   }
 
+  // 同源 Origin 校验：防止第三方站点跨站刷爆飞书反馈通知
+  const reqOrigin = (request.headers.get("Origin") || "").trim();
+  const selfOrigin = new URL(request.url).origin;
+  if (reqOrigin && reqOrigin !== selfOrigin) {
+    return jsonRes({ ok: false, error: "拒绝跨站来源提交反馈" }, 403, request);
+  }
+
   const contentLength = Number(request.headers.get("Content-Length") || 0);
   if (contentLength > MAX_BODY_BYTES) {
     return jsonRes({ ok: false, error: "提交内容过大，请精简后重试" }, 413, request);

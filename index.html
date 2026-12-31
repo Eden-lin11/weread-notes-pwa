@@ -70,7 +70,7 @@
       <div class="review-toolbar">
         <div class="review-search-wrap">
           <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
-          <input type="text" id="reviewNoteSearch" placeholder="搜索书摘、书名或想法..." oninput="renderReviewNoteSearch()" />
+          <input type="text" id="reviewNoteSearch" placeholder="搜索书摘、书名或想法..." oninput="scheduleReviewNoteSearch()" />
           <button type="button" class="review-search-clear hidden" id="reviewNoteSearchClear" onclick="clearReviewNoteSearch()" aria-label="清除搜索">✕</button>
         </div>
         <button type="button" class="vault-c-tool-btn" id="reviewFilterToggleBtn" onclick="toggleReviewFilterDrawer()" aria-expanded="false" aria-controls="reviewFilterDrawer">标签 ▾</button>
@@ -336,7 +336,7 @@
       <div class="vault-c-toolbar">
         <div class="vault-c-search-wrap">
           <span aria-hidden="true" style="font-size: 13px; color: #94a3b8;">🔍</span>
-          <input type="text" id="vaultSearch" placeholder="按书名、划线或备注筛选..." oninput="renderVault()" />
+          <input type="text" id="vaultSearch" placeholder="按书名、划线或备注筛选..." oninput="scheduleVaultSearch()" />
         </div>
         <button type="button" class="vault-c-tool-btn sort-trigger-btn" id="litSortToggleBtn" onclick="toggleLitSortDrawer()" aria-expanded="false" aria-controls="litSortDrawer" title="切换书摘排序">排序</button>
         <button type="button" class="vault-c-tool-btn" onclick="exportOrganizedMarkdown()" title="导出当前已整理书摘 (.md)">📤 导出</button>
@@ -515,7 +515,7 @@
         <div class="row" style="gap: 7px; align-items: center;">
           <h2 style="margin: 0;">⚙️ 设置与数据管理</h2>
           <button type="button" class="subtle-help-btn" onclick="openHelpPopover('settings')" title="查看设置与备份说明" aria-label="查看设置与备份说明">❓</button>
-          <button type="button" class="version-pill-btn" onclick="closeSettingsModal(); openChangelogModal()" title="查看更新日志">v2.4.0</button>
+          <button type="button" id="settingsVersionBadge" class="version-pill-btn" onclick="openChangelogModal()" title="查看更新日志">v2.4.0</button>
         </div>
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeSettingsModal()">关闭</button>
       </div>
@@ -833,7 +833,7 @@
             <button type="button" class="settings-tool-tile" onclick="openTrashModal()">🗑️ 回收站 <span id="trashBadgeCount"></span></button>
             <button type="button" class="settings-tool-tile" onclick="openTagManagerModal()">🏷️ 标签管理</button>
             <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openHelpGuide('workflow')">📖 完整使用手册</button>
-            <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openChangelogModal()">📋 更新日志</button>
+            <button type="button" class="settings-tool-tile" onclick="openChangelogModal()">📋 更新日志</button>
             <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openFeedbackModal()">💬 提建议 / 反馈</button>
             <button type="button" id="settingsCheckUpdateBtn" class="settings-tool-tile" onclick="checkForAppUpdate(true)">🔄 检查新版本</button>
           </div>
@@ -872,7 +872,7 @@
       <div class="between" style="margin-bottom: 10px;">
         <div class="row" style="gap: 8px; align-items: center;">
           <h2 style="margin: 0; font-size: 17px;">📋 更新日志</h2>
-          <span class="version-pill-btn" style="cursor: default;">v2.4.0</span>
+          <span id="changelogVersionBadge" class="version-pill-btn" style="cursor: default;">v2.4.0</span>
         </div>
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeChangelogModal()">关闭</button>
       </div>

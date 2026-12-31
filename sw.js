@@ -1,4 +1,4 @@
-const CACHE_NAME = "weread-zettel-pwa-v2.4.0-r28";
+const CACHE_NAME = "weread-zettel-pwa-v2.4.0-r29";
 const CORE_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manual.js", "./annual-report.js", "./ai-semantic.js", "./ai-semantic-worker.js", "./cloud-ai.js", "./tts-reader.js", "./sync-and-backup.js", "./usage-telemetry.js", "./feedback.js", "./dev-studio.js", "./manifest.json", "./icon-192.svg", "./icon-512.svg"];
 
 self.addEventListener("install", (event) => {
@@ -34,22 +34,55 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // HTML / JS / CSS 统一网络优先（离线回退缓存），确保部署新版后首次刷新立即生效，避免吃到旧版脚本导致新 UI 不出
+  // HTML / JS / CSS 统一网络优先（3 秒超时自动切本机缓存，解决地铁/电梯弱网启动白屏，同时后台静默更新）
   if (
     event.request.mode === "navigate" ||
     url.pathname === "/" ||
     /\.(?:html|js|css)$/.test(url.pathname)
   ) {
+    const netPromise = fetch(event.request)
+      .then((res) => {
+        if (res && res.status === 200 && res.type === "basic") {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
+        }
+        return res;
+      });
+    const fallbackFromCache = () =>
+      caches.match(event.request).then((c) => c || (event.request.mode === "navigate" ? caches.match("./index.html") : undefined));
+
     event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          if (res && res.status === 200 && res.type === "basic") {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
+      new Promise((resolve, reject) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          fallbackFromCache().then((cached) => {
+            if (!settled && cached) {
+              settled = true;
+              resolve(cached);
+            }
+          });
+        }, 3000);
+
+        netPromise.then(
+          (res) => {
+            clearTimeout(timer);
+            if (!settled) {
+              settled = true;
+              resolve(res);
+            }
+          },
+          (err) => {
+            clearTimeout(timer);
+            if (!settled) {
+              fallbackFromCache().then((cached) => {
+                settled = true;
+                if (cached) resolve(cached);
+                else reject(err);
+              });
+            }
           }
-          return res;
-        })
-        .catch(() => caches.match(event.request).then((c) => c || (event.request.mode === "navigate" ? caches.match("./index.html") : undefined)))
+        );
+      })
     );
     return;
   }

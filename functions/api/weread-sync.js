@@ -11,6 +11,16 @@
 const ALLOWED_GATEWAY_HOSTS = new Set(["i.weread.qq.com"]);
 const GATEWAY_URL = "https://i.weread.qq.com/api/agent/gateway";
 const SKILL_VERSION = "1.0.7";
+const SYNC_FAIL_WINDOW_SECONDS = 15 * 60;
+const SYNC_MAX_FAIL_ATTEMPTS = 8;
+
+function getClientIp(request) {
+  return (
+    request.headers.get("CF-Connecting-IP") ||
+    request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ||
+    "unknown"
+  );
+}
 
 function sanitizeSecretText(msg, secrets = []) {
   let out = String(msg || "");
@@ -169,7 +179,7 @@ function timingSafeEqualStr(a, b) {
   return diff === 0;
 }
 
-function resolveApiKeyAuth(request, env) {
+async function resolveApiKeyAuth(request, env) {
   const rawUserKey = (request.headers.get("X-WeRead-Api-Key") || "").trim();
   const gotToken = (request.headers.get("X-Sync-Token") || "").trim();
   const expectedToken = (env && env.SYNC_TOKEN ? String(env.SYNC_TOKEN) : "").trim();
@@ -194,14 +204,40 @@ function resolveApiKeyAuth(request, env) {
     };
   }
 
-  // 3. 服务端配置了 SYNC_TOKEN：必须校验通过且配置了 WEREAD_API_KEY 才回退服务端 Key
+  // 3. 服务端配置了 SYNC_TOKEN：防暴破锁定 + 校验通过且配置了 WEREAD_API_KEY 才回退服务端 Key
+  const kv = env && env.FEEDBACK_KV;
+  const failKey = `sync:fail:${getClientIp(request)}`;
+  if (kv) {
+    try {
+      const failCount = Number(await kv.get(failKey) || 0);
+      if (failCount >= SYNC_MAX_FAIL_ATTEMPTS) {
+        return {
+          ok: false,
+          status: 429,
+          error: "同步口令连续错误次数过多，已临时锁定 15 分钟",
+          secrets
+        };
+      }
+    } catch {}
+  }
+
   if (!gotToken || !timingSafeEqualStr(gotToken, expectedToken)) {
+    if (kv && gotToken) {
+      try {
+        const nextFail = Number(await kv.get(failKey) || 0) + 1;
+        await kv.put(failKey, String(nextFail), { expirationTtl: SYNC_FAIL_WINDOW_SECONDS });
+      } catch {}
+    }
     return {
       ok: false,
       status: 401,
       error: "未提供微信读书 API Key，且同步口令不正确，请检查设置",
       secrets
     };
+  }
+
+  if (kv) {
+    try { await kv.delete(failKey); } catch {}
   }
 
   if (!serverApiKey) {
@@ -221,7 +257,7 @@ export async function onRequest(context) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
   if (request.method !== "POST") return jsonRes({ ok: false, error: "仅支持 POST 请求" }, 405);
 
-  const auth = resolveApiKeyAuth(request, env || {});
+  const auth = await resolveApiKeyAuth(request, env || {});
   if (!auth.ok) {
     return jsonRes({ ok: false, error: sanitizeSecretText(auth.error, auth.secrets) }, auth.status);
   }

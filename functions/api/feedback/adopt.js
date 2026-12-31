@@ -165,11 +165,18 @@ function escapeMdCell(str, fallback = "") {
   return s || fallback;
 }
 
+function sanitizeIssueMarkdownBody(content) {
+  // 用 4 反引号代码块隔离用户正文，防止反馈中含 Markdown/HTML 注入破坏 Issue 排版
+  const safe = String(content || "（无内容）").replace(/````/g, "` ` ` `");
+  return `\`\`\`\`text\n${safe}\n\`\`\`\``;
+}
+
 function buildIssueBody(record) {
+  // 隐私保护：联系方式与 User-Agent 仅在飞书内部通知可见，绝不写入可能公开的 GitHub Issue
   const lines = [
     `## 反馈内容`,
     ``,
-    record.content || "（无内容）",
+    sanitizeIssueMarkdownBody(record.content),
     ``,
     `---`,
     ``,
@@ -178,11 +185,9 @@ function buildIssueBody(record) {
     `| 字段 | 值 |`,
     `| --- | --- |`,
     `| 反馈 ID | \`${escapeMdCell(record.id)}\` |`,
-    `| 联系方式 | ${escapeMdCell(record.contact, "未填写")} |`,
     `| 来源页面 | ${escapeMdCell(record.page, "未知")} |`,
     `| App 版本 | \`${escapeMdCell(record.appVersion, "未知")}\` |`,
-    `| 提交时间 | ${escapeMdCell(record.createdAtCn || record.createdAt, "未知")} (UTC+8) |`,
-    `| User-Agent | ${escapeMdCell(record.userAgent, "未知")} |`
+    `| 提交时间 | ${escapeMdCell(record.createdAtCn || record.createdAt, "未知")} (UTC+8) |`
   ];
   return lines.join("\n");
 }

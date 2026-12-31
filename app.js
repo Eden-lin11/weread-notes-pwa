@@ -826,9 +826,22 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261231-r28";
+const APP_BUILD = "20261231-r29";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
+
+function syncVersionBadges() {
+  const shortBuild = String(APP_BUILD || "").split("-").pop() || APP_BUILD;
+  const label = `${APP_VERSION} · ${shortBuild}`;
+  const full = `${APP_VERSION} · ${APP_BUILD}`;
+  ["settingsVersionBadge", "changelogVersionBadge"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.textContent = label;
+      el.title = `当前完整版本：${full}（点击查看更新日志）`;
+    }
+  });
+}
 
 function getAllPurposeTags() {
   if (appPrefs && Array.isArray(appPrefs.notePurposeTags) && appPrefs.notePurposeTags.length) {
@@ -886,7 +899,7 @@ function isNoteMuted(noteId) {
 
 function getNoteTagIcon(t) {
   const found = getAllPurposeTags().find((x) => x.name === t);
-  if (found && found.icon) return found.icon + " ";
+  if (found && found.icon) return escapeHtml(found.icon) + " ";
   if (t === "金句") return "✨ ";
   if (t === "启发") return "💡 ";
   if (t === "待实践") return "🚀 ";
@@ -2254,6 +2267,12 @@ let toastTimer = null;
 
 function escAttr(str) {
   return encodeURIComponent(String(str || "")).replace(/'/g, "%27");
+}
+
+function safeDecodeAttr(str) {
+  const raw = String(str ?? "");
+  if (!raw.includes("%")) return raw;
+  try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
 function setAppLoadingOverlay(show, text = "正在处理数据，请稍候…") {
@@ -3785,6 +3804,25 @@ function highlightText(text, tokens) {
   return raw.split(re).map((part, i) => (i % 2 === 1 ? `<mark class="hl-match">${escapeHtml(part)}</mark>` : escapeHtml(part))).join("");
 }
 
+let _reviewSearchTimer = null;
+function scheduleReviewNoteSearch() {
+  const inp = document.getElementById("reviewNoteSearch");
+  const clrBtn = document.getElementById("reviewNoteSearchClear");
+  if (clrBtn && inp) clrBtn.classList.toggle("hidden", !inp.value.trim());
+  clearTimeout(_reviewSearchTimer);
+  if (!inp || !inp.value.trim()) {
+    renderReviewNoteSearch();
+    return;
+  }
+  _reviewSearchTimer = setTimeout(renderReviewNoteSearch, 180);
+}
+
+let _vaultSearchTimer = null;
+function scheduleVaultSearch() {
+  clearTimeout(_vaultSearchTimer);
+  _vaultSearchTimer = setTimeout(renderVault, 180);
+}
+
 function clearReviewNoteSearch() {
   const inp = document.getElementById("reviewNoteSearch");
   if (inp) inp.value = "";
@@ -3886,7 +3924,7 @@ function renderCardEditorModalBody() {
     if (linkedZ.length) {
       blRow.classList.remove("hidden");
       blRow.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:4px;">🔗 关联/提炼的永久卡：</div><div class="row" style="gap:6px;">` +
-        linkedZ.map((z) => `<span class="zettel-link-pill backlink" onclick="jumpToZettelCard('${escapeHtml(z.id)}')">🧬 ${escapeHtml(z.code)} ${escapeHtml((z.title || z.body || "").slice(0, 14))}</span>`).join("") +
+        linkedZ.map((z) => `<span class="zettel-link-pill backlink" onclick="jumpToZettelCard('${escAttr(z.id)}')">🧬 ${escapeHtml(z.code)} ${escapeHtml((z.title || z.body || "").slice(0, 14))}</span>`).join("") +
         `</div>`;
     } else {
       blRow.classList.add("hidden");
@@ -3897,7 +3935,7 @@ function renderCardEditorModalBody() {
   const tagButtons = getVisiblePurposeTags().map((item) => {
     const active = (edit.tags || []).includes(item.name) ? "active" : "";
     const muteCls = item.mute ? "mute-tag" : "";
-    return `<button type="button" class="tag-btn ${muteCls} ${active}" title="${escapeHtml(item.desc)}" onclick="toggleCardEditorTag('${encodeURIComponent(item.name)}')">${item.icon} ${escapeHtml(item.name)}</button>`;
+    return `<button type="button" class="tag-btn ${muteCls} ${active}" title="${escapeHtml(item.desc)}" onclick="toggleCardEditorTag('${encodeURIComponent(item.name)}')">${escapeHtml(item.icon)} ${escapeHtml(item.name)}</button>`;
   }).join("");
   document.getElementById("ceTagsRow").innerHTML = `<span class="muted">用途标签：</span>${tagButtons}`;
 }
@@ -3965,7 +4003,7 @@ function renderCarousel() {
     const tagButtons = getVisiblePurposeTags().map((item) => {
       const active = (edit.tags || []).includes(item.name) ? "active" : "";
       const muteCls = item.mute ? "mute-tag" : "";
-      return `<button type="button" class="tag-btn ${muteCls} ${active}" title="${escapeHtml(item.desc)}" onclick="toggleCardTag(${idx}, '${encodeURIComponent(item.name)}')">${item.icon} ${escapeHtml(item.name)}</button>`;
+      return `<button type="button" class="tag-btn ${muteCls} ${active}" title="${escapeHtml(item.desc)}" onclick="toggleCardTag(${idx}, '${encodeURIComponent(item.name)}')">${escapeHtml(item.icon)} ${escapeHtml(item.name)}</button>`;
     }).join("");
 
     const thoughtHtml = note.thought
@@ -4084,7 +4122,7 @@ function toggleCardTag(idx, encodedTag) {
 
 function syncVaultTagOptions() {
   const tagOptionsHtml = getVisiblePurposeTags().filter((t) => !t.mute)
-    .map((t) => `<option value="${escapeHtml(t.name)}">${t.icon} ${escapeHtml(t.name)}</option>`)
+    .map((t) => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.icon)} ${escapeHtml(t.name)}</option>`)
     .join("");
 
   const sel = document.getElementById("vaultTagFilter");
@@ -4573,7 +4611,7 @@ function renderEditNoteTagsRow() {
   row.innerHTML = getVisiblePurposeTags().map((item) => {
     const active = draftNoteEditTags.includes(item.name) ? "active" : "";
     const muteCls = item.mute ? "mute-tag" : "";
-    return `<button type="button" class="tag-btn ${muteCls} ${active}" title="${escapeHtml(item.desc)}" onclick="toggleNoteEditDraftTag('${encodeURIComponent(item.name)}')">${item.icon} ${escapeHtml(item.name)}</button>`;
+    return `<button type="button" class="tag-btn ${muteCls} ${active}" title="${escapeHtml(item.desc)}" onclick="toggleNoteEditDraftTag('${encodeURIComponent(item.name)}')">${escapeHtml(item.icon)} ${escapeHtml(item.name)}</button>`;
   }).join("");
 }
 
@@ -4807,11 +4845,17 @@ function toggleShelfSortDrawer() {
   btn.setAttribute("aria-expanded", opening ? "true" : "false");
 }
 
+let _shelfSearchTimer = null;
 function onShelfSearchInput() {
   const inp = document.getElementById("shelfSearch");
   const clr = document.getElementById("shelfSearchClear");
   if (clr && inp) clr.classList.toggle("hidden", !inp.value.trim());
-  renderShelf();
+  clearTimeout(_shelfSearchTimer);
+  if (!inp || !inp.value.trim()) {
+    renderShelf();
+    return;
+  }
+  _shelfSearchTimer = setTimeout(renderShelf, 180);
 }
 
 function clearShelfSearch() {
@@ -6901,7 +6945,6 @@ function selectZettelSourceBook(encodedTitle) {
   if (box) box.classList.add("hidden");
   syncZettelArchiveSummary();
   saveZettelDraft();
-  renderZettelParentRecs();
   scheduleZettelNoteRecs();
 }
 
@@ -6992,7 +7035,8 @@ function addZettelCustomTag() {
     const idx = customTags.indexOf(tag);
     if (idx !== -1) customTags.splice(idx, 1);
     customTags.unshift(tag);
-    syncVaultTagOptions();
+    syncVersionBadges();
+  syncVaultTagOptions();
   }
   if (!draftZettelTags.includes(tag)) draftZettelTags.push(tag);
   saveAll();
@@ -7130,7 +7174,8 @@ function renderZettelLinkSearch() {
   box.innerHTML = all.length ? all.join("") : `<div class="muted" style="padding: 4px 6px;">没有找到匹配的卡片</div>`;
 }
 
-function jumpToZettelCard(id) {
+function jumpToZettelCard(rawId) {
+  const id = zettelCards.some((z) => z.id === rawId) ? rawId : safeDecodeAttr(rawId);
   closeCardEditorModal();
   switchTab("vault");
   if (typeof expandedZettelIds !== "undefined") expandedZettelIds.add(id);
@@ -7922,7 +7967,9 @@ function resetZettelModalScroll() {
   if (card) card.scrollTop = 0;
 }
 
-function openZettelModal(zId = "", parentCode = "", focusField = "", caretOffset = -1) {
+function openZettelModal(rawZId = "", rawParentCode = "", focusField = "", caretOffset = -1) {
+  const zId = (!rawZId || zettelCards.some((c) => c.id === rawZId)) ? rawZId : safeDecodeAttr(rawZId);
+  const parentCode = (!rawParentCode || zettelCards.some((c) => c.code === rawParentCode)) ? rawParentCode : safeDecodeAttr(rawParentCode);
   editingZettelId = zId || "";
   zettelOpenedFromDraft = false;
   activeZettelDraftId = "";
@@ -8226,8 +8273,8 @@ function saveZettelModal(opts = {}) {
       : `已创建${draftZettelKind === "concept" ? "概念卡" : "永久卡"} ${code}`;
     showToast(
       createdLabel,
-      opts.keepAsSeed ? 2400 : 3800,
-      opts.keepAsSeed ? null : { label: "🃏 查看叠栈", onClick: () => openCardPreview("zettel", savedId, true) }
+      3800,
+      { label: "🃏 查看卡片", onClick: () => openCardPreview("zettel", escAttr(savedId), true) }
     );
   }
 
@@ -9323,8 +9370,8 @@ function renderZettelDraftsDrawer() {
               <span class="muted" style="font-size:11px;">${escapeHtml(d.updatedAt || "刚刚")}</span>
             </div>
             <div class="row" style="gap:4px;flex-shrink:0;">
-              <button type="button" class="secondary" style="padding:3px 8px;font-size:11px;" onclick="openDraftInZettelModal('${escapeHtml(d.id)}')">继续编辑</button>
-              <button type="button" class="danger-ghost" style="padding:2px 6px;font-size:11px;" onclick="deleteZettelDraft('${escapeHtml(d.id)}')">🗑️</button>
+              <button type="button" class="secondary" style="padding:3px 8px;font-size:11px;" onclick="openDraftInZettelModal('${escAttr(d.id)}')">继续编辑</button>
+              <button type="button" class="danger-ghost" style="padding:2px 6px;font-size:11px;" onclick="deleteZettelDraft('${escAttr(d.id)}')">🗑️</button>
             </div>
           </div>
           <div style="font-weight:700;font-size:14px;line-height:1.4;color:#1f2937;word-break:break-word;">${escapeHtml(d.title || d.body.slice(0, 36) || "未命名草稿")}</div>
@@ -9335,7 +9382,8 @@ function renderZettelDraftsDrawer() {
   `;
 }
 
-function openDraftInZettelModal(draftId) {
+function openDraftInZettelModal(rawDraftId) {
+  const draftId = zettelDrafts.some((x) => x.id === rawDraftId) ? rawDraftId : safeDecodeAttr(rawDraftId);
   const d = zettelDrafts.find((x) => x.id === draftId);
   if (!d) return;
   editingZettelId = "";
@@ -9364,7 +9412,6 @@ function openDraftInZettelModal(draftId) {
   const lInp = document.getElementById("zettelLinkSearch");
   if (lInp) lInp.value = "";
   renderZettelLinkSearch();
-  renderZettelParentRecs();
   zettelRecPage = 0;
   renderZettelNoteRecommendations();
   renderZettelMocHint();
@@ -9377,7 +9424,8 @@ function openDraftInZettelModal(draftId) {
   pushNavState({ tab: currentTabName, view: "modal-zettel" });
 }
 
-function deleteZettelDraft(draftId) {
+function deleteZettelDraft(rawDraftId) {
+  const draftId = zettelDrafts.some((d) => d.id === rawDraftId) ? rawDraftId : safeDecodeAttr(rawDraftId);
   zettelDrafts = zettelDrafts.filter((d) => d.id !== draftId);
   saveDraftsOnly();
   renderZettelDraftsDrawer();
@@ -11565,7 +11613,7 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
   const actionsHtml = `
     <div class="deck-card-actions">
       <button type="button" style="flex:1; padding:8px 10px; font-size:13px;" onclick="${editAction}">✏️ 编辑</button>
-      ${zCode ? `<button type="button" class="secondary" style="padding:8px 10px; font-size:12px;" onclick="closeGraphPreviewModal(); openZettelModal('', '${escapeHtml(zCode)}')" title="新建一张关联本卡的永久卡">＋ 关联卡</button>` : ""}
+      ${zCode ? `<button type="button" class="secondary" style="padding:8px 10px; font-size:12px;" onclick="closeGraphPreviewModal(); openZettelModal('', '${escAttr(zCode)}')" title="新建一张关联本卡的永久卡">＋ 关联卡</button>` : ""}
       ${cardPreviewFromGraph ? `<button type="button" class="ghost" style="padding:8px 10px; font-size:12px;" onclick="closeGraphPreviewModal(); toggleGraphLocalForNode('${escAttr(item.id)}')">${isLocalThis ? "🌐 返回全图" : "🎯 聚焦关联"}</button>` : ""}
       ${item.type === "zettel" ? `<button type="button" class="ghost" style="padding:8px 10px; font-size:12px;" onclick="closeGraphPreviewModal(); jumpToZettelCard('${escAttr(item.id)}')" title="定位到永久卡片盒列表">↗ 跳到列表</button>` : ""}
     </div>
@@ -12032,13 +12080,15 @@ function renderGraphLegendPills() {
   }
 }
 
+let _graphForceTimer = null;
 function onGraphForceChange() {
   const rEl = document.getElementById("graphRepelVal");
   const dEl = document.getElementById("graphLinkDistVal");
   const opts = getGraphOptions();
   if (rEl) rEl.textContent = `${opts.repel.toFixed(1)}x`;
   if (dEl) dEl.textContent = `${Math.round(opts.linkDist)}`;
-  renderZettelGraph(true);
+  clearTimeout(_graphForceTimer);
+  _graphForceTimer = setTimeout(() => renderZettelGraph(true), 120);
 }
 
 let graphSearchMatches = [];
@@ -13131,7 +13181,7 @@ function renderAttachZettelList() {
 
   box.innerHTML = items.map(({ z, already, score, reason }) => `
     <button type="button" class="attach-opt ${already ? "already" : (score > 0 ? "recommended" : "")}"
-      onclick="confirmAttachNoteToZettel('${escapeHtml(z.id)}')">
+      onclick="confirmAttachNoteToZettel('${escAttr(z.id)}')">
       <div class="between" style="width:100%; gap:6px;">
         <span style="font-weight:700; font-size:13px;">
           <span class="zettel-code-badge">${highlightText(z.code, tokens)}</span>${z.cardKind === "concept" ? "📘 " : ""}${highlightText(z.title || "未命名观点", tokens)}
@@ -13145,7 +13195,8 @@ function renderAttachZettelList() {
   `).join("");
 }
 
-function confirmAttachNoteToZettel(zId) {
+function confirmAttachNoteToZettel(rawZId) {
+  const zId = zettelCards.some((c) => c.id === rawZId) ? rawZId : safeDecodeAttr(rawZId);
   const z = zettelCards.find((c) => c.id === zId);
   const n = notes.find((x) => x.id === attachingNoteId);
   if (!z || !n) return;
@@ -13961,7 +14012,8 @@ function parseStampMs(str) {
   return isNaN(t) ? 0 : t;
 }
 
-function markRevisitCardConsolidated(zId) {
+function markRevisitCardConsolidated(rawZId) {
+  const zId = zettelCards.some((x) => x.id === rawZId) ? rawZId : safeDecodeAttr(rawZId);
   const c = zettelCards.find((x) => x.id === zId);
   if (!c) return;
   c.lastReviewedAt = nowStamp();
@@ -14108,8 +14160,8 @@ function renderRevisitZettelCard() {
       ${revBackHtml}
       ${revUnlinkedHtml}
       <div class="review-slide-footer">
-        <button type="button" class="review-act-primary" style="background:#059669;" onclick="markRevisitCardConsolidated('${escapeHtml(c.id)}')">✓ 已巩固</button>
-        <button type="button" class="review-act-secondary" onclick="openZettelModal('${escapeHtml(c.id)}')">✏️ 补充/双链</button>
+        <button type="button" class="review-act-primary" style="background:#059669;" onclick="markRevisitCardConsolidated('${escAttr(c.id)}')">✓ 已巩固</button>
+        <button type="button" class="review-act-secondary" onclick="openZettelModal('${escAttr(c.id)}')">✏️ 补充/双链</button>
         <button type="button" class="outline-act-secondary" onclick="openCardPreview('zettel', '${escAttr(c.id)}', true)">🗂️ 叠栈漫游</button>
       </div>
     </div>
@@ -14750,6 +14802,7 @@ function renderTagManagerModal() {
 
 function _afterPurposeTagChanged() {
   savePrefsOnly();
+  syncVersionBadges();
   syncVaultTagOptions();
   renderTagManagerModal();
   renderVault();
@@ -15412,6 +15465,7 @@ async function initApp() {
   syncReviewThoughtOnlyUI();
   renderHabitBar();
   renderWeeklyPipeline();
+  syncVersionBadges();
   syncVaultTagOptions();
   updateZettelBadge();
   updateZettelDraftBadge();
