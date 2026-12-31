@@ -676,11 +676,11 @@
         <div id="cloudAiSettingsSection" class="settings-section" style="padding: 10px 12px;">
           <details id="cloudAiSettingsDetails">
             <summary class="between" style="cursor: pointer; list-style: none; gap: 8px;">
-              <span style="font-size: 13px; font-weight: 700; color: #0f172a;">☁️ 私人云端 AI（CF + Google AI Studio · 仅本人）</span>
+              <span style="font-size: 13px; font-weight: 700; color: #0f172a;">☁️ 私人云端 AI（国内免费池 + CF + Gemini · 仅本人）</span>
               <span id="cloudAiStatusBadge" class="ai-status-pill off">未解锁</span>
             </summary>
             <div id="cloudAiStatusDetail" class="muted" style="font-size: 11.5px; margin-top: 7px; line-height: 1.55;">
-              公开访客默认看不到任何云端 AI 按钮。仅本人在 Cloudflare Pages 配置 AI_ACCESS_KEY（及可选 GEMINI_API_KEY）并在此填一次口令后解锁。
+              公开访客默认看不到任何云端 AI 按钮。仅本人在 Cloudflare Pages 配置 AI_ACCESS_KEY，并按需填入国内免费 Key（ZHIPU_API_KEY / MODELSCOPE_API_KEY / HUNYUAN_API_KEY）或 GEMINI_API_KEY，在此填一次口令即可解锁自动接力。
             </div>
             <div class="row" style="gap: 6px; margin-top: 8px; flex-wrap: nowrap;">
               <input type="password" id="cloudAiAccessKeyInput" autocomplete="off" placeholder="输入你的专属口令 AI_ACCESS_KEY" style="flex: 1; min-width: 0; font-size: 12.5px; padding: 6px 9px;" />
@@ -693,7 +693,8 @@
               <div class="between" style="gap: 6px; margin-bottom: 7px; flex-wrap: wrap;">
                 <span style="font-size: 12px; font-weight: 700; color: #0369a1;">⚡ 离线增量知识库预标注台（已处理自动跳过）</span>
                 <select id="cloudAiProviderPrefSelect" onchange="setCloudAiProviderPref(this.value)" style="font-size: 11px; padding: 3px 6px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff;">
-                  <option value="auto">自动接力（实时CF / 批处理AI Studio）</option>
+                  <option value="auto">自动接力（多云免费池智能分流）</option>
+                  <option value="cn_first">国内免费优先（智谱 / 魔搭 / 混元 → 兜底）</option>
                   <option value="gemini_first">优先 Google AI Studio 免费池</option>
                   <option value="cf_only">仅 Cloudflare（零数据留存）</option>
                 </select>
@@ -880,6 +881,10 @@
         <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
           <b>4. 彻底修复开发者模式自动复活并优化调试工具栏</b><br/>
           <span class="muted">手机端工具栏右侧固定常驻醒目红底 <code>✕ 退出</code> 按钮且中间区域支持顺滑横滑；退出后锁定状态，旧书签或桌面快捷方式带 <code>?dev=1</code> 也不会再擅自开启；新增防遮挡滚动避让与「👁️ 透视」开关，隐藏预览改用红虚线删除态不破坏页面布局，选择器精确锁定当前板块防跨区误伤。</span>
+        </div>
+        <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px;">
+          <b>5. 私人云端 AI 升级多云免费接力（新增智谱 / 魔搭 / 腾讯混元）与无遮挡全文朗读</b><br/>
+          <span class="muted">在原有 Cloudflare + Gemini 免费池基础上，新增国内 3 家免费大模型通道（智谱 <code>glm-4.7-flash</code> 永久免费、魔搭每日 2000 次免费、腾讯混元 <code>hunyuan-lite</code> 永久免费），支持「自动接力」与「国内免费优先」策略，未填 Key 自动跳过、单家限流自动切下一家；书摘/永久卡/书籍简介与全书脉络摘要朗读全面改为行内无遮挡布局。</span>
         </div>
       </div>
 

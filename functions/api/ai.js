@@ -1,11 +1,41 @@
 // Cloudflare Pages Function: POST /api/ai
 // 仅限配置了服务端 Secret `AI_ACCESS_KEY` 的本人使用。
-// 双云免费算力接力池：Cloudflare Workers AI (env.AI) + Google AI Studio (env.GEMINI_API_KEY) 共 8 个免费模型自动降级。
-// 支持：ping（零消耗检测）、match（4 处实时点击语义匹配）、batch（5 项离线增量预标注）。
+// 多云免费算力接力池：国内免费池（智谱 BigModel / 魔搭 ModelScope / 腾讯混元 Lite）+ Cloudflare Workers AI (env.AI) + Google AI Studio (env.GEMINI_API_KEY) 自动降级。
+// 支持：ping（零消耗检测）、match（4 处实时点击语义匹配）、batch（5 项离线增量预标注）、tts（Gemini 3.8 Flash 语音朗读）。
 
 const DEFAULT_DAILY_LIMIT = 500;
 const FAIL_WINDOW_SECONDS = 15 * 60;
 const MAX_FAIL_ATTEMPTS = 8;
+
+const DEFAULT_ZHIPU_ENDPOINT = "https://open.bigmodel.cn/api/paas/v4/chat/completions";
+const DEFAULT_MODELSCOPE_ENDPOINT = "https://api-inference.modelscope.cn/v1/chat/completions";
+const DEFAULT_HUNYUAN_ENDPOINT = "https://api.hunyuan.cloud.tencent.com/v1/chat/completions";
+
+// 智谱 AI BigModel 永久免费模型池（环境变量：ZHIPU_API_KEY，可选 ZHIPU_MODEL / ZHIPU_BASE_URL）
+const ZHIPU_MODELS = [
+  "glm-4.7-flash",
+  "glm-4.5-flash",
+  "glm-4-flash-250414"
+];
+
+// 魔搭社区 ModelScope API-Inference 免费模型池（每日 2000 次免费调用；环境变量：MODELSCOPE_API_KEY，可选 MODELSCOPE_MODEL / MODELSCOPE_BASE_URL）
+const MODELSCOPE_REALTIME_MODELS = [
+  "Qwen/Qwen3.8-Flash-Next",
+  "Qwen/Qwen3.8-27B",
+  "Qwen/Qwen2.5-72B-Instruct"
+];
+
+const MODELSCOPE_BATCH_MODELS = [
+  "Qwen/Qwen3.8-Flash-Next",
+  "Qwen/Qwen3.5-122B-A10B",
+  "Qwen/Qwen3.8-27B",
+  "Qwen/Qwen2.5-72B-Instruct"
+];
+
+// 腾讯混元永久免费模型（环境变量：HUNYUAN_API_KEY，可选 HUNYUAN_MODEL / HUNYUAN_BASE_URL）
+const HUNYUAN_MODELS = [
+  "hunyuan-lite"
+];
 
 const CF_MODELS = [
   "@cf/google/gemma-4-26b-a4b-it",
@@ -126,44 +156,158 @@ function parseJsonFromModelText(rawText) {
   return JSON.parse(clean);
 }
 
-// ==================== 构造双云模型接力序列 ====================
+function extractTextFromOpenAICompatResult(res) {
+  const msg = res?.choices?.[0]?.message;
+  if (!msg) return "";
+  if (typeof msg.content === "string") return msg.content.trim();
+  if (Array.isArray(msg.content)) {
+    return msg.content
+      .filter((p) => p && typeof p.text === "string" && p.type !== "thinking" && p.type !== "reasoning")
+      .map((p) => p.text)
+      .join("\n")
+      .trim();
+  }
+  return "";
+}
+
+function resolveModelList(customModel, defaultModels, provider) {
+  const custom = customModel ? String(customModel).trim() : "";
+  return [custom, ...defaultModels]
+    .filter((m, i, a) => m && a.indexOf(m) === i)
+    .map((model) => ({ provider, model }));
+}
+
+function resolveChatEndpoint(customBaseUrl, defaultEndpoint) {
+  const raw = String(customBaseUrl || "").trim();
+  if (!raw) return defaultEndpoint;
+  if (/\/chat\/completions\/?$/i.test(raw)) return raw.replace(/\/+$/, "");
+  return `${raw.replace(/\/+$/, "")}/chat/completions`;
+}
+
+// ==================== 构造多云模型接力序列 ====================
 function buildModelRoute(env, providerPref, isBatch) {
   const hasCf = Boolean(env && env.AI && typeof env.AI.run === "function");
   const hasGemini = Boolean(env && env.GEMINI_API_KEY && String(env.GEMINI_API_KEY).trim());
+  const hasZhipu = Boolean(env && env.ZHIPU_API_KEY && String(env.ZHIPU_API_KEY).trim());
+  const hasModelscope = Boolean(env && env.MODELSCOPE_API_KEY && String(env.MODELSCOPE_API_KEY).trim());
+  const hasHunyuan = Boolean(env && env.HUNYUAN_API_KEY && String(env.HUNYUAN_API_KEY).trim());
 
-  const cfCustom = env?.CF_AI_MODEL ? String(env.CF_AI_MODEL).trim() : "";
-  const cfList = [cfCustom, ...CF_MODELS]
-    .filter((m, i, a) => m && a.indexOf(m) === i)
-    .map((model) => ({ provider: "cf", model }));
+  const cfList = hasCf ? resolveModelList(env?.CF_AI_MODEL, CF_MODELS, "cf") : [];
+  const geminiList = hasGemini
+    ? resolveModelList(env?.GEMINI_MODEL, isBatch ? GEMINI_BATCH_MODELS : GEMINI_QUALITY_MODELS, "gemini")
+    : [];
+  const zhipuList = hasZhipu ? resolveModelList(env?.ZHIPU_MODEL, ZHIPU_MODELS, "zhipu") : [];
+  const msList = hasModelscope
+    ? resolveModelList(env?.MODELSCOPE_MODEL, isBatch ? MODELSCOPE_BATCH_MODELS : MODELSCOPE_REALTIME_MODELS, "modelscope")
+    : [];
+  const hunyuanList = hasHunyuan ? resolveModelList(env?.HUNYUAN_MODEL, HUNYUAN_MODELS, "hunyuan") : [];
 
-  const geminiCustom = env?.GEMINI_MODEL ? String(env.GEMINI_MODEL).trim() : "";
-  const baseGemini = isBatch ? GEMINI_BATCH_MODELS : GEMINI_QUALITY_MODELS;
-  const geminiList = [geminiCustom, ...baseGemini]
-    .filter((m, i, a) => m && a.indexOf(m) === i)
-    .map((model) => ({ provider: "gemini", model }));
-
-  if (providerPref === "cf_only") return hasCf ? cfList : [];
-  if (providerPref === "gemini_first") {
-    return [...(hasGemini ? geminiList : []), ...(hasCf ? cfList : [])];
+  // 国内免费三家交叉接力：任一家临时限流或波动时立即切到另一家，而不是死磕同一家
+  const cnInterleaved = [];
+  if (isBatch) {
+    if (zhipuList[0]) cnInterleaved.push(zhipuList[0]);
+    if (msList[0]) cnInterleaved.push(msList[0]);
+    if (hunyuanList[0]) cnInterleaved.push(hunyuanList[0]);
+    if (zhipuList[1]) cnInterleaved.push(zhipuList[1]);
+    if (msList[1]) cnInterleaved.push(msList[1]);
+    cnInterleaved.push(...zhipuList.slice(2), ...msList.slice(2), ...hunyuanList.slice(1));
+  } else {
+    if (zhipuList[0]) cnInterleaved.push(zhipuList[0]);
+    if (msList[0]) cnInterleaved.push(msList[0]);
+    if (zhipuList[1]) cnInterleaved.push(zhipuList[1]);
+    if (hunyuanList[0]) cnInterleaved.push(hunyuanList[0]);
+    cnInterleaved.push(...msList.slice(1), ...zhipuList.slice(2), ...hunyuanList.slice(1));
   }
-  // auto：实时与批处理均采用高速交叉接力
-  // 实时 match 优先 2.8s 极速 gemini-3.5-flash-lite 与 Cloudflare 快速模型交替，彻底解决超时
+
+  if (providerPref === "cf_only") return cfList;
+  if (providerPref === "cn_first") {
+    return [...cnInterleaved, ...geminiList, ...cfList];
+  }
+  if (providerPref === "gemini_first") {
+    return [...geminiList, ...cnInterleaved, ...cfList];
+  }
+
+  // auto：若已配置国内免费 Key，优先让大额度国内池与高速海外池交替分摊压力；未配置时与历史逻辑完全一致
   if (isBatch) {
     const interleaved = [];
-    if (hasCf && cfList[0]) interleaved.push(cfList[0]);
-    if (hasGemini && geminiList[0]) interleaved.push(geminiList[0]);
-    if (hasCf && cfList[1]) interleaved.push(cfList[1]);
-    if (hasGemini) interleaved.push(...geminiList.slice(1));
-    if (hasCf) interleaved.push(...cfList.slice(2));
+    if (cnInterleaved.length) {
+      if (cnInterleaved[0]) interleaved.push(cnInterleaved[0]);
+      if (cnInterleaved[1]) interleaved.push(cnInterleaved[1]);
+      if (cfList[0]) interleaved.push(cfList[0]);
+      if (geminiList[0]) interleaved.push(geminiList[0]);
+      if (cnInterleaved[2]) interleaved.push(cnInterleaved[2]);
+      interleaved.push(...cnInterleaved.slice(3), ...cfList.slice(1), ...geminiList.slice(1));
+      return interleaved;
+    }
+    if (cfList[0]) interleaved.push(cfList[0]);
+    if (geminiList[0]) interleaved.push(geminiList[0]);
+    if (cfList[1]) interleaved.push(cfList[1]);
+    interleaved.push(...geminiList.slice(1), ...cfList.slice(2));
     return interleaved;
   }
+
   const fastReal = [];
   const flashLite = geminiList.find((x) => x.model === "gemini-3.5-flash-lite");
-  if (hasGemini && flashLite) fastReal.push(flashLite);
-  if (hasCf && cfList[0]) fastReal.push(cfList[0]);
-  if (hasGemini) fastReal.push(...geminiList.filter((x) => x !== flashLite));
-  if (hasCf) fastReal.push(...cfList.slice(1));
+  if (cnInterleaved.length) {
+    if (cnInterleaved[0]) fastReal.push(cnInterleaved[0]);
+    if (flashLite) fastReal.push(flashLite);
+    if (cnInterleaved[1]) fastReal.push(cnInterleaved[1]);
+    if (cfList[0]) fastReal.push(cfList[0]);
+    fastReal.push(
+      ...cnInterleaved.slice(2),
+      ...geminiList.filter((x) => x !== flashLite),
+      ...cfList.slice(1)
+    );
+    return fastReal;
+  }
+  if (flashLite) fastReal.push(flashLite);
+  if (cfList[0]) fastReal.push(cfList[0]);
+  fastReal.push(...geminiList.filter((x) => x !== flashLite), ...cfList.slice(1));
   return fastReal;
+}
+
+async function callOpenAICompatible({ endpoint, apiKey, model, sys, user, maxTokens, extraBody, providerLabel, timeoutMs = 15000 }) {
+  const baseBody = {
+    model,
+    messages: [
+      { role: "system", content: sys },
+      { role: "user", content: user }
+    ],
+    temperature: 0.2,
+    max_tokens: maxTokens
+  };
+
+  const sendReq = async (withExtra) => {
+    const body = withExtra && extraBody ? { ...baseBody, ...extraBody } : baseBody;
+    return fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+  };
+
+  let resp = await sendReq(true);
+  // 若某些自定义模型或版本不接受关闭思考扩展字段返回 400，自动退回纯标准 OpenAI 参数重试一次
+  if (resp.status === 400 && extraBody) {
+    resp = await sendReq(false);
+  }
+  if (!resp.ok) {
+    const errJson = await resp.json().catch(() => null);
+    const errMsg =
+      errJson?.error?.message ||
+      errJson?.message ||
+      (typeof errJson?.error === "string" ? errJson.error : "") ||
+      `HTTP ${resp.status}`;
+    throw new Error(`${providerLabel}(${model}): ${errMsg}`);
+  }
+  const data = await resp.json();
+  const rawText = extractTextFromOpenAICompatResult(data);
+  if (!rawText) throw new Error(`${providerLabel}(${model}) 返回为空`);
+  return parseJsonFromModelText(rawText);
 }
 
 async function runSingleRoute(env, route, sys, user, maxTokens = 900) {
@@ -182,7 +326,54 @@ async function runSingleRoute(env, route, sys, user, maxTokens = 900) {
     return parseJsonFromModelText(rawText);
   }
 
-  // Google AI Studio REST API（通过 Cloudflare 边缘节点直连，单模型 14 秒快切防拖死整批）
+  if (route.provider === "zhipu") {
+    const apiKey = String(env.ZHIPU_API_KEY || "").trim();
+    const endpoint = resolveChatEndpoint(env?.ZHIPU_BASE_URL, DEFAULT_ZHIPU_ENDPOINT);
+    const extraBody = /^glm-4\.[57]/i.test(route.model) ? { thinking: { type: "disabled" } } : null;
+    return callOpenAICompatible({
+      endpoint,
+      apiKey,
+      model: route.model,
+      sys,
+      user,
+      maxTokens,
+      extraBody,
+      providerLabel: "智谱"
+    });
+  }
+
+  if (route.provider === "modelscope") {
+    const apiKey = String(env.MODELSCOPE_API_KEY || "").trim();
+    const endpoint = resolveChatEndpoint(env?.MODELSCOPE_BASE_URL, DEFAULT_MODELSCOPE_ENDPOINT);
+    const extraBody = /qwen3/i.test(route.model) ? { enable_thinking: false } : null;
+    return callOpenAICompatible({
+      endpoint,
+      apiKey,
+      model: route.model,
+      sys,
+      user,
+      maxTokens,
+      extraBody,
+      providerLabel: "魔搭"
+    });
+  }
+
+  if (route.provider === "hunyuan") {
+    const apiKey = String(env.HUNYUAN_API_KEY || "").trim();
+    const endpoint = resolveChatEndpoint(env?.HUNYUAN_BASE_URL, DEFAULT_HUNYUAN_ENDPOINT);
+    return callOpenAICompatible({
+      endpoint,
+      apiKey,
+      model: route.model,
+      sys,
+      user,
+      maxTokens,
+      extraBody: null,
+      providerLabel: "混元"
+    });
+  }
+
+  // Google AI Studio REST API（通过 Cloudflare 边缘节点直连，单模型 12 秒快切防拖死整批）
   const apiKey = String(env.GEMINI_API_KEY || "").trim();
   const isGemma = /^gemma-/i.test(route.model);
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(route.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -710,7 +901,7 @@ export async function onRequest(context) {
   }
 
   const action = String(body?.action || "match").trim();
-  const providerPref = ["auto", "cf_only", "gemini_first"].includes(body?.providerPref) ? body.providerPref : "auto";
+  const providerPref = ["auto", "cn_first", "cf_only", "gemini_first"].includes(body?.providerPref) ? body.providerPref : "auto";
   const dailyLimit = Math.max(20, Number(env?.AI_DAILY_LIMIT || DEFAULT_DAILY_LIMIT));
   const usageKey = `ai:usage:${getTodayUtcKey()}`;
   let usedToday = 0;
@@ -720,26 +911,46 @@ export async function onRequest(context) {
 
   const cfReady = Boolean(env && env.AI && typeof env.AI.run === "function");
   const geminiReady = Boolean(env && env.GEMINI_API_KEY && String(env.GEMINI_API_KEY).trim());
+  const zhipuReady = Boolean(env && env.ZHIPU_API_KEY && String(env.ZHIPU_API_KEY).trim());
+  const modelscopeReady = Boolean(env && env.MODELSCOPE_API_KEY && String(env.MODELSCOPE_API_KEY).trim());
+  const hunyuanReady = Boolean(env && env.HUNYUAN_API_KEY && String(env.HUNYUAN_API_KEY).trim());
+  const cnReady = zhipuReady || modelscopeReady || hunyuanReady;
 
   // 1. 零消耗连通性自检
   if (action === "ping") {
+    const zhipuModels = zhipuReady ? resolveModelList(env?.ZHIPU_MODEL, ZHIPU_MODELS, "zhipu").map((x) => x.model) : [];
+    const modelscopeModels = modelscopeReady ? resolveModelList(env?.MODELSCOPE_MODEL, MODELSCOPE_BATCH_MODELS, "modelscope").map((x) => x.model) : [];
+    const hunyuanModels = hunyuanReady ? resolveModelList(env?.HUNYUAN_MODEL, HUNYUAN_MODELS, "hunyuan").map((x) => x.model) : [];
+    const cfModels = cfReady ? resolveModelList(env?.CF_AI_MODEL, CF_MODELS, "cf").map((x) => x.model) : [];
+    const geminiModels = geminiReady ? resolveModelList(env?.GEMINI_MODEL, GEMINI_QUALITY_MODELS, "gemini").map((x) => x.model) : [];
+
     const engines = [];
-    if (cfReady) engines.push("Cloudflare Workers AI (2模型)");
-    if (geminiReady) engines.push("Google AI Studio 免费池 (6模型)");
+    if (zhipuReady) engines.push(`智谱 BigModel (${zhipuModels.length}模型)`);
+    if (modelscopeReady) engines.push(`魔搭 ModelScope (${modelscopeModels.length}模型)`);
+    if (hunyuanReady) engines.push(`腾讯混元 (${hunyuanModels.length}模型)`);
+    if (cfReady) engines.push(`Cloudflare Workers AI (${cfModels.length}模型)`);
+    if (geminiReady) engines.push(`Google AI Studio (${geminiModels.length}模型)`);
     return jsonRes({
       ok: true,
-      bindingReady: cfReady || geminiReady,
+      bindingReady: cfReady || geminiReady || cnReady,
+      cnReady,
+      zhipuReady,
+      modelscopeReady,
+      hunyuanReady,
       cfReady,
       geminiReady,
       models: {
-        cf: cfReady ? CF_MODELS : [],
-        gemini: geminiReady ? GEMINI_QUALITY_MODELS : []
+        zhipu: zhipuModels,
+        modelscope: modelscopeModels,
+        hunyuan: hunyuanModels,
+        cf: cfModels,
+        gemini: geminiModels
       },
       usedToday,
       dailyLimit,
       message: engines.length
         ? `验证通过 · 已就绪：${engines.join(" + ")}（今日已用 ${usedToday}/${dailyLimit} 次）`
-        : "口令验证通过，但尚未绑定 Workers AI 也未配置 GEMINI_API_KEY"
+        : "口令验证通过，但尚未绑定 Workers AI，也未配置智谱/魔搭/混元/Gemini 任一 API Key"
     }, 200);
   }
 
@@ -759,7 +970,7 @@ export async function onRequest(context) {
       code: "NO_ENGINE",
       error: providerPref === "cf_only"
         ? "当前选择了「仅 Cloudflare」，但服务端未绑定 Workers AI。"
-        : "服务端既未绑定 Workers AI，也未配置 GEMINI_API_KEY。"
+        : "服务端未配置任何可用 AI 通道（请绑定 Workers AI，或在环境变量中至少填写 ZHIPU_API_KEY / MODELSCOPE_API_KEY / HUNYUAN_API_KEY / GEMINI_API_KEY 之一）。"
     }, 503);
   }
 

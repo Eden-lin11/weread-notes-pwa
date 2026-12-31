@@ -549,6 +549,13 @@
               keywords: "检查更新 新版本 更新日志 版本"
             },
             {
+              id: "item-tools-cloud-ai",
+              btn: "☁️ 私人云端 AI（智谱 / 魔搭 / 腾讯混元 + CF + Gemini 免费接力）",
+              how: "在 Cloudflare Pages 环境变量中配置专属口令 AI_ACCESS_KEY，并按需添加一个或多个国内免费 API Key（ZHIPU_API_KEY 智谱 GLM-4.7-Flash 永久免费、MODELSCOPE_API_KEY 魔搭每日 2000 次免费、HUNYUAN_API_KEY 腾讯混元 Lite 永久免费）或 GEMINI_API_KEY，随后在「设置 → 偏好工具 → 私人云端 AI」填一次口令并验证即可；下拉框支持切为「自动接力」或「国内免费优先」。",
+              why: "未填的 Key 会自动跳过、互不影响；任一平台触发限流时毫秒级无缝切到下一家，显著提升批量书摘打标、永久卡体检与实时双链推荐的可用额度与速度；公开访客默认不可见，零额度泄露。",
+              keywords: "云端 AI 私人 AI 智谱 GLM BigModel 魔搭 ModelScope 腾讯混元 Hunyuan Gemini Cloudflare 免费 API 接力 限流 批处理"
+            },
+            {
               id: "item-tools-dev-studio",
               btn: "🛠️ 可视化开发者模式（?dev=1）",
               how: "在「偏好与工具」底部折叠区点「开启可视化开发者模式」（或在网址末尾加 ?dev=1）。切到「🎯 点选」后点任意按钮或文字即可调文案/字号/颜色/顺序并写点评，也支持「🎨 全局」配色字号、「🧪 模拟」测试浮窗与电脑端「📱 视口」模拟；最后点「📋 修改单」一键复制发给 AI 固化。",

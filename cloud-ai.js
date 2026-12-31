@@ -112,14 +112,14 @@
   function getCloudAiProviderPref() {
     try {
       const v = (window.localStorage.getItem(PROVIDER_PREF_STORAGE) || "auto").trim();
-      return ["auto", "cf_only", "gemini_first"].includes(v) ? v : "auto";
+      return ["auto", "cn_first", "cf_only", "gemini_first"].includes(v) ? v : "auto";
     } catch {
       return "auto";
     }
   }
 
   function setCloudAiProviderPref(val) {
-    const v = ["auto", "cf_only", "gemini_first"].includes(val) ? val : "auto";
+    const v = ["auto", "cn_first", "cf_only", "gemini_first"].includes(val) ? val : "auto";
     try { window.localStorage.setItem(PROVIDER_PREF_STORAGE, v); } catch {}
     refreshCloudAiSettingsUI();
   }
@@ -247,9 +247,9 @@
       if (state.verifiedText) {
         detail.textContent = state.verifiedText;
       } else if (key) {
-        detail.textContent = "已解锁双云私人 AI（Cloudflare + Google AI Studio 备用池）：4 处实时入口均按需点击触发，下方可一键做增量离线预标注（已处理自动跳过，全部可随 .json 备份）。";
+        detail.textContent = "已解锁多云免费私人 AI（支持智谱 / 魔搭 / 腾讯混元 + Cloudflare + Gemini 自动接力）：4 处实时入口均按需点击触发，下方可一键做增量离线预标注（已处理自动跳过，全部可随 .json 备份）。";
       } else {
-        detail.textContent = "公开访客默认看不到任何云端 AI 按钮。仅本人在 Cloudflare Pages 配置 AI_ACCESS_KEY（及可选 GEMINI_API_KEY）并在此填一次口令后解锁。";
+        detail.textContent = "公开访客默认看不到任何云端 AI 按钮。仅本人在 Cloudflare Pages 配置 AI_ACCESS_KEY，并按需填入国内免费 Key（ZHIPU_API_KEY / MODELSCOPE_API_KEY / HUNYUAN_API_KEY）或 GEMINI_API_KEY，在此填一次口令即可解锁。";
       }
     }
 
