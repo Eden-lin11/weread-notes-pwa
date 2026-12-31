@@ -118,9 +118,27 @@
     }
   }
 
+  const PROVIDER_LABELS = {
+    zhipu: "智谱",
+    modelscope: "魔搭",
+    hunyuan: "腾讯混元",
+    cf: "CF",
+    gemini: "AI Studio"
+  };
+
+  function getProviderDisplayName(provider) {
+    return PROVIDER_LABELS[provider] || provider || "云端 AI";
+  }
+
   function setCloudAiProviderPref(val) {
     const v = ["auto", "cn_first", "cf_only", "gemini_first"].includes(val) ? val : "auto";
     try { window.localStorage.setItem(PROVIDER_PREF_STORAGE, v); } catch {}
+    // 切换通道策略后清空内存实时缓存，避免同一张卡继续显示旧通道结果
+    state.cache.editorZettels = null;
+    state.cache.recNotes = null;
+    state.cache.recZettels = null;
+    state.cache.attachByNote.clear();
+    state.cache.deckByCard.clear();
     refreshCloudAiSettingsUI();
   }
 
@@ -1017,7 +1035,7 @@
             continue;
           }
 
-          b.lastModel = `${data.provider === "gemini" ? "Google AI Studio" : "Cloudflare"} · ${data.model}`;
+          b.lastModel = `${getProviderDisplayName(data.provider)} · ${data.model}`;
           const resMap = new Map((data.results || []).map((r) => [r.id, r]));
           chunk.forEach((n) => {
             const r = resMap.get(n.id);
@@ -1066,7 +1084,7 @@
             }
           }, "永久卡标注");
 
-          b.lastModel = `${data.provider === "gemini" ? "Google AI Studio" : "Cloudflare"} · ${data.model}`;
+          b.lastModel = `${getProviderDisplayName(data.provider)} · ${data.model}`;
           const resMap = new Map((data.results || []).map((r) => [r.id, r]));
           chunk.forEach((z) => {
             const r = resMap.get(z.id);
@@ -1109,7 +1127,7 @@
             }
           }, "卡片类型体检");
 
-          b.lastModel = `${data.provider === "gemini" ? "Google AI Studio" : "Cloudflare"} · ${data.model}`;
+          b.lastModel = `${getProviderDisplayName(data.provider)} · ${data.model}`;
           const resMap = new Map((data.results || []).map((r) => [r.id, r]));
           chunk.forEach((z) => {
             const r = resMap.get(z.id);
@@ -1152,7 +1170,7 @@
             }
           }, "书架补全");
 
-          b.lastModel = `${data.provider === "gemini" ? "Google AI Studio" : "Cloudflare"} · ${data.model}`;
+          b.lastModel = `${getProviderDisplayName(data.provider)} · ${data.model}`;
           const resMap = new Map((data.results || []).map((r) => [r.id, r]));
           chunk.forEach((bk) => {
             const r = resMap.get(bk.title);
@@ -1187,7 +1205,7 @@
             }
           }, `《${bk.title.slice(0, 10)}》脉络`);
 
-          b.lastModel = `${data.provider === "gemini" ? "Google AI Studio" : "Cloudflare"} · ${data.model}`;
+          b.lastModel = `${getProviderDisplayName(data.provider)} · ${data.model}`;
           if (data.results && data.results.summary) {
             bk.aiDigest = {
               summary: data.results.summary,
@@ -1368,8 +1386,9 @@
 
   function formatProviderBadge(cached) {
     if (!cached) return "";
-    const p = cached.provider === "gemini" ? "AI Studio" : "CF";
-    return `${p} · ${cached.elapsedMs}ms · 今日 ${cached.usedToday}/${cached.dailyLimit}`;
+    const p = getProviderDisplayName(cached.provider);
+    const shortModel = cached.model ? `(${String(cached.model).split("/").pop()})` : "";
+    return `${p}${shortModel} · ${cached.elapsedMs}ms · 今日 ${cached.usedToday}/${cached.dailyLimit}`;
   }
 
   // ==================== 位置 1：永久卡编辑器双链区 ====================
