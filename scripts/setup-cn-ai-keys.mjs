@@ -6,11 +6,13 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { spawnSync } from "node:child_process";
 
-const ROOT_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.basename(SCRIPT_DIR) === "scripts" ? path.resolve(SCRIPT_DIR, "..") : SCRIPT_DIR;
 const DEV_VARS_PATH = path.join(ROOT_DIR, ".dev.vars");
 const CF_PROJECT_NAME = "weread-notes-pwa";
 
@@ -174,12 +176,22 @@ async function main() {
     ).toLowerCase();
 
     if (pushAns === "y" || pushAns === "yes") {
+      const useShell = process.platform === "win32";
+      const whoami = spawnSync("npx", ["-y", "wrangler", "whoami"], {
+        encoding: "utf8",
+        stdio: "pipe",
+        shell: useShell
+      });
+      if (whoami.status !== 0) {
+        console.log("\n🌐 检测到当前电脑尚未登录 Cloudflare，即将自动打开浏览器请你点一下「Allow」授权……");
+        spawnSync("npx", ["-y", "wrangler", "login"], { stdio: "inherit", shell: useShell });
+      }
       for (const item of configuredKeys) {
         console.log(`  正在写入线上 Secret：${item.provider.key} ...`);
         const proc = spawnSync(
           "npx",
           ["-y", "wrangler", "pages", "secret", "put", item.provider.key, "--project-name", CF_PROJECT_NAME],
-          { input: `${item.value}\n`, encoding: "utf8", stdio: ["pipe", "inherit", "inherit"] }
+          { input: `${item.value}\n`, encoding: "utf8", stdio: ["pipe", "inherit", "inherit"], shell: useShell }
         );
         if (proc.status !== 0) {
           console.log(`  ⚠️ ${item.provider.key} 推送未成功（若尚未登录请先执行 npx wrangler login，或改在 Cloudflare 后台粘贴）。`);
