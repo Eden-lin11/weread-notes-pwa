@@ -722,6 +722,19 @@
                   </label>
                 </div>
               </div>
+              <details id="cloudAiLimitsDetails" style="margin-top: 9px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 11px; color: #475569;">
+                <summary style="cursor: pointer; font-weight: 700; color: #334155;">📋 查看各云端 AI 免费额度、限制与防坑说明 ▾</summary>
+                <div style="margin-top: 7px; padding: 8px 9px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; line-height: 1.65;">
+                  <div><b>1. 智谱 BigModel（ZHIPU_API_KEY）</b>：<code>glm-4.7-flash / 4.5-flash</code> 永久免费、不扣费；限制：高峰时段偶发并发/频率限流（429），触发时会自动毫秒切到下一家。</div>
+                  <div style="margin-top: 4px;"><b>2. 魔搭 ModelScope（MODELSCOPE_API_KEY）</b>：<code>Qwen3.8-Flash-Next</code> 等免费池，约 <b>2,000 次/天</b>、实测 ~1.1 秒极快；限制：按自然日计次，超额自动切换其他通道。</div>
+                  <div style="margin-top: 4px;"><b>3. 腾讯 TokenHub 新加坡（HUNYUAN_API_KEY）</b>：<code>hy4-flash</code> 新人免费体验包 <b>100 万 Tokens（有效期至 2027-12-31）</b>；限制：不开「按量后付费」用完即停绝不扣钱；Key 限新加坡地域（不可跨区）；需留意控制台 Key 自身的「每日 Tokens 限额」避免设太低（如 10K 仅够点 4~6 次）。</div>
+                  <div style="margin-top: 4px;"><b>4. Cloudflare Workers AI（原生绑定 AI）</b>：<code>gemma-4 / glm-4.7-flash</code> <b>每天 10,000 Neurons 免费</b>（UTC 00:00 重置），零数据留存最私密；限制：大批量跑完每日免费池后当天暂停，次日恢复。</div>
+                  <div style="margin-top: 4px;"><b>5. Google AI Studio（GEMINI_API_KEY）</b>：6 款 Gemini/Gemma 免费模型池（各算独立日配额）+ <b>Gemini 3.8 自然中文朗读</b>（6 种男女声线，单次上限 480 字，本机缓存 25 条不重复扣额）；限制：免费层请求受 RPM/RPD 限流，且 Google 免费层数据可能用于模型改进（切勿在书摘里写密码/银行卡等绝密信息）；务必使用未绑卡的免费项目 Key。</div>
+                  <div style="margin-top: 5px; padding-top: 5px; border-top: 1px dashed #cbd5e1; color: #334155;">
+                    <b>🛡️ 通用保护红线</b>：服务端每日总软上限 <b>500 次</b>（可配 <code>AI_DAILY_LIMIT</code>，UTC 00:00 重置）；单模型超时 <b>12~15 秒</b>、单次总请求 <b>28 秒</b> 熔断防卡死；口令连续输错 8 次自动锁定 IP 15 分钟；本机口令绝不进备份文件。
+                  </div>
+                </div>
+              </details>
             </div>
           </details>
         </div>

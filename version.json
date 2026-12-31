@@ -1,5 +1,5 @@
 {
   "version": "v2.4.0",
-  "build": "20261231-r23",
-  "summary": "v2.4.0-r23 腾讯通道从已停服的旧混元接口升级为腾讯云 TokenHub 新加坡节点（https://tokenhub-intl.tencentmaas.com/v1 + hy4-flash 免费体验包），同步更新交互配置脚本与使用手册，彻底解决旧混元接口报 Incorrect API key 的问题"
+  "build": "20261231-r24",
+  "summary": "v2.4.0-r24 在「设置 → 偏好工具 → 私人云端 AI」新增可折叠的 5 大云端免费 AI 额度限制与防坑说明，同步在 Git 仓库沉淀《AI_ENDPOINTS_MAINTENANCE.md》全站 AI 接口与控制台维护手册（零明文密钥）并在 AGENTS.md 建立入口索引"
 }
