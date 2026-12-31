@@ -1,5 +1,5 @@
 {
   "version": "v2.4.0",
-  "build": "20261231-r18",
-  "summary": "v2.4.0-r18 全面代码体检并修复 8 处 P0/P1/P2 Bug：修复 scoreNotesForZettelDraft TDZ ReferenceError 崩溃、修复 TTS 中文 noteId 编码不匹配导致喇叭不变态、移除 setTimeout 恢复手机同步手势激活、扩大喇叭触控热区至 42px 并隔绝双击误弹编辑、折叠安卓同音色伪语音下拉项、修复阅读随记加入时间排序与打标计数同步、支持随记分页加载与滑屏自动停播、修复朗读统计双重计数"
+  "build": "20261231-r19",
+  "summary": "v2.4.0-r19 接入双云端自然中文朗读引擎（Cloudflare MeloTTS + Google AI Studio Gemini 3.8 Flash TTS 四种人声），设置页支持「本地离线 / CF MeloTTS / Gemini 3.8」自由试听切换，内置 25 条本机 LRU 音频缓存、手机同步音频手势解锁、倍速全引擎联动与异常自动降级本地"
 }

@@ -1230,6 +1230,7 @@
 
   function refreshAllCloudAiSurfaces() {
     refreshCloudAiSettingsUI();
+    if (typeof refreshTtsSettingsUI === "function") refreshTtsSettingsUI();
     renderCloudAiEditorBar();
     renderCloudAiRecBar();
     renderCloudAiAttachBar();

@@ -727,8 +727,25 @@
 
         <div id="ttsSettingsSection" class="settings-section">
           <div class="between" style="gap: 8px; margin-bottom: 6px;">
-            <div class="settings-section-title" style="margin: 0;">🔊 本地书摘语音朗读（离线可用）</div>
+            <div class="settings-section-title" style="margin: 0;">🔊 书摘语音朗读</div>
             <button type="button" id="ttsPreviewBtn" class="ghost" style="padding: 3px 9px; font-size: 11.5px;" onclick="previewTtsVoice()">▶ 试听一句</button>
+          </div>
+          <div id="ttsEngineRow" class="hidden" style="margin-bottom: 7px;">
+            <label class="field-label" style="font-size: 11.5px; margin-bottom: 3px;">朗读引擎（可随时试听对比切换）</label>
+            <select id="ttsEngineSelect" onchange="setTtsEngine(this.value)" style="width: 100%; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff;">
+              <option value="local">📱 本地离线朗读（0 延迟 · 断网可用）</option>
+              <option value="cf_melotts">☁️ Cloudflare MeloTTS（免费池 · 约 9 小时/天）</option>
+              <option value="gemini_tts">✨ Gemini 3.8 自然人声（免费 Key · 4 种声线）</option>
+            </select>
+          </div>
+          <div id="ttsGeminiVoiceWrap" class="hidden" style="margin-bottom: 7px;">
+            <label class="field-label" style="font-size: 11.5px; margin-bottom: 3px;">Gemini 3.8 中文人声风格</label>
+            <select id="ttsGeminiVoiceSelect" onchange="setTtsGeminiVoice(this.value)" style="width: 100%; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff;">
+              <option value="Kore">🎙️ Kore · 温和知性女声（推荐）</option>
+              <option value="Puck">🎙️ Puck · 清亮自然男声</option>
+              <option value="Aoede">🎙️ Aoede · 沉稳舒缓女声</option>
+              <option value="Charon">🎙️ Charon · 低沉磁性男声</option>
+            </select>
           </div>
           <div class="between" style="gap: 8px; margin-bottom: 6px;">
             <span style="font-size: 12px; color: #334155;">朗读语速：<b id="ttsRateValue" style="color: #4f46e5;">1.0x</b></span>
@@ -739,8 +756,8 @@
             </div>
           </div>
           <input type="range" id="ttsRateRange" min="0.7" max="1.8" step="0.1" value="1.0" oninput="setTtsRate(this.value)" style="width: 100%; accent-color: #4f46e5; margin-bottom: 8px;" />
-          <div style="margin-bottom: 7px;">
-            <label class="field-label" style="font-size: 11.5px; margin-bottom: 3px;">中文朗读声线（自动优先高质量语音包）</label>
+          <div id="ttsLocalVoiceWrap" style="margin-bottom: 7px;">
+            <label class="field-label" style="font-size: 11.5px; margin-bottom: 3px;">本地中文声线（自动优先高质量语音包）</label>
             <select id="ttsVoiceSelect" onchange="setTtsVoice(this.value)" style="width: 100%; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff;"></select>
           </div>
           <label class="row" style="gap: 7px; cursor: pointer; font-size: 12px; color: #334155;">

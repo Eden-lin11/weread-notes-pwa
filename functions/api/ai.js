@@ -488,6 +488,193 @@ function sanitizeBatchResult(task, parsed, ctx) {
 }
 
 // ==================== 主入口 ====================
+// ==================== 3. 私人云端自然中文朗读（Cloudflare MeloTTS + Gemini 3.8 Flash TTS） ====================
+const GEMINI_TTS_MODEL = "gemini-3.8-flash-tts";
+const GEMINI_TTS_VOICES = new Set(["Kore", "Puck", "Aoede", "Charon"]);
+
+function uint8ToBase64(bytes) {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function base64ToUint8(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+// 若模型返回无文件头的 raw PCM (L16)，封装标准 44 字节 RIFF WAV 头保证全端 <audio> 可播
+function wrapPcmAsWavBase64(pcmBase64, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
+  const pcm = base64ToUint8(pcmBase64);
+  const byteRate = sampleRate * channels * (bitsPerSample / 8);
+  const blockAlign = channels * (bitsPerSample / 8);
+  const wav = new Uint8Array(44 + pcm.length);
+  const dv = new DataView(wav.buffer);
+  const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) wav[off + i] = s.charCodeAt(i); };
+  writeStr(0, "RIFF");
+  dv.setUint32(4, 36 + pcm.length, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  dv.setUint32(16, 16, true);
+  dv.setUint16(20, 1, true);
+  dv.setUint16(22, channels, true);
+  dv.setUint32(24, sampleRate, true);
+  dv.setUint32(28, byteRate, true);
+  dv.setUint16(32, blockAlign, true);
+  dv.setUint16(34, bitsPerSample, true);
+  writeStr(36, "data");
+  dv.setUint32(40, pcm.length, true);
+  wav.set(pcm, 44);
+  return uint8ToBase64(wav);
+}
+
+async function runCloudflareMeloTts(env, text) {
+  let timer = null;
+  const out = await Promise.race([
+    env.AI.run("@cf/myshell-ai/melotts", { prompt: text, lang: "zh" }),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Cloudflare MeloTTS 超时（16s）")), 16000);
+    })
+  ]).finally(() => { if (timer) clearTimeout(timer); });
+  if (out && typeof out === "object" && typeof out.audio === "string" && out.audio.length > 32) {
+    return { mimeType: "audio/mpeg", audioBase64: out.audio, model: "@cf/myshell-ai/melotts" };
+  }
+  let bytes = null;
+  if (out instanceof Uint8Array) bytes = out;
+  else if (out instanceof ArrayBuffer) bytes = new Uint8Array(out);
+  else if (out && typeof out.arrayBuffer === "function") bytes = new Uint8Array(await out.arrayBuffer());
+  else if (out && typeof out.getReader === "function") {
+    bytes = new Uint8Array(await new Response(out).arrayBuffer());
+  }
+  if (bytes && bytes.length > 64) {
+    return { mimeType: "audio/mpeg", audioBase64: uint8ToBase64(bytes), model: "@cf/myshell-ai/melotts" };
+  }
+  throw new Error("Cloudflare MeloTTS 未返回有效音频数据");
+}
+
+function extractAudioFromGeminiInteraction(data) {
+  if (data?.output_audio?.data) {
+    return { data: data.output_audio.data, mimeType: data.output_audio.mime_type || "audio/wav" };
+  }
+  const blocks = [];
+  if (Array.isArray(data?.outputs)) blocks.push(...data.outputs);
+  if (Array.isArray(data?.steps)) {
+    for (const st of data.steps) {
+      if (Array.isArray(st?.content)) blocks.push(...st.content);
+    }
+  }
+  for (let i = blocks.length - 1; i >= 0; i--) {
+    const b = blocks[i];
+    if (b && b.type === "audio" && typeof b.data === "string" && b.data.length > 32) {
+      return { data: b.data, mimeType: b.mime_type || b.mimeType || "audio/wav" };
+    }
+  }
+  return null;
+}
+
+async function runGeminiFlashTts(env, text, voiceName = "Kore") {
+  const apiKey = String(env.GEMINI_API_KEY || "").trim();
+  const voice = GEMINI_TTS_VOICES.has(voiceName) ? voiceName : "Kore";
+  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey
+    },
+    body: JSON.stringify({
+      model: GEMINI_TTS_MODEL,
+      input: [{
+        type: "user_input",
+        content: [{
+          type: "text",
+          text,
+          annotations: [{
+            type: "speech_metadata",
+            style: "natural, clear Mandarin Chinese reading"
+          }]
+        }]
+      }],
+      response_format: { type: "audio" },
+      generation_config: {
+        speech_config: [{ voice }]
+      }
+    }),
+    signal: AbortSignal.timeout(20000)
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Gemini TTS HTTP ${res.status}: ${errText.slice(0, 160)}`);
+  }
+  const data = await res.json();
+  const audio = extractAudioFromGeminiInteraction(data);
+  if (!audio) {
+    throw new Error("Gemini TTS 未返回有效音频片段");
+  }
+  let mimeType = String(audio.mimeType || "audio/wav").toLowerCase();
+  let audioBase64 = audio.data;
+  if (mimeType.includes("pcm") || mimeType.includes("l16")) {
+    const rateMatch = mimeType.match(/rate=(\d+)/);
+    const rate = rateMatch ? Number(rateMatch[1]) : 24000;
+    audioBase64 = wrapPcmAsWavBase64(audioBase64, rate, 1, 16);
+    mimeType = "audio/wav";
+  } else if (mimeType === "audio/x-wav") {
+    mimeType = "audio/wav";
+  }
+  return { mimeType, audioBase64, model: `${GEMINI_TTS_MODEL} (${voice})` };
+}
+
+async function handleTtsAction({ env, body, cfReady, geminiReady, usedToday, dailyLimit, kv, usageKey }) {
+  const engine = String(body?.engine || "cf_melotts").trim();
+  const voice = String(body?.voice || "Kore").trim();
+  const text = trimStr(String(body?.text || "").replace(/\s+/g, " "), 480);
+  if (!text) return jsonRes({ ok: false, error: "朗读文本为空" }, 400);
+  if (usedToday >= dailyLimit) {
+    return jsonRes({ ok: false, code: "DAILY_LIMIT", error: `今日云端 AI 软上限已达 ${dailyLimit} 次` }, 429);
+  }
+  const startedAt = Date.now();
+  try {
+    let result;
+    if (engine === "gemini_tts") {
+      if (!geminiReady) return jsonRes({ ok: false, code: "NO_ENGINE", error: "服务端未配置 GEMINI_API_KEY" }, 503);
+      result = await runGeminiFlashTts(env, text, voice);
+    } else if (engine === "cf_melotts") {
+      if (!cfReady) return jsonRes({ ok: false, code: "NO_ENGINE", error: "服务端未绑定 Cloudflare Workers AI" }, 503);
+      result = await runCloudflareMeloTts(env, text);
+    } else {
+      return jsonRes({ ok: false, error: `不支持的语音引擎：${engine}` }, 400);
+    }
+
+    const nextUsed = usedToday + 1;
+    if (kv) {
+      try { await kv.put(usageKey, String(nextUsed), { expirationTtl: 48 * 60 * 60 }); } catch {}
+    }
+    return jsonRes({
+      ok: true,
+      action: "tts",
+      engine,
+      model: result.model,
+      mimeType: result.mimeType,
+      audioBase64: result.audioBase64,
+      elapsedMs: Date.now() - startedAt,
+      usedToday: nextUsed,
+      dailyLimit
+    }, 200);
+  } catch (err) {
+    return jsonRes({
+      ok: false,
+      code: "TTS_FAILED",
+      engine,
+      error: `云端语音合成失败：${err && err.message ? err.message : "未知错误"}`
+    }, 502);
+  }
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
 
@@ -582,6 +769,10 @@ export async function onRequest(context) {
         ? `验证通过 · 已就绪：${engines.join(" + ")}（今日已用 ${usedToday}/${dailyLimit} 次）`
         : "口令验证通过，但尚未绑定 Workers AI 也未配置 GEMINI_API_KEY"
     }, 200);
+  }
+
+  if (action === "tts") {
+    return handleTtsAction({ env, body, cfReady, geminiReady, usedToday, dailyLimit, kv, usageKey });
   }
 
   if (action !== "match" && action !== "batch") {
