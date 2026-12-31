@@ -2,7 +2,21 @@
 
 > 说明：自 `v2.4.0` 起，每次迭代除记录功能更新明细外，还会同步沉淀本轮讨论达成的**核心架构与产品共识**，便于跨设备或在虚拟机中继续与 AI 协作时快速对齐上下文、减少重复沟通。
 
-## v2.4.0（2026-12-31 · 分支 `feat/v2.4` · build `20261231-r15`）
+## v2.4.0（2026-12-31 · 分支 `feat/v2.4` · build `20261231-r16`）
+
+### 🧩 r16 离线批处理协议 v2 瘦身 + Diff 精简补丁 + 100% 通用零依赖辅助脚本（2026-12-31）
+> 基于外部 AI 处理 5,957 条真实书摘的实战复盘落地：
+> - **导出包升级为 `weread-ai-pending-export/v2`（大幅减重 + 增量不断链）**：
+>   - 改为紧凑单行 JSON（省去 ~20%~25% 纯空白）；省略空 `thought`/`extra`/空数组与 `false` 布尔键（改为紧凑 `needs` 数组）；
+>   - 消除 `pendingZettels` 与 `allZettelsCatalog` 正文 100% 重复（改为全量 `allZettelsCatalog` + 极简 `pendingZettelTasks`），并清洗历史混在 `zettel.links` 里的旧书摘 ID 统一归入 `sourceNoteIds`；
+>   - 新增 `allNotesIndex` 轻量元组 `[id, book, aiDomains, aiKeywords]` 收录全库其余已完成有效书摘，彻底解决后续增量导出时无法跨全库做异书 `aiRelatedNoteIds` 互链与 ID 校验的缺口。
+> - **补丁导入升级为 Diff 精简模式（兼容老补丁，体积从 ~1.71 MB 压至 ~0.5 MB）**：
+>   - 顶层 `generatedAt` 统一兜底时间戳，新增顶层 `checkedNoteIds` / `checkedZettelIds`（无强命中且未改字段的书摘不再写空对象与逐条重复时间戳）；
+>   - 新增可选 `replaceDomains` / `replaceKeywords` 开关，归一化收拢历史杂乱领域词时直接替换脏词而非越拼越多；修正未改标签/隐形词时误刷 `aiTaggedAt` 的问题；
+>   - 坚持通用原则：不在前端写死固定领域枚举，仅清洗控制字符/乱码与超长脏词并动态引导复用当前书库高频词。
+> - **新增 100% 书库通用零依赖辅助脚本（`scripts/offline-ai-batch-helper.mjs`）**：
+>   - 严格零个人书库数据、零硬编码书名/词表，纯 Node.js 原生运行（内置与 App 字节一致的 UTF-16 `aiMetaHash`，彻底避免 Python 代理对/Emoji 哈希误差）；
+>   - 提供 `inspect` / `prepare`（0 Token 通用加权 TF-IDF 稀疏相似度自动算跨书 `aiRelatedNoteIds` + 预筛少量候选切出极小 `llm-tasks.json`）/ `build-patch` / `validate` 四步流水线，并已同步写入 App 内置「📋 复制离线 AI Prompt」。
 
 ### 🔊 r15 阅读随记独立列表 + 本地中文书摘朗读 + 实时链接提速 & A+B 离线预制连接闭环（2026-12-31）
 > 本轮共识与交付：

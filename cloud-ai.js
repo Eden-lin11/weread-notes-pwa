@@ -350,100 +350,143 @@
     const allNotes = Array.isArray(typeof notes !== "undefined" ? notes : null) ? notes : [];
     const edits = typeof noteEdits !== "undefined" && noteEdits ? noteEdits : {};
     const allZettels = Array.isArray(typeof zettelCards !== "undefined" ? zettelCards : null) ? zettelCards : [];
-    const allBooks = Array.isArray(typeof books !== "undefined" ? books : null) ? books : [];
+    const zettelIdSet = new Set(allZettels.map((z) => z && z.id).filter(Boolean));
+    const noteIdSet = new Set(allNotes.map((n) => n && n.id).filter(Boolean));
 
-    // 精准囊括所有「未标记阅读随记」且缺用途标签 OR 缺隐形词 OR 缺预制连接标记（含已打标但未预制连接）的书摘
+    const cleanTerms = (arr, maxLen = 12) => {
+      if (!Array.isArray(arr)) return [];
+      const out = [];
+      const seen = new Set();
+      for (const raw of arr) {
+        const s = String(raw || "").replace(/[\u0000-\u001F\u007F\uFFFD]/g, "").trim();
+        if (!s || s.length > maxLen) continue;
+        const low = s.toLowerCase();
+        if (seen.has(low)) continue;
+        seen.add(low);
+        out.push(s);
+      }
+      return out;
+    };
+
+    // 精准囊括所有「未标记阅读随记」且缺用途标签 OR 缺隐形词 OR 缺预制连接标记的书摘；
+    // 省略空字符串/空数组/false 标志，大幅降低体积与外部 AI 上下文消耗；
+    // 已完成项以极简元组 [id, book, domains, keywords] 收入 allNotesIndex，供增量导出时跨全库做异书关联与 ID 校验
     const pendingNotes = [];
+    const allNotesIndex = [];
     allNotes.forEach((n) => {
       if (!n || !n.id) return;
       if (typeof isNoteMuted === "function" && isNoteMuted(n.id)) return;
       const e = edits[n.id] || {};
-      const hasTags = Array.isArray(e.tags) && e.tags.length > 0;
-      const hasHidden = (Array.isArray(e.aiDomains) && e.aiDomains.length > 0) || (Array.isArray(e.aiKeywords) && e.aiKeywords.length > 0);
+      const tags = Array.isArray(e.tags) ? e.tags.filter(Boolean) : [];
+      const domains = cleanTerms(e.aiDomains, 12);
+      const keywords = cleanTerms(e.aiKeywords, 16);
+      const hasTags = tags.length > 0;
+      const hasHidden = domains.length > 0 || keywords.length > 0;
       const hasLinks = Boolean(e.aiLinksCheckedAt);
       const needTag = !hasTags && !e.aiTaggedAt;
       const needHidden = !hasHidden && !e.aiTaggedAt;
       const needLinks = !hasLinks;
-      if (!needTag && !needHidden && !needLinks) return;
-      pendingNotes.push({
+      if (!needTag && !needHidden && !needLinks) {
+        // 紧凑元组：[id, book, aiDomains, aiKeywords]
+        allNotesIndex.push([n.id, n.book || "", domains, keywords]);
+        return;
+      }
+      const needs = [];
+      if (needTag) needs.push("tag");
+      if (needHidden) needs.push("hidden");
+      if (needLinks) needs.push("links");
+      const item = {
         id: n.id,
         book: n.book || "",
         quote: String(n.quote || "").slice(0, 360),
-        thought: String(n.thought || "").slice(0, 220),
-        extra: String(e.extra || "").slice(0, 180),
-        tags: Array.isArray(e.tags) ? e.tags : [],
-        aiDomains: Array.isArray(e.aiDomains) ? e.aiDomains : [],
-        aiKeywords: Array.isArray(e.aiKeywords) ? e.aiKeywords : [],
-        needTag,
-        needHidden,
-        needLinks
-      });
+        needs
+      };
+      const thought = String(n.thought || "").trim().slice(0, 220);
+      const extra = String(e.extra || "").trim().slice(0, 180);
+      if (thought) item.thought = thought;
+      if (extra) item.extra = extra;
+      if (tags.length) item.tags = tags;
+      if (domains.length) item.aiDomains = domains;
+      if (keywords.length) item.aiKeywords = keywords;
+      pendingNotes.push(item);
     });
 
-    const pendingZettels = [];
+    // 消除 pendingZettels 与 allZettelsCatalog 的正文重复：全量卡只放一份，待处理项仅列 id 与 needs
+    const pendingZettelTasks = [];
     const allZettelsCatalog = [];
     allZettels.forEach((z) => {
       if (!z || !z.id) return;
-      allZettelsCatalog.push({
+      const rawLinks = Array.isArray(z.links) ? z.links : [];
+      const rawSrcNotes = Array.isArray(z.sourceNoteIds) ? z.sourceNoteIds : [];
+      // 清洗历史混在 links 里的旧书摘 ID，统一归到 sourceNoteIds，避免外部脚本判重踩坑
+      const zettelLinks = [];
+      const mergedSrcNotes = new Set(rawSrcNotes.filter((id) => noteIdSet.has(id)));
+      rawLinks.forEach((id) => {
+        if (zettelIdSet.has(id) && id !== z.id) {
+          if (!zettelLinks.includes(id)) zettelLinks.push(id);
+        } else if (noteIdSet.has(id)) {
+          mergedSrcNotes.add(id);
+        }
+      });
+
+      const entry = {
         id: z.id,
         code: z.code || "",
         cardKind: z.cardKind === "concept" ? "concept" : "insight",
-        title: String(z.title || "").slice(0, 90),
-        body: String(z.body || "").slice(0, 260),
-        sourceBook: z.sourceBook || "",
-        tags: Array.isArray(z.tags) ? z.tags : [],
-        sourceNoteIds: Array.isArray(z.sourceNoteIds) ? z.sourceNoteIds : [],
-        links: Array.isArray(z.links) ? z.links : [],
-        aiDomains: Array.isArray(z.aiDomains) ? z.aiDomains : [],
-        aiKeywords: Array.isArray(z.aiKeywords) ? z.aiKeywords : []
-      });
+        title: String(z.title || ""),
+        body: String(z.body || "")
+      };
+      if (z.sourceBook) entry.sourceBook = z.sourceBook;
+      if (Array.isArray(z.tags) && z.tags.length) entry.tags = z.tags;
+      if (mergedSrcNotes.size) entry.sourceNoteIds = Array.from(mergedSrcNotes);
+      if (zettelLinks.length) entry.links = zettelLinks;
+      const zDomains = cleanTerms(z.aiDomains, 12);
+      const zKeywords = cleanTerms(z.aiKeywords, 16);
+      if (zDomains.length) entry.aiDomains = zDomains;
+      if (zKeywords.length) entry.aiKeywords = zKeywords;
+      allZettelsCatalog.push(entry);
 
       const hasTags = Array.isArray(z.tags) && z.tags.length > 0;
-      const hasHidden = (Array.isArray(z.aiDomains) && z.aiDomains.length > 0) || (Array.isArray(z.aiKeywords) && z.aiKeywords.length > 0);
+      const hasHidden = zDomains.length > 0 || zKeywords.length > 0;
       const hashSame = z.aiMetaHash === getZettelMetaHash(z);
       const needMeta = !(hashSame && hasHidden && hasTags);
       const needKind = !z.aiKindChecked;
       const needLinks = !z.aiLinksCheckedAt;
       if (needMeta || needKind || needLinks) {
-        pendingZettels.push({
-          id: z.id,
-          code: z.code || "",
-          cardKind: z.cardKind === "concept" ? "concept" : "insight",
-          title: z.title || "",
-          body: z.body || "",
-          tags: Array.isArray(z.tags) ? z.tags : [],
-          sourceNoteIds: Array.isArray(z.sourceNoteIds) ? z.sourceNoteIds : [],
-          links: Array.isArray(z.links) ? z.links : [],
-          needMeta,
-          needKind,
-          needLinks
-        });
+        const needs = [];
+        if (needMeta) needs.push("meta");
+        if (needKind) needs.push("kind");
+        if (needLinks) needs.push("links");
+        pendingZettelTasks.push({ id: z.id, needs });
       }
     });
 
     const q = getPendingBatchQueues();
-    const pendingBooks = q.pendingBooks.map((bk) => ({
-      title: bk.title,
-      author: bk.author || "",
-      category: bk.category || "",
-      aiSummary: bk.aiSummary || ""
-    }));
+    const pendingBooks = q.pendingBooks.map((bk) => {
+      const o = { title: bk.title };
+      if (bk.author) o.author = bk.author;
+      if (bk.category) o.category = bk.category;
+      if (bk.aiSummary) o.aiSummary = bk.aiSummary;
+      return o;
+    });
     const pendingDigests = q.pendingDigests.map((bk) => {
       const bNotes = q.notesByBook.get(bk.title) || [];
       const ranked = [...bNotes].sort((a, c) => ((c.thought ? 2 : 0) - (a.thought ? 2 : 0)) || ((c.quote?.length || 0) - (a.quote?.length || 0)));
       return {
         title: bk.title,
-        author: bk.author || "",
+        ...(bk.author ? { author: bk.author } : {}),
         totalValidNotes: bNotes.length,
-        highlights: ranked.slice(0, 32).map((n) => ({
-          quote: String(n.quote || "").slice(0, 160),
-          thought: String(n.thought || "").slice(0, 100)
-        }))
+        highlights: ranked.slice(0, 32).map((n) => {
+          const h = { quote: String(n.quote || "").slice(0, 160) };
+          const th = String(n.thought || "").trim().slice(0, 100);
+          if (th) h.thought = th;
+          return h;
+        })
       };
     });
 
     return {
-      schema: "weread-ai-pending-export/v1",
+      schema: "weread-ai-pending-export/v2",
       exportedAt: new Date().toISOString(),
       allowedPurposeTags: typeof getVisiblePurposeTags === "function"
         ? getVisiblePurposeTags().map((t) => t.name).filter(Boolean)
@@ -452,14 +495,16 @@
       existingDomains: collectExistingDomains(),
       counts: {
         pendingNotes: pendingNotes.length,
-        pendingZettels: pendingZettels.length,
+        allNotesIndex: allNotesIndex.length,
+        pendingZettels: pendingZettelTasks.length,
         allZettelsCatalog: allZettelsCatalog.length,
         pendingBooks: pendingBooks.length,
         pendingDigests: pendingDigests.length
       },
       allZettelsCatalog,
+      pendingZettelTasks,
       pendingNotes,
-      pendingZettels,
+      allNotesIndex,
       pendingBooks,
       pendingDigests
     };
@@ -477,63 +522,63 @@
   function buildOfflineAiBatchPromptText() {
     const off = getOfflinePendingStats();
     return [
-      "# 微信读书 & 卢曼卡片盒（v2.4.0）离线批量精标 + A/B 预制连接执行指令",
+      "# 微信读书 & 卢曼卡片盒（v2.4.0）离线批量精标 + A/B 预制连接执行指令（Diff 精简协议）",
       "",
-      `我会向你提供由 App 导出的精简待处理数据包 \`weread-ai-pending-*.json\`（当前包含约 ${off.pendingNotes} 条未标「阅读随记」的待处理书摘、${off.pendingZettels} 张待处理永久卡、${off.pendingBooks} 项待补全/脉络摘要书目，已包含“已打用途标签但未预制连接”的书摘）。`,
-      "请你编写本地分批处理脚本（或并发子任务分片处理，严禁单次硬塞全部文本导致截断，也严禁偷懒用简单正则冒充语义标注），产出一个精简增量补丁文件 **`weread-ai-patch.json`** 让我直接一键导回 App。",
+      `我会提供由 App 导出的精简待处理包 \`weread-ai-pending-*.json\`（schema \`weread-ai-pending-export/v2\`，当前待处理：${off.pendingNotes} 条未标「阅读随记」书摘、${off.pendingZettels} 张永久卡、${off.pendingBooks} 项书目；\`allNotesIndex\` 为全库其余有效书摘的轻量元组 \`[id, book, domains, keywords]\`，供增量跨书互链与 ID 校验）。`,
+      "请产出 **紧凑单行 JSON** 补丁文件 **`weread-ai-patch.json`**（严禁加 2 空格缩进），让我一键导回 App。",
       "",
-      "## 一、输出补丁精确 Schema（必须 100% 严格遵循）",
+      "## 一、推荐执行流（省 80%+ Token，零重复写脚手架）",
+      "若当前环境可访问本项目仓库，**优先直接运行仓库自带的通用零依赖 Node 脚本** `scripts/offline-ai-batch-helper.mjs`：",
+      "1. `node scripts/offline-ai-batch-helper.mjs inspect weread-ai-pending-*.json`（快速探明缺失分布与脏词频次）",
+      "2. `node scripts/offline-ai-batch-helper.mjs prepare weread-ai-pending-*.json --out ./work`（0 Token 自动完成 TF-IDF 跨书 `aiRelatedNoteIds`、书摘挂靠候选初筛、永久卡候选与 UTF-16 `aiMetaHash` 计算，生成精简 `llm-tasks.json`）",
+      "3. 你仅对 `work/llm-tasks.json` 中的少量语义判断项做精审并写入 `work/llm-results.json`（禁止把全量 pending 原文直接灌进上下文）",
+      "4. `node scripts/offline-ai-batch-helper.mjs build-patch weread-ai-pending-*.json --auto ./work/auto-links.json --llm ./work/llm-results.json --out weread-ai-patch.json`",
+      "5. `node scripts/offline-ai-batch-helper.mjs validate weread-ai-pending-*.json weread-ai-patch.json`",
+      "",
+      "## 二、输出补丁 Diff 精简 Schema（`weread-ai-enrichment-patch/v1`，严禁输出未变字段与空数组）",
       "```json",
       "{",
       '  "schema": "weread-ai-enrichment-patch/v1",',
-      '  "generatedAt": "2026-12-31 07:30:00",',
+      '  "generatedAt": "2026-12-31 08:30:00",',
+      '  "markLinksChecked": true,',
+      '  "replaceDomains": false,',
+      '  "checkedNoteIds": ["已查预制连接、无强命中且无其他字段改动的书摘id"],',
       '  "notePatches": {',
-      '    "<noteId>": {',
-      '      "tag": "仅当原 needTag=true 时填，严格取自 allowedPurposeTags 之一",',
-      '      "aiDomains": ["学科/领域1", "主题2"],',
-      '      "aiKeywords": ["隐性概念词1", "底层模型词2"],',
-      '      "aiAttachHints": [{"id": "已有永久卡id", "rel": "EVIDENCE|CRITIQUE|SPARK", "reason": "15~24字中文理由", "score": 88}],',
-      '      "aiRelatedNoteIds": ["跨书强相关书摘id1", "id2"],',
-      '      "aiTaggedAt": "2026-12-31 07:30:00",',
-      '      "aiLinksCheckedAt": "2026-12-31 07:30:00"',
+      '    "<有实际新增/改动字段的noteId>": {',
+      '      "tag": "仅当原 needs 含 tag 时才填，取自 allowedPurposeTags",',
+      '      "aiDomains": ["仅变动或新增时输出，≤2~3个规范中文领域词"],',
+      '      "aiKeywords": ["仅变动或新增时输出，≤3~4个隐性概念词"],',
+      '      "aiAttachHints": [{"id": "永久卡id", "rel": "EVIDENCE|CRITIQUE|SPARK", "reason": "15~24字中文理由", "score": 88}],',
+      '      "aiRelatedNoteIds": ["跨书强相关书摘id1", "id2"]',
       "    }",
       "  },",
       '  "zettelPatches": {',
       '    "<zettelId>": {',
-      '      "tags": ["仅当原 tags 为空时补齐 1~3 个主题词，优先复用 existingTopicTags"],',
-      '      "cardKind": "insight|concept（仅当 needKind=true 时输出）",',
+      '      "tags": ["仅原 tags 为空时补 1~3 个主题词，优先复用 existingTopicTags"],',
+      '      "cardKind": "insight|concept（仅 needs 含 kind 时输出）",',
       '      "aiKindChecked": true,',
-      '      "aiDomains": ["学科领域1", "领域2"],',
-      '      "aiKeywords": ["跨学科模型词1", "概念词2"],',
-      '      "aiMetaHash": "严格按下方 FNV-1a 算法计算的哈希",',
-      '      "aiLinkHints": [{"id": "另一张永久卡id", "dir": "N|S|W|E", "reason": "15~24字中文理由", "score": 90}],',
-      '      "aiLinksCheckedAt": "2026-12-31 07:30:00"',
+      '      "aiDomains": ["领域1", "领域2"],',
+      '      "aiKeywords": ["模型词1", "概念词2"],',
+      '      "aiMetaHash": "必须按 UTF-16 码元计算（JS charCodeAt / Python utf-16-le）",',
+      '      "aiLinkHints": [{"id": "另一张永久卡id", "dir": "N|S|W|E", "reason": "15~24字中文理由", "score": 90}]',
       "    }",
       "  },",
       '  "bookPatches": {',
       '    "<bookTitle>": {',
       '      "category": "学科分类（缺时补）",',
       '      "aiSummary": "24~46字一句话核心主旨（缺时补）",',
-      '      "aiDigest": {',
-      '        "summary": "120~180字紧扣读者实际划线与想法的专属阅读脉络",',
-      '        "topics": ["可提炼永久卡议题1", "议题2", "议题3"],',
-      '        "domains": ["领域1", "领域2"],',
-      '        "noteCount": 32,',
-      '        "updatedAt": "2026-12-31 07:30:00"',
-      "      }",
+      '      "aiDigest": {"summary": "120~180字阅读脉络", "topics": ["议题1","议题2"], "domains": ["领域1"], "noteCount": 32}',
       "    }",
       "  }",
       "}",
       "```",
       "",
-      "## 二、关键约束（确保导入零丢失、空间不爆炸、以后只做增量）",
-      "1. **绝不覆盖手动数据**：如果 `pendingNotes` 某条 `needTag === false`（已有标签），不要覆盖它的 `tag`，只补齐 `aiDomains / aiKeywords / aiAttachHints / aiRelatedNoteIds` 并打上 `aiLinksCheckedAt`。",
-      "2. **严格控体积防撑爆 5MB localStorage**：",
-      "   - `aiAttachHints`：每条书摘仅在真正强契合 `allZettelsCatalog` 里某张已有永久卡（score ≥ 72）时才填 **最多 2 条**，无强契合返回 `[]`；",
-      "   - `aiRelatedNoteIds`（B 方案）：每条有效书摘仅存 **最多 2 个**跨书强相关书摘 ID（只存 ID 字符串不存长理由，且目标 ID 必须真实存在、非自身、最好不同书，提炼永久卡时会自动传递置顶）；",
-      "   - `aiLinkHints`（A 方案）：每张永久卡从 `allZettelsCatalog` 中挑出未链接的 **最多 3 张**强关联卡（`dir`: `N`=⬆️溯源 / `S`=⬇️延伸 / `W`=⬅️类比 / `E`=➡️碰撞）；",
-      "   - 所有处理完的书摘必须写 `aiLinksCheckedAt`，所有永久卡必须写 `aiLinksCheckedAt` 与精确 `aiMetaHash`。",
-      "3. **永久卡 `aiMetaHash` 精确算法（必须与 App 字节一致）**：",
+      "## 三、强约束与防踩坑清单",
+      "1. **Diff 控体积**：`generatedAt` 写在顶层即可，**不要在每条书摘里重复写 `aiLinksCheckedAt` / `aiTaggedAt`**；无强命中且未改字段的书摘直接放进 `checkedNoteIds`；未变动的 `aiDomains` / `aiKeywords` 以及空的 `aiAttachHints` / `aiRelatedNoteIds` 一律省略。",
+      "2. **归一化去脏词**：若你对全库散落的 `aiDomains` 做了归一化收拢，把顶层 `replaceDomains` 设为 `true`（仅对输出了 `aiDomains` 的条目做替换，未输出的不动），并优先复用当前输入包 `existingDomains` 高频词，收敛在约 30~50 个规范词内（不写死跨书库硬枚举）。",
+      "3. **绝不覆盖人工字段**：`needs` 不含 `tag` 的书摘禁止输出 `tag`；永久卡 `title` 可能为空，匹配与哈希计算均需兼容空标题。",
+      "4. **链接上限与防幻觉**：`aiAttachHints`（score ≥ 72，最多 2 条）、`aiRelatedNoteIds`（跨书非自身，可指向 `pendingNotes` 或 `allNotesIndex`，最多 2 个 ID）、`aiLinkHints`（未在 `links` 中的其他永久卡，最多 3 条，`reason` 15~24 字）。",
+      "5. **UTF-16 `aiMetaHash` 精确算法（Python 务必用 `utf-16-le` 读 uint16，勿直接用 `ord/len`）**：",
       "```js",
       "function computeZettelMetaHash(title, body) {",
       "  const s = `${title || ''}|${body || ''}`;",
@@ -541,9 +586,7 @@
       "  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }",
       "  return (h >>> 0).toString(36) + '_' + s.length;",
       "}",
-      "```",
-      "4. **隐形领域词收敛**：`aiDomains` 全库尽量收敛在 30~50 个规范中文领域词内（优先复用 `existingDomains`），以便跨书精准聚合。",
-      "5. **交付前必须跑校验脚本**：验证 JSON 合法、所有引用 ID 真实存在无幻觉、`aiLinkHints <= 3`、`aiAttachHints <= 2`、`aiRelatedNoteIds <= 2`、`aiMetaHash` 100% 匹配，并向我汇报各类标注与预制连接的数量统计。"
+      "```"
     ].join("\n");
   }
 
@@ -562,7 +605,7 @@
         document.execCommand("copy");
         ta.remove();
       }
-      if (typeof showToast === "function") showToast("📋 已复制离线 AI 批处理 Prompt（含 A+B 预制连接规范），可配合导出数据直接发给 AI");
+      if (typeof showToast === "function") showToast("📋 已复制离线 AI 批处理 Prompt（Diff 精简协议 + 通用脚本流）");
     } catch {
       if (typeof showToast === "function") showToast("复制失败，请检查剪贴板权限");
     }
@@ -578,7 +621,8 @@
     const d = new Date();
     const pad = (n) => String(n).padStart(2, "0");
     const fname = `weread-ai-pending-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
-    const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: "application/json;charset=utf-8" });
+    // 紧凑单行序列化，省去 ~20%~25% 纯空白体积
+    const blob = new Blob([JSON.stringify(pkg)], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -588,53 +632,77 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
     if (typeof showToast === "function") {
-      showToast(`📦 已导出未处理数据：${pkg.counts.pendingNotes} 书摘 · ${pkg.counts.pendingZettels} 永久卡 · ${pkg.counts.pendingBooks + pkg.counts.pendingDigests} 书目`);
+      showToast(`📦 已导出紧凑待处理包：${pkg.counts.pendingNotes} 书摘（含 ${pkg.counts.allNotesIndex} 条全库索引）· ${pkg.counts.pendingZettels} 永久卡 · ${pkg.counts.pendingBooks + pkg.counts.pendingDigests} 书目`);
     }
   }
 
-  async function importOfflineAiPatchFile(event) {
-    const file = event?.target?.files?.[0];
-    if (event?.target) event.target.value = "";
-    if (!file) return;
-    let data = null;
-    try {
-      data = JSON.parse(await file.text());
-    } catch {
-      if (typeof showToast === "function") showToast("❌ 文件不是合法的 JSON");
-      return;
-    }
-    // 兼容直接导入完整备份文件（自动转交原有备份导入弹窗）
-    if (data && data.app === "weread-notes-backup" && typeof restoreJsonBackupWithConfirm === "function") {
-      restoreJsonBackupWithConfirm(data, file.name);
-      return;
-    }
+  function applyOfflineAiPatchObject(data) {
     if (!data || data.schema !== "weread-ai-enrichment-patch/v1") {
-      if (typeof showToast === "function") showToast("❌ 文件格式不匹配：请导入离线 AI 生成的 weread-ai-patch.json（schema: weread-ai-enrichment-patch/v1）");
-      return;
+      return { ok: false, error: "文件格式不匹配：请导入离线 AI 生成的 weread-ai-patch.json（schema: weread-ai-enrichment-patch/v1）" };
     }
 
     const stamp = data.generatedAt || (typeof nowStamp === "function" ? nowStamp() : new Date().toISOString());
+    const markLinksChecked = data.markLinksChecked !== false;
+    const globalReplaceDomains = Boolean(data.replaceDomains);
+    const globalReplaceKeywords = Boolean(data.replaceKeywords);
     const validNoteIds = new Set((notes || []).map((n) => n.id));
     const validZettelIds = new Set((zettelCards || []).map((z) => z.id));
+
+    const cleanPatchTerms = (arr, maxCount, maxLen = 12) => {
+      if (!Array.isArray(arr)) return [];
+      const out = [];
+      const seen = new Set();
+      for (const raw of arr) {
+        const s = String(raw || "").replace(/[\u0000-\u001F\u007F\uFFFD]/g, "").trim();
+        if (!s || s.length > maxLen) continue;
+        const low = s.toLowerCase();
+        if (seen.has(low)) continue;
+        seen.add(low);
+        out.push(s);
+        if (out.length >= maxCount) break;
+      }
+      return out;
+    };
+    const sameStrArr = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
+
     let nCount = 0;
+    let checkedOnlyCount = 0;
     let zCount = 0;
     let bCount = 0;
+    const touchedNoteIds = new Set();
 
-    // 1. 合并书摘补丁（绝不覆盖手写可见标签）
+    // 1. 合并书摘 Diff 补丁（绝不覆盖手写可见标签，支持 replaceDomains 清脏词）
     const notePatches = (data.notePatches && typeof data.notePatches === "object") ? data.notePatches : {};
     Object.keys(notePatches).forEach((nid) => {
       if (!validNoteIds.has(nid)) return;
       const p = notePatches[nid];
       if (!p || typeof p !== "object") return;
       const cur = noteEdits[nid] || { tags: [], extra: "" };
+      let tagOrHiddenChanged = false;
+
       if ((!Array.isArray(cur.tags) || cur.tags.length === 0) && p.tag && typeof p.tag === "string") {
         cur.tags = [p.tag.trim()];
         cur.aiTaggedAuto = true;
+        tagOrHiddenChanged = true;
       }
-      if (Array.isArray(p.aiDomains) && p.aiDomains.length) cur.aiDomains = mergeUniqueTerms(cur.aiDomains, p.aiDomains, 5);
-      if (Array.isArray(p.aiKeywords) && p.aiKeywords.length) cur.aiKeywords = mergeUniqueTerms(cur.aiKeywords, p.aiKeywords, 6);
+      if (Array.isArray(p.aiDomains) && p.aiDomains.length) {
+        const cleaned = cleanPatchTerms(p.aiDomains, 5, 12);
+        const nextDomains = (p.replaceDomains || globalReplaceDomains)
+          ? cleaned
+          : mergeUniqueTerms(cur.aiDomains, cleaned, 5);
+        if (!sameStrArr(cur.aiDomains || [], nextDomains)) tagOrHiddenChanged = true;
+        cur.aiDomains = nextDomains;
+      }
+      if (Array.isArray(p.aiKeywords) && p.aiKeywords.length) {
+        const cleaned = cleanPatchTerms(p.aiKeywords, 6, 16);
+        const nextKeywords = (p.replaceKeywords || globalReplaceKeywords)
+          ? cleaned
+          : mergeUniqueTerms(cur.aiKeywords, cleaned, 6);
+        if (!sameStrArr(cur.aiKeywords || [], nextKeywords)) tagOrHiddenChanged = true;
+        cur.aiKeywords = nextKeywords;
+      }
       if (Array.isArray(p.aiAttachHints)) {
-        cur.aiAttachHints = p.aiAttachHints
+        const hints = p.aiAttachHints
           .filter((h) => h && validZettelIds.has(h.id))
           .slice(0, 2)
           .map((h) => ({
@@ -643,21 +711,47 @@
             reason: String(h.reason || "").trim().slice(0, 36),
             score: Math.max(50, Math.min(99, Math.round(Number(h.score) || 80)))
           }));
+        if (hints.length) cur.aiAttachHints = hints;
+        else if (cur.aiAttachHints) delete cur.aiAttachHints;
       }
       if (Array.isArray(p.aiRelatedNoteIds)) {
-        cur.aiRelatedNoteIds = [...new Set(p.aiRelatedNoteIds.filter((rid) => rid && rid !== nid && validNoteIds.has(rid)))].slice(0, 2);
+        const rels = [...new Set(p.aiRelatedNoteIds.filter((rid) => rid && rid !== nid && validNoteIds.has(rid)))].slice(0, 2);
+        if (rels.length) cur.aiRelatedNoteIds = rels;
+        else if (cur.aiRelatedNoteIds) delete cur.aiRelatedNoteIds;
       }
-      if (p.aiTaggedAt || p.tag || p.aiDomains || p.aiKeywords) cur.aiTaggedAt = p.aiTaggedAt || stamp;
-      if (p.aiLinksCheckedAt || Array.isArray(p.aiAttachHints) || Array.isArray(p.aiRelatedNoteIds)) cur.aiLinksCheckedAt = p.aiLinksCheckedAt || stamp;
+      if (p.aiTaggedAt || tagOrHiddenChanged) cur.aiTaggedAt = p.aiTaggedAt || stamp;
+      if (p.aiLinksCheckedAt || markLinksChecked || Array.isArray(p.aiAttachHints) || Array.isArray(p.aiRelatedNoteIds)) {
+        cur.aiLinksCheckedAt = p.aiLinksCheckedAt || stamp;
+      }
       noteEdits[nid] = cur;
+      touchedNoteIds.add(nid);
       nCount++;
     });
 
+    // 1b. 顶层 checkedNoteIds：无强命中且无其他字段变更的书摘，一键打上 aiLinksCheckedAt（省掉空对象）
+    if (Array.isArray(data.checkedNoteIds)) {
+      data.checkedNoteIds.forEach((nid) => {
+        if (!validNoteIds.has(nid) || touchedNoteIds.has(nid)) return;
+        const cur = noteEdits[nid] || { tags: [], extra: "" };
+        cur.aiLinksCheckedAt = stamp;
+        noteEdits[nid] = cur;
+        touchedNoteIds.add(nid);
+        checkedOnlyCount++;
+      });
+    }
+
     // 2. 合并永久卡补丁
     const zettelPatches = (data.zettelPatches && typeof data.zettelPatches === "object") ? data.zettelPatches : {};
+    const checkedZettelSet = new Set(Array.isArray(data.checkedZettelIds) ? data.checkedZettelIds : []);
     (zettelCards || []).forEach((z) => {
       const p = zettelPatches[z.id];
-      if (!p || typeof p !== "object") return;
+      if (!p || typeof p !== "object") {
+        if (checkedZettelSet.has(z.id)) {
+          z.aiLinksCheckedAt = stamp;
+          zCount++;
+        }
+        return;
+      }
       if ((!Array.isArray(z.tags) || z.tags.length === 0) && Array.isArray(p.tags) && p.tags.length) {
         z.tags = parseTagListInput(p.tags.join(","), 3);
       }
@@ -665,8 +759,14 @@
         z.cardKind = p.cardKind;
       }
       if (p.aiKindChecked) z.aiKindChecked = true;
-      if (Array.isArray(p.aiDomains) && p.aiDomains.length) z.aiDomains = mergeUniqueTerms(z.aiDomains, p.aiDomains, 6);
-      if (Array.isArray(p.aiKeywords) && p.aiKeywords.length) z.aiKeywords = mergeUniqueTerms(z.aiKeywords, p.aiKeywords, 10);
+      if (Array.isArray(p.aiDomains) && p.aiDomains.length) {
+        const cleaned = cleanPatchTerms(p.aiDomains, 6, 12);
+        z.aiDomains = (p.replaceDomains || globalReplaceDomains) ? cleaned : mergeUniqueTerms(z.aiDomains, cleaned, 6);
+      }
+      if (Array.isArray(p.aiKeywords) && p.aiKeywords.length) {
+        const cleaned = cleanPatchTerms(p.aiKeywords, 10, 16);
+        z.aiKeywords = (p.replaceKeywords || globalReplaceKeywords) ? cleaned : mergeUniqueTerms(z.aiKeywords, cleaned, 10);
+      }
       if (Array.isArray(p.aiLinkHints)) {
         z.aiLinkHints = p.aiLinkHints
           .filter((h) => h && h.id !== z.id && validZettelIds.has(h.id))
@@ -679,7 +779,9 @@
           }));
       }
       z.aiMetaHash = p.aiMetaHash || getZettelMetaHash(z);
-      if (p.aiLinksCheckedAt || Array.isArray(p.aiLinkHints)) z.aiLinksCheckedAt = p.aiLinksCheckedAt || stamp;
+      if (p.aiLinksCheckedAt || markLinksChecked || Array.isArray(p.aiLinkHints)) {
+        z.aiLinksCheckedAt = p.aiLinksCheckedAt || stamp;
+      }
       z.updatedAt = stamp;
       zCount++;
     });
@@ -704,13 +806,39 @@
       bCount++;
     });
 
+    return { ok: true, nCount, checkedOnlyCount, zCount, bCount };
+  }
+
+  async function importOfflineAiPatchFile(event) {
+    const file = event?.target?.files?.[0];
+    if (event?.target) event.target.value = "";
+    if (!file) return;
+    let data = null;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      if (typeof showToast === "function") showToast("❌ 文件不是合法的 JSON");
+      return;
+    }
+    // 兼容直接导入完整备份文件（自动转交原有备份导入弹窗）
+    if (data && data.app === "weread-notes-backup" && typeof restoreJsonBackupWithConfirm === "function") {
+      restoreJsonBackupWithConfirm(data, file.name);
+      return;
+    }
+    const res = applyOfflineAiPatchObject(data);
+    if (!res.ok) {
+      if (typeof showToast === "function") showToast(`❌ ${res.error}`);
+      return;
+    }
+
     if (typeof saveAll === "function") saveAll();
     if (typeof refreshAllCardViews === "function") refreshAllCardViews();
     if (typeof renderReviewPoolKpi === "function") renderReviewPoolKpi();
     if (typeof renderShelf === "function") renderShelf();
     renderBatchWorkbench();
     if (typeof showToast === "function") {
-      showToast(`✅ 已无损合入离线 AI 补丁：${nCount} 条书摘 · ${zCount} 张永久卡 · ${bCount} 本书`, 4200);
+      const checkedHint = res.checkedOnlyCount ? `（另标已查 ${res.checkedOnlyCount} 条）` : "";
+      showToast(`✅ 已无损合入离线 AI 补丁：${res.nCount} 条书摘${checkedHint} · ${res.zCount} 张永久卡 · ${res.bCount} 本书`, 4500);
     }
   }
 
@@ -1763,6 +1891,7 @@
   window.undoLastBatchTagNotes = undoLastBatchTagNotes;
   window.copyOfflineAiBatchPrompt = copyOfflineAiBatchPrompt;
   window.exportPendingDataForOfflineAi = exportPendingDataForOfflineAi;
+  window.applyOfflineAiPatchObject = applyOfflineAiPatchObject;
   window.importOfflineAiPatchFile = importOfflineAiPatchFile;
   window.getOfflinePendingPackage = getOfflinePendingPackage;
   window.saveAndTestCloudAiKey = saveAndTestCloudAiKey;
