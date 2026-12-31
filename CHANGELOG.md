@@ -2,7 +2,18 @@
 
 > 说明：自 `v2.4.0` 起，每次迭代除记录功能更新明细外，还会同步沉淀本轮讨论达成的**核心架构与产品共识**，便于跨设备或在虚拟机中继续与 AI 协作时快速对齐上下文、减少重复沟通。
 
-## v2.4.0（2026-12-31 · 分支 `feat/v2.4` · build `20261231-r17`）
+## v2.4.0（2026-12-31 · 分支 `feat/v2.4` · build `20261231-r18`）
+
+### 🛠️ r18 全量代码审计修复 8 处 P0/P1/P2 真机与逻辑 Bug（2026-12-31）
+> 对 `r15~r17` 全部改动逐行体检并一次性修复：
+> - **【P0 修复】永久卡推荐书摘 TDZ 崩溃（`app.js`）**：修正 `scoreNotesForZettelDraft()` 中 `prelinkedNoteIdSet` 在 `const excluded` 声明前引用导致带 `aiRelatedNoteIds` 的卡片抛出 `ReferenceError` 的严重 Bug。
+> - **【P0 修复】手机端 TTS 喇叭“点不动 / 点了没反应 / 按钮不变停止态”（`tts-reader.js` + `styles.css`）**：
+>   - 彻底移除 `setTimeout(..., 35)`，在用户点击同步调用栈内直接触发 `speechSynthesis.speak()`，修复安卓 Chrome / iOS Safari 丢失 User Activation 导致静默拒播的问题，并加卡死兜底复位；
+>   - 修复 `syncSpeakButtonStates` 用未编码 `_activeNoteId` 比对 URL 编码后的 `data-tts-note-id` 导致含中文书名的 `noteId` 永远不匹配、喇叭按钮永远不变蓝/不变 `⏹` 的 Bug；
+>   - 将 `.note-tts-btn` 物理热区从 `26px` 扩大至视觉 `30px` + `42×42px` 隐形热区，并加 `ondblclick`/`ontouchstart` 冒泡隔绝，防止连点两下误弹笔记编辑器；
+>   - 自动折叠安卓系统暴露的多个同引擎地区伪语音（如 `zh / zh__#Hans / zh_CN_#Hans / zh__#Hant`），并明确提示系统/Edge 换音色路径；试听按钮支持切换「⏹ 停止试听」。
+> - **【P1 修复】阅读随记排序/计数 & 统计双重计数**：修复「🏷️ 加入随记时间」误排 `note.updatedAt` 而非 `noteEdits.updatedAt` 的错位；`toggleCardTag` 标入随记后即时刷新顶栏随记计数与看板；移除 `usage-telemetry.js` 对 `toggleSpeakNote` 的重复点击拦截，根治朗读统计双倍计数。
+> - **【P2 优化】滑屏自动停播 + 随记分页加载 + 窄屏胶囊防挤换行**：手势左右滑切回顾卡片时立即停止朗读；阅读随记列表由硬截断 300 条升级为首屏 80 条 +「展开更多（+120）」分页；窄屏 3 模式胶囊支持横向滚动不折行。
 
 ### 🧭 r17 书目/章节防误判 + 36 词通用学科底座 + 自动分片 shards & 事后一键同义归一（2026-12-31）
 > 基于首次 7,573 条全量打标复盘落地：

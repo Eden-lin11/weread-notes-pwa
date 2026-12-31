@@ -1,5 +1,5 @@
 // ==================== 本地中文书摘朗读模块（Web Speech API · 零费用离线可用） ====================
-// 自动优选高品质中文语音包（微软晓晓/云希 Natural、苹果 Tingting、Google 普通话等），支持语速、声线与朗读范围配置。
+// 同步手势触发（防移动端失活）、正确解码中文 noteId、自动折叠安卓同引擎重复 Locale 伪选项，支持语速/声线/试听停止。
 (function initNoteTtsModule() {
   const PREFS_KEY = "wr_tts_prefs_v1";
   const DEFAULT_PREFS = {
@@ -11,7 +11,7 @@
   let _prefs = loadPrefs();
   let _activeNoteId = "";
   let _activeUtter = null;
-  let _speakTimer = null;
+  let _watchdogTimer = null;
 
   function loadPrefs() {
     try {
@@ -45,7 +45,7 @@
     const low = name.toLowerCase();
     let score = 0;
 
-    if (lang.startsWith("zh-cn") || lang === "zh_cn" || lang === "zh-hans") score += 40;
+    if (/^zh[-_]cn/.test(lang) || lang === "zh-hans" || lang === "zh__#hans") score += 40;
     else if (lang.startsWith("zh")) score += 24;
     else if (/chinese|中文|普通话|mandarin|xiaoxiao|yunxi|tingting/i.test(name)) score += 20;
     else return -1;
@@ -57,21 +57,48 @@
     else if (/google\s*普通话|google\s*中文|google.*chinese/i.test(low)) score += 22;
     else if (/huihui|yaoyao|kangkang/i.test(low)) score += 12;
 
-    if (/cantonese|粤语|hk|yue|taiwan|tw/i.test(low) && !lang.startsWith("zh-cn")) score -= 6;
+    if (/cantonese|粤语|hk|yue|taiwan|tw|hant/i.test(low + " " + lang) && !/^zh[-_]cn/.test(lang)) score -= 6;
     if (v.localService) score += 2;
     return score;
+  }
+
+  // 判断是否为安卓系统暴露的“通用地区伪语音”（如 中文 (zh) / 中文 (zh__#Hans) / 中文 中国 (zh_CN_#Hans) 底层指向同一音色）
+  function isGenericAndroidLocaleVoice(v) {
+    const name = String(v.name || "").trim();
+    const lang = String(v.lang || "").trim();
+    return /^(中文|chinese)(\s*[（(]?(中国|大陆|台湾|香港|简体|繁体|china|taiwan|hong\s*kong)?[）)]?)?$/i.test(name)
+      || /#han[st]/i.test(lang);
   }
 
   function getSortedChineseVoices() {
     if (!isTtsSupported()) return [];
     let all = [];
     try { all = window.speechSynthesis.getVoices() || []; } catch { all = []; }
-    const zh = all
+    return all
       .map((v) => ({ v, score: scoreChineseVoice(v) }))
       .filter((x) => x.score >= 0)
       .sort((a, b) => b.score - a.score)
       .map((x) => x.v);
-    return zh;
+  }
+
+  // 折叠安卓同引擎不同 Locale 的重复选项，避免摆出 4 个听起来完全一样的声音误导用户
+  function getDistinctChineseVoices() {
+    const zh = getSortedChineseVoices();
+    if (!zh.length) return { voices: [], collapsedGenericCount: 0 };
+    const distinct = [];
+    let hasGenericCn = false;
+    let collapsedGenericCount = 0;
+    for (const v of zh) {
+      if (isGenericAndroidLocaleVoice(v)) {
+        if (hasGenericCn) {
+          collapsedGenericCount++;
+          continue;
+        }
+        hasGenericCn = true;
+      }
+      distinct.push(v);
+    }
+    return { voices: distinct, collapsedGenericCount };
   }
 
   function pickBestVoice() {
@@ -84,20 +111,32 @@
     return zh[0];
   }
 
+  function decodeBtnNoteId(raw) {
+    try { return decodeURIComponent(raw || ""); } catch { return String(raw || ""); }
+  }
+
   function syncSpeakButtonStates() {
-    document.querySelectorAll(".note-tts-btn[data-tts-note-id]").forEach((btn) => {
-      const speaking = Boolean(_activeNoteId && btn.dataset.ttsNoteId === _activeNoteId);
-      btn.classList.toggle("is-speaking", speaking);
-      btn.textContent = speaking ? "⏹" : "🔊";
-      btn.title = speaking ? "点击停止朗读" : "朗读这条书摘";
-      btn.setAttribute("aria-label", speaking ? "停止朗读" : "朗读这条书摘");
-      btn.setAttribute("aria-pressed", speaking ? "true" : "false");
-    });
+    if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") {
+      document.querySelectorAll(".note-tts-btn[data-tts-note-id]").forEach((btn) => {
+        const btnNoteId = decodeBtnNoteId(btn.dataset.ttsNoteId);
+        const speaking = Boolean(_activeNoteId && btnNoteId === _activeNoteId);
+        btn.classList.toggle("is-speaking", speaking);
+        btn.textContent = speaking ? "⏹" : "🔊";
+        btn.title = speaking ? "点击停止朗读" : "朗读这条书摘";
+        btn.setAttribute("aria-label", speaking ? "停止朗读" : "朗读这条书摘");
+        btn.setAttribute("aria-pressed", speaking ? "true" : "false");
+      });
+    }
+    const prevBtn = typeof document !== "undefined" ? document.getElementById("ttsPreviewBtn") : null;
+    if (prevBtn) {
+      const previewing = _activeNoteId === "__preview__";
+      prevBtn.textContent = previewing ? "⏹ 停止试听" : "▶ 试听一句";
+    }
   }
 
   function stopNoteTts() {
-    clearTimeout(_speakTimer);
-    _speakTimer = null;
+    clearTimeout(_watchdogTimer);
+    _watchdogTimer = null;
     _activeNoteId = "";
     _activeUtter = null;
     if (isTtsSupported()) {
@@ -117,57 +156,77 @@
       return;
     }
 
-    clearTimeout(_speakTimer);
-    try { window.speechSynthesis.cancel(); } catch {}
-    _activeNoteId = noteId;
-    syncSpeakButtonStates();
+    clearTimeout(_watchdogTimer);
+    _watchdogTimer = null;
 
-    // 稍微错开 cancel 与 speak，避免手机 Safari/安卓 Chrome 偶发吞音
-    _speakTimer = setTimeout(() => {
-      try {
-        const utter = new SpeechSynthesisUtterance(clean);
-        const voice = pickBestVoice();
-        if (voice) {
-          utter.voice = voice;
-          utter.lang = voice.lang || "zh-CN";
-        } else {
-          utter.lang = "zh-CN";
-        }
-        utter.rate = _prefs.rate || 1.0;
-        utter.pitch = 1.0;
+    // 关键：在用户点击同步调用栈内直接触发 speak（绝不用 setTimeout，否则手机 Chrome/Safari 会丢失 User Activation 静默点不动）
+    try {
+      const synth = window.speechSynthesis;
+      if (synth.speaking || synth.pending) synth.cancel();
+      if (synth.paused && typeof synth.resume === "function") synth.resume();
 
-        utter.onend = () => {
-          if (_activeUtter === utter) {
-            _activeNoteId = "";
-            _activeUtter = null;
-            syncSpeakButtonStates();
-          }
-        };
-        utter.onerror = (ev) => {
-          if (_activeUtter === utter) {
-            _activeNoteId = "";
-            _activeUtter = null;
-            syncSpeakButtonStates();
-            if (ev && ev.error && ev.error !== "interrupted" && ev.error !== "canceled") {
-              if (typeof showToast === "function") showToast(`朗读受限（${ev.error}），请检查系统媒体音量或语音引擎`);
-            }
-          }
-        };
-
-        _activeUtter = utter;
-        window.speechSynthesis.speak(utter);
-      } catch (err) {
-        _activeNoteId = "";
-        _activeUtter = null;
-        syncSpeakButtonStates();
-        if (typeof showToast === "function") showToast("启动本地朗读失败，请检查设备语音设置");
+      const utter = new SpeechSynthesisUtterance(clean);
+      const voice = pickBestVoice();
+      if (voice) {
+        utter.voice = voice;
+        utter.lang = voice.lang || "zh-CN";
+      } else {
+        utter.lang = "zh-CN";
       }
-    }, 35);
+      utter.rate = _prefs.rate || 1.0;
+      utter.pitch = 1.0;
+
+      let started = false;
+      utter.onstart = () => {
+        started = true;
+      };
+      utter.onend = () => {
+        if (_activeUtter === utter) {
+          clearTimeout(_watchdogTimer);
+          _watchdogTimer = null;
+          _activeNoteId = "";
+          _activeUtter = null;
+          syncSpeakButtonStates();
+        }
+      };
+      utter.onerror = (ev) => {
+        if (_activeUtter === utter) {
+          clearTimeout(_watchdogTimer);
+          _watchdogTimer = null;
+          _activeNoteId = "";
+          _activeUtter = null;
+          syncSpeakButtonStates();
+          if (ev && ev.error && ev.error !== "interrupted" && ev.error !== "canceled") {
+            if (typeof showToast === "function") showToast(`朗读受限（${ev.error}），请检查系统媒体音量或语音引擎`);
+          }
+        }
+      };
+
+      _activeNoteId = noteId;
+      _activeUtter = utter;
+      syncSpeakButtonStates();
+      synth.speak(utter);
+
+      // 防部分安卓设备无 onend 回调导致按钮永久卡死在 ⏹（按字数估时兜底自动复位）
+      const estMs = Math.max(12000, Math.min(90000, Math.round((clean.length / (3.2 * (utter.rate || 1))) * 1000) + 6000));
+      _watchdogTimer = setTimeout(() => {
+        if (_activeUtter === utter && !synth.speaking && !synth.pending) {
+          _activeNoteId = "";
+          _activeUtter = null;
+          syncSpeakButtonStates();
+        }
+      }, started ? estMs : Math.min(estMs, 25000));
+    } catch (err) {
+      _activeNoteId = "";
+      _activeUtter = null;
+      syncSpeakButtonStates();
+      if (typeof showToast === "function") showToast("启动本地朗读失败，请检查设备语音设置");
+    }
   }
 
   function toggleSpeakNote(encodedNoteId, ev) {
     if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
-    const noteId = decodeURIComponent(encodedNoteId || "");
+    const noteId = decodeBtnNoteId(encodedNoteId);
     if (!noteId) return;
     if (_activeNoteId && _activeNoteId === noteId) {
       stopNoteTts();
@@ -186,7 +245,7 @@
   function renderNoteTtsButtonHtml(noteId) {
     const enc = typeof escAttr === "function" ? escAttr(noteId) : encodeURIComponent(String(noteId || ""));
     const speaking = Boolean(_activeNoteId && _activeNoteId === noteId);
-    return `<button type="button" class="note-tts-btn ${speaking ? "is-speaking" : ""}" data-tts-note-id="${enc}" onclick="toggleSpeakNote('${enc}', event)" title="${speaking ? "点击停止朗读" : "朗读这条书摘"}" aria-label="${speaking ? "停止朗读" : "朗读这条书摘"}" aria-pressed="${speaking ? "true" : "false"}">${speaking ? "⏹" : "🔊"}</button>`;
+    return `<button type="button" class="note-tts-btn ${speaking ? "is-speaking" : ""}" data-tts-note-id="${enc}" onclick="toggleSpeakNote('${enc}', event)" ondblclick="event.stopPropagation()" ontouchstart="event.stopPropagation()" title="${speaking ? "点击停止朗读" : "朗读这条书摘"}" aria-label="${speaking ? "停止朗读" : "朗读这条书摘"}" aria-pressed="${speaking ? "true" : "false"}">${speaking ? "⏹" : "🔊"}</button>`;
   }
 
   // ==================== 设置页控制 ====================
@@ -202,30 +261,35 @@
     if (thoughtChk) thoughtChk.checked = Boolean(_prefs.includeThought);
 
     if (voiceSel) {
-      const zhVoices = getSortedChineseVoices();
+      const { voices: distinctVoices, collapsedGenericCount } = getDistinctChineseVoices();
       const esc = (s) => (typeof escapeHtml === "function" ? escapeHtml(s) : String(s || ""));
-      const best = zhVoices[0];
+      const best = distinctVoices[0];
       const opts = [
         `<option value="">✨ 自动优选最佳中文声音${best ? `（${esc(best.name.slice(0, 26))}）` : ""}</option>`,
-        ...zhVoices.map((v) => {
+        ...distinctVoices.map((v) => {
           const tag = /natural|neural|online/i.test(v.name) ? " · 高自然度" : "";
-          const label = `${v.name}${tag} (${v.lang || "zh"})`;
+          const label = isGenericAndroidLocaleVoice(v)
+            ? `系统默认中文引擎 (${v.lang || "zh-CN"})`
+            : `${v.name}${tag} (${v.lang || "zh"})`;
           return `<option value="${esc(v.voiceURI)}">${esc(label)}</option>`;
         })
       ];
       voiceSel.innerHTML = opts.join("");
-      voiceSel.value = _prefs.voiceURI || "";
+      const stillValid = distinctVoices.some((v) => v.voiceURI === _prefs.voiceURI);
+      voiceSel.value = stillValid ? _prefs.voiceURI : "";
 
       if (hintEl) {
         if (!isTtsSupported()) {
           hintEl.textContent = "当前浏览器不支持系统朗读（Web Speech API）。";
-        } else if (zhVoices.length <= 1) {
-          hintEl.textContent = "当前设备仅暴露 1 个系统默认中文语音；如需更自然的声线，可在手机「系统设置 → 无障碍 / 文字转语音」切换系统语音包。";
+        } else if (distinctVoices.length <= 1) {
+          const extra = collapsedGenericCount > 0 ? `（已自动合并 ${collapsedGenericCount} 个底层同音色的地区变体）` : "";
+          hintEl.textContent = `当前安卓/浏览器仅向网页开放 1 个系统默认中文音色${extra}。想换更自然的声音：可在手机「系统设置 → 无障碍 / 文字转语音」切换系统语音包，或用手机 Edge 浏览器打开（自带微软晓晓/云希免费自然声线）。`;
         } else {
-          hintEl.textContent = `已检测到 ${zhVoices.length} 个中文语音，已按清晰度自动排序（默认仅读划线原文）。`;
+          hintEl.textContent = `已检测到 ${distinctVoices.length} 个不同中文声线，已按清晰度自动排序（默认仅读划线原文）。`;
         }
       }
     }
+    syncSpeakButtonStates();
   }
 
   function setTtsRate(val) {
@@ -247,6 +311,10 @@
   }
 
   function previewTtsVoice() {
+    if (_activeNoteId === "__preview__") {
+      stopNoteTts();
+      return;
+    }
     speakRawText("读书不是为了记住所有句子，而是让好想法在脑海里长出新的连接。", "__preview__");
   }
 

@@ -1,5 +1,5 @@
 {
   "version": "v2.4.0",
-  "build": "20261231-r17",
-  "summary": "v2.4.0-r17 新增导出与在线打标 bookMeta/chapter 上下文防短划线误判、统一 36 词通用标准一级学科底座（零个人书库数据）+ 通用脚本 prepare 自动按高价值排序切分 shards/ 与 build-patch --domain-map 事后一键同义归一（同时严格保留阅读随记导入时的隐形词不清空）"
+  "build": "20261231-r18",
+  "summary": "v2.4.0-r18 全面代码体检并修复 8 处 P0/P1/P2 Bug：修复 scoreNotesForZettelDraft TDZ ReferenceError 崩溃、修复 TTS 中文 noteId 编码不匹配导致喇叭不变态、移除 setTimeout 恢复手机同步手势激活、扩大喇叭触控热区至 42px 并隔绝双击误弹编辑、折叠安卓同音色伪语音下拉项、修复阅读随记加入时间排序与打标计数同步、支持随记分页加载与滑屏自动停播、修复朗读统计双重计数"
 }

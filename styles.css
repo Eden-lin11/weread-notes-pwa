@@ -10071,29 +10071,37 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   position: relative;
 }
 .quote-box.has-tts {
-  padding-right: 36px;
-  padding-bottom: 24px;
+  padding-right: 40px;
+  padding-bottom: 26px;
 }
 .note-tts-btn {
   position: absolute;
   right: 6px;
   bottom: 5px;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   padding: 0 !important;
   min-height: 0 !important;
   border-radius: 999px;
   border: 1px solid #dbeafe;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.95);
   color: #2563eb;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-  z-index: 2;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  z-index: 3;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 手机端扩展至 42x42px 隐形触控热区，杜绝拇指点偏或误触卡片 */
+.note-tts-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
 }
 .note-tts-btn:hover {
   background: #eff6ff;
@@ -10108,6 +10116,21 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
 @keyframes ttsPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
   50% { box-shadow: 0 0 0 5px rgba(37, 99, 235, 0); }
+}
+@media (max-width: 520px) {
+  .review-mode-pills {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex-wrap: nowrap;
+  }
+  .review-mode-pills::-webkit-scrollbar {
+    display: none;
+  }
+  .review-mode-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
 }
 .muted-note-card {
   background: #ffffff;

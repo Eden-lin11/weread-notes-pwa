@@ -826,7 +826,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261231-r17";
+const APP_BUILD = "20261231-r18";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -4107,6 +4107,8 @@ function toggleCardTag(idx, encodedTag) {
   noteEdits[note.id] = edit;
   saveNoteEditsOnly();
   if (pos === -1) recordHabitAction("note", note.id);
+  if (typeof updateMutedCountBadge === "function") updateMutedCountBadge();
+  if (typeof renderReviewPoolKpi === "function") renderReviewPoolKpi();
   renderWeeklyPipeline();
   renderCarousel();
   const msgEl = document.getElementById(`saveMsg-${idx}`);
@@ -4215,6 +4217,7 @@ function onCarouselScroll() {
   if (hasClones) {
     const realIdx = rawIdx === 0 ? len - 1 : (rawIdx === len + 1 ? 0 : rawIdx - 1);
     if (realIdx !== currentSlideIdx && realIdx >= 0 && realIdx < len) {
+      if (typeof stopNoteTts === "function") stopNoteTts();
       currentSlideIdx = realIdx;
       updateSlideIndicator();
     }
@@ -7633,6 +7636,9 @@ function scoreNotesForZettelDraft() {
     mergeHiddenAiTerms(parseHiddenAiTerms(document.getElementById("zettelAiKeywordsInput")?.value || "", 12), srcHiddenForNotes.keywords, 14)
       .map((x) => x.toLowerCase())
   );
+  const excluded = new Set([...(draftZettelLinks || []), ...(draftZettelSourceNoteIds || [])]);
+  if (draftZettelSourceNoteId) excluded.add(draftZettelSourceNoteId);
+
   // B 方案传递：把来源书摘预制的跨书关联书摘 ID 聚合进推荐加权集合（0ms 瞬时置顶）
   const prelinkedNoteIdSet = new Set();
   (draftZettelSourceNoteIds || []).forEach((sid) => {
@@ -7641,9 +7647,6 @@ function scoreNotesForZettelDraft() {
       sne.aiRelatedNoteIds.forEach((rid) => { if (rid && !excluded.has(rid)) prelinkedNoteIdSet.add(rid); });
     }
   });
-
-  const excluded = new Set([...(draftZettelLinks || []), ...(draftZettelSourceNoteIds || [])]);
-  if (draftZettelSourceNoteId) excluded.add(draftZettelSourceNoteId);
 
   // 收集上下文涉及的所有书名与作者（不仅限于《》内，包含来源书目、父卡书目、溯源书摘书名）
   const mentionedBooks = new Set();
@@ -14170,12 +14173,13 @@ let currentReviewMode = "digest"; // 'digest' | 'zettel' | 'muted'
 let currentRevisitZettelId = "";
 let mutedNotesSortField = "createdAt"; // 'createdAt' | 'updatedAt' | 'book' | 'thought' | 'length'
 let mutedNotesSortDesc = true;
+let mutedNotesRenderLimit = 80;
 
 function updateMutedCountBadge() {
   const badge = document.getElementById("reviewMutedCountBadge");
   if (!badge) return;
   const cnt = (notes || []).filter((n) => isNoteMuted(n.id)).length;
-  badge.textContent = cnt > 0 ? ` (${cnt})` : "";
+  badge.textContent = cnt > 0 ? ` ${cnt}` : "";
 }
 
 function setMutedNotesSort(field) {
@@ -14185,12 +14189,19 @@ function setMutedNotesSort(field) {
     mutedNotesSortField = field;
     mutedNotesSortDesc = field !== "book";
   }
+  mutedNotesRenderLimit = 80;
   renderMutedNotesList();
 }
 
 function toggleMutedNotesSortDir() {
   mutedNotesSortDesc = !mutedNotesSortDesc;
+  mutedNotesRenderLimit = 80;
   renderMutedNotesList();
+}
+
+function loadMoreMutedNotes() {
+  mutedNotesRenderLimit += 120;
+  renderMutedNotesList(true);
 }
 
 function unmuteNoteFromList(encodedId) {
@@ -14202,13 +14213,14 @@ function unmuteNoteFromList(encodedId) {
   ne.updatedAt = nowStamp();
   saveNoteEditsOnly();
   updateMutedCountBadge();
-  renderMutedNotesList();
+  renderMutedNotesList(true);
   if (typeof renderReviewPoolKpi === "function") renderReviewPoolKpi();
   if (typeof renderWeeklyPipeline === "function") renderWeeklyPipeline();
   showToast("♻️ 已移出阅读随记，重新回到随机回顾池");
 }
 
-function renderMutedNotesList() {
+function renderMutedNotesList(keepLimit = false) {
+  if (!keepLimit) mutedNotesRenderLimit = 80;
   updateMutedCountBadge();
   const listEl = document.getElementById("reviewMutedList");
   const sumEl = document.getElementById("reviewMutedSummary");
@@ -14241,7 +14253,8 @@ function renderMutedNotesList() {
     const ea = noteEdits[a.id] || {};
     const eb = noteEdits[b.id] || {};
     if (mutedNotesSortField === "updatedAt") {
-      return String(a.updatedAt || ea.updatedAt || "").localeCompare(String(b.updatedAt || eb.updatedAt || "")) * dir;
+      // 优先取 noteEdits.updatedAt（实际标入随记或整理的时间），而非旧的 note.updatedAt
+      return String(ea.updatedAt || ea.aiTaggedAt || a.updatedAt || "").localeCompare(String(eb.updatedAt || eb.aiTaggedAt || b.updatedAt || "")) * dir;
     }
     if (mutedNotesSortField === "book") {
       return String(a.book || "").localeCompare(String(b.book || ""), "zh-CN") * dir
@@ -14270,7 +14283,9 @@ function renderMutedNotesList() {
     return;
   }
 
-  listEl.innerHTML = items.slice(0, 300).map((n) => {
+  const visibleItems = items.slice(0, mutedNotesRenderLimit);
+  const remainCount = items.length - visibleItems.length;
+  listEl.innerHTML = visibleItems.map((n) => {
     const ne = noteEdits[n.id] || {};
     const timeMeta = [
       n.createdAt ? `🕒 划线 ${escapeHtml(n.createdAt)}` : "",
@@ -14294,7 +14309,9 @@ function renderMutedNotesList() {
         </div>
       </div>
     `;
-  }).join("") + (items.length > 300 ? `<div class="muted" style="text-align:center;font-size:11.5px;padding:8px;">仅展示前 300 条，使用顶部搜索框可精准查找更多随记</div>` : "");
+  }).join("") + (remainCount > 0
+    ? `<button type="button" class="secondary" style="width:100%;padding:8px;font-size:12px;margin-top:2px;" onclick="loadMoreMutedNotes()">展开更多阅读随记（剩余 ${remainCount} 条）</button>`
+    : "");
 }
 
 function switchReviewMode(mode) {

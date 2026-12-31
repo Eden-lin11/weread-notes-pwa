@@ -187,7 +187,6 @@
     if (oc.includes("switchReviewMode('digest')")) return "review.mode_digest";
     if (oc.includes("switchReviewMode('zettel')")) return "review.mode_zettel";
     if (oc.includes("switchReviewMode('muted')")) return "review.mode_muted";
-    if (oc.includes("toggleSpeakNote(")) return "review.tts_speak";
     if (oc.includes("selectReviewPoolKpi('thought')") || oc.includes("toggleReviewThoughtOnly")) return "review.kpi_thought";
     if (oc.includes("selectReviewPoolKpi('all')")) return "review.kpi_all";
     if (oc.includes("selectReviewPoolKpi('untagged')")) return "review.kpi_untagged";
