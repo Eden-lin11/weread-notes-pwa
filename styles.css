@@ -10066,42 +10066,46 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   list-style: none;
 }
 
-/* ==================== 本地朗读右下角小喇叭 & 阅读随记列表 ==================== */
-.quote-box {
-  position: relative;
-}
-.quote-box.has-tts {
-  padding-right: 40px;
-  padding-bottom: 26px;
-}
+/* ==================== 行内无遮挡语音朗读按钮 & 阅读随记列表 ==================== */
 .note-tts-btn {
-  position: absolute;
-  right: 6px;
-  bottom: 5px;
-  width: 30px;
-  height: 30px;
+  position: relative;
+  width: 28px;
+  height: 28px;
   padding: 0 !important;
   min-height: 0 !important;
   border-radius: 999px;
   border: 1px solid #dbeafe;
-  background: rgba(255, 255, 255, 0.95);
+  background: #f8fbff;
   color: #2563eb;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  vertical-align: middle;
   cursor: pointer;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
-  z-index: 3;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-/* 手机端扩展至 42x42px 隐形触控热区，杜绝拇指点偏或误触卡片 */
+/* 手机端隐形触控热区扩展至 40x40px，不遮挡相邻排版 */
 .note-tts-btn::after {
   content: "";
   position: absolute;
   inset: -6px;
+}
+.note-tts-btn.tts-push-right {
+  margin-left: auto;
+}
+.note-tts-btn.with-label {
+  width: auto;
+  height: 26px;
+  padding: 0 9px !important;
+  font-size: 11.5px;
+  font-weight: 600;
+  gap: 3px;
+  white-space: nowrap;
 }
 .note-tts-btn:hover {
   background: #eff6ff;
@@ -10118,6 +10122,15 @@ input[type="search"].manual-search-input::-webkit-search-cancel-button {
   color: #ffffff;
   border-color: #1d4ed8;
   animation: ttsPulse 1.2s ease-in-out infinite;
+}
+.tts-inline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 7px;
+  padding-bottom: 5px;
+  border-bottom: 1px dashed #e2e8f0;
 }
 @keyframes ttsPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }

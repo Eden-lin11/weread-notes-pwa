@@ -826,7 +826,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261231-r20";
+const APP_BUILD = "20261231-r21";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -4022,9 +4022,9 @@ function renderCarousel() {
         </div>
       </div>
       ${timeRowHtml}
-      <div class="quote-box has-tts">${escapeHtml(note.quote)}${typeof renderNoteTtsButtonHtml === "function" ? renderNoteTtsButtonHtml(note.id) : ""}</div>
+      <div class="quote-box">${escapeHtml(note.quote)}</div>
       ${thoughtHtml}
-      <div class="review-tags-row">${tagButtons}</div>
+      <div class="review-tags-row">${tagButtons}${typeof renderNoteTtsButtonHtml === "function" ? renderNoteTtsButtonHtml(note.id, "tts-push-right") : ""}</div>
       <button type="button" id="extraPrompt-${idx}" class="review-extra-prompt ${hasExtra ? "hidden" : ""}" onclick="openReviewExtraBox(${idx}, '${escAttr(note.id)}')">✏️ 补充一句现在的想法或整理备注...</button>
       <div id="extraWrap-${idx}" class="review-extra-box ${hasExtra ? "" : "hidden"}">
         <textarea id="extra-${idx}" placeholder="补充一句现在的想法或整理备注（输入完点击别处自动保存）..." onblur="saveCardExtra(${idx}, true)">${escapeHtml(edit.extra || "")}</textarea>
@@ -5747,7 +5747,7 @@ function openBookDetail(title, returnCtx = null) {
         <div class="detail-stat-sub">${scoreSub}</div>
       </div>
     </div>
-    ${b.intro ? `<details class="detail-intro-fold"><summary>📖 查看书籍简介</summary><div style="margin-top:6px; line-height:1.65; white-space:pre-wrap; color:#334155;">${escapeHtml(b.intro)}</div></details>` : ""}
+    ${b.intro ? `<details class="detail-intro-fold"><summary>📖 查看书籍简介</summary><div class="tts-inline-bar"><span class="muted" style="font-size:11.5px;">原书内容简介</span>${typeof renderTtsTargetButtonHtml === "function" ? renderTtsTargetButtonHtml("book_intro", b.title, "朗读简介") : ""}</div><div style="margin-top:6px; line-height:1.65; white-space:pre-wrap; color:#334155;">${escapeHtml(b.intro)}</div></details>` : ""}
   `;
 
   const bookNotes = notes.filter((n) => n.book === b.title);
@@ -5817,6 +5817,7 @@ function openBookDetail(title, returnCtx = null) {
       : "";
     digWrap.innerHTML = `
       <summary><span>📖 AI 全书划线脉络摘要（基于 ${Number(b.aiDigest.noteCount || bookNotes.length)} 条划线）</span><span class="muted" style="font-size:11px;font-weight:500;">展开查看 ▾</span></summary>
+      <div class="tts-inline-bar"><span class="muted" style="font-size:11.5px;">全书核心脉络与议题</span>${typeof renderTtsTargetButtonHtml === "function" ? renderTtsTargetButtonHtml("book_digest", b.title, "朗读摘要") : ""}</div>
       <div style="margin-top:7px;line-height:1.62;color:#1e293b;white-space:pre-wrap;">${escapeHtml(b.aiDigest.summary)}</div>
       ${topicsHtml}
       ${domHtml}
@@ -5848,12 +5849,13 @@ function openBookDetail(title, returnCtx = null) {
     item.innerHTML = `
       <div class="between" style="gap: 6px;">
         <span class="muted" style="font-weight: 600; font-size: 12.5px;">${escapeHtml(n.chapter || "正文")}</span>
-        <div class="row" style="gap: 5px; justify-content: flex-end;">
+        <div class="row" style="gap: 5px; justify-content: flex-end; align-items: center;">
           ${renderNoteLinkedBadgeHtml(n.id)}
           ${tagsHtml}
+          ${typeof renderNoteTtsButtonHtml === "function" ? renderNoteTtsButtonHtml(n.id) : ""}
         </div>
       </div>
-      <div class="quote-box has-tts">${escapeHtml(n.quote)}${typeof renderNoteTtsButtonHtml === "function" ? renderNoteTtsButtonHtml(n.id) : ""}</div>
+      <div class="quote-box">${escapeHtml(n.quote)}</div>
       ${n.thought ? `<div class="thought-box">💭 当时想法${n.thoughtCreatedAt ? `<span class="thought-time-badge">🕒 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}：${escapeHtml(n.thought)}</div>` : ""}
       ${ne.extra ? `<div class="muted" style="color: #1d4ed8; font-size: 13px; margin-bottom: 6px;">✍️ 整理备注：${escapeHtml(ne.extra)}</div>` : ""}
       <div class="card-time-meta">${n.createdAt ? `<span>🕒 划线 ${escapeHtml(n.createdAt)}</span>` : ""}${n.thoughtCreatedAt && n.thoughtCreatedAt !== n.createdAt ? `<span>💭 想法 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}<span class="note-card-fold-hint">点卡片展开操作 ▾</span></div>
@@ -5868,6 +5870,7 @@ function openBookDetail(title, returnCtx = null) {
 }
 
 function closeBookDetail() {
+  if (typeof stopNoteTts === "function") stopNoteTts();
   document.getElementById("shelfDetailView").classList.add("hidden");
   document.getElementById("shelfListView").classList.remove("hidden");
   const ctx = bookDetailReturnContext;
@@ -8879,7 +8882,10 @@ function renderZettelBox() {
 
       expandedHtml = `
         <div class="outline-expanded-body">
-          <div class="row" style="gap: 6px; margin-bottom: 4px;">${rolePill}</div>
+          <div class="between" style="gap: 6px; margin-bottom: 4px; align-items: center;">
+            <div class="row" style="gap: 6px;">${rolePill}</div>
+            ${typeof renderTtsTargetButtonHtml === "function" ? renderTtsTargetButtonHtml("zettel", c.id) : ""}
+          </div>
           ${fullBodyHtml}
           ${srcHtml}
           ${tagsHtml ? `<div class="row" style="margin-top: 8px; gap: 5px;">${tagsHtml}</div>` : ""}
@@ -11862,7 +11868,10 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
     ${upstreamTopHtml ? `<div class="deck-upstream-zone">${upstreamTopHtml}</div>` : ""}
     <div class="deck-card-head">
       <div class="row" style="gap: 6px; align-items: center;">${badgeHtml}</div>
-      ${_buildViaPillHtml(item)}
+      <div class="row" style="gap: 6px; align-items: center; flex-shrink: 0;">
+        ${_buildViaPillHtml(item)}
+        ${typeof renderTtsTargetButtonHtml === "function" ? renderTtsTargetButtonHtml(item.type, item.id) : ""}
+      </div>
     </div>
     <div class="deck-card-title">${escapeHtml(fullTitle)}</div>
     <div class="deck-card-body">${escapeHtml(fullBody)}</div>
@@ -12056,6 +12065,7 @@ function openGraphPreviewModal(encodedId) {
 }
 
 function closeGraphPreviewModal() {
+  if (typeof stopNoteTts === "function") stopNoteTts();
   const el = document.getElementById("graphPreviewModal");
   if (el) el.classList.add("hidden");
   cardPreviewTop = [];
@@ -13739,9 +13749,10 @@ function renderVault() {
         <div class="lit-card-badges">
           ${linkedBadge}
           ${tagsHtml}
+          ${typeof renderNoteTtsButtonHtml === "function" ? renderNoteTtsButtonHtml(n.id) : ""}
         </div>
       </div>
-      <div class="quote-box has-tts" style="margin:8px 0;">${escapeHtml(n.quote)}${typeof renderNoteTtsButtonHtml === "function" ? renderNoteTtsButtonHtml(n.id) : ""}</div>
+      <div class="quote-box" style="margin:8px 0;">${escapeHtml(n.quote)}</div>
       ${n.thought ? `<div class="thought-box">💭 当时想法${n.thoughtCreatedAt ? `<span class="thought-time-badge">🕒 ${escapeHtml(n.thoughtCreatedAt)}</span>` : ""}：${escapeHtml(n.thought)}</div>` : ""}
       ${e.extra ? `<div class="muted" style="color:#1d4ed8; font-size:13px; margin-bottom:6px;">✍️ 整理备注：${escapeHtml(e.extra)}</div>` : ""}
       <div class="card-time-meta">
@@ -14293,11 +14304,14 @@ function renderMutedNotesList(keepLimit = false) {
     ].filter(Boolean).join(" · ");
     return `
       <div class="muted-note-card" data-dbl-action="note-edit" data-dbl-id="${escAttr(n.id)}">
-        <div class="between" style="gap:6px;margin-bottom:5px;">
+        <div class="between" style="gap:6px;margin-bottom:5px;align-items:center;">
           <span class="muted clickable-title" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" onclick="openBookFromAnywhere('${escAttr(n.book)}')">📖 ${escapeHtml(formatNoteSource(n))}</span>
-          <button type="button" class="ghost" style="padding:2px 8px;font-size:11px;color:#0f766e;flex-shrink:0;" onclick="unmuteNoteFromList('${escAttr(n.id)}')">♻️ 移出随记</button>
+          <div class="row" style="gap:5px;flex-shrink:0;align-items:center;">
+            <button type="button" class="ghost" style="padding:2px 8px;font-size:11px;color:#0f766e;flex-shrink:0;" onclick="unmuteNoteFromList('${escAttr(n.id)}')">♻️ 移出随记</button>
+            ${typeof renderNoteTtsButtonHtml === "function" ? renderNoteTtsButtonHtml(n.id) : ""}
+          </div>
         </div>
-        <div class="quote-box has-tts" style="margin:0 0 6px;">${escapeHtml(n.quote)}${typeof renderNoteTtsButtonHtml === "function" ? renderNoteTtsButtonHtml(n.id) : ""}</div>
+        <div class="quote-box" style="margin:0 0 6px;">${escapeHtml(n.quote)}</div>
         ${n.thought ? `<div class="thought-box" style="margin-bottom:5px;">💭 当时想法：${escapeHtml(n.thought)}</div>` : ""}
         ${ne.extra ? `<div class="muted" style="color:#1d4ed8;font-size:12px;margin-bottom:5px;">✍️ 备注：${escapeHtml(ne.extra)}</div>` : ""}
         <div class="between" style="gap:6px;font-size:11px;color:#64748b;">
@@ -14490,7 +14504,10 @@ function renderRevisitZettelCard() {
           <span class="zettel-code-badge" style="margin-right:0;">${escapeHtml(c.code)}</span>
           ${statusBadge}
         </div>
-        <span class="muted" style="font-size:11px;">${c.lastReviewedAt ? `上次巩固 ${escapeHtml(c.lastReviewedAt.slice(5, 16))}` : `更新于 ${escapeHtml((c.updatedAt || "近期").slice(5, 16))}`}</span>
+        <div class="row" style="gap:6px;align-items:center;">
+          <span class="muted" style="font-size:11px;">${c.lastReviewedAt ? `上次巩固 ${escapeHtml(c.lastReviewedAt.slice(5, 16))}` : `更新于 ${escapeHtml((c.updatedAt || "近期").slice(5, 16))}`}</span>
+          ${typeof renderTtsTargetButtonHtml === "function" ? renderTtsTargetButtonHtml("zettel", c.id) : ""}
+        </div>
       </div>
       <div class="card-full-title" style="font-size:16.5px;">${escapeHtml(c.title || "未命名观点")}</div>
       <div style="margin-top:8px;font-size:14.5px;line-height:1.7;color:#334155;white-space:pre-wrap;">${escapeHtml(c.body || "（暂无正文，点下方「补充/双链」完善你的思考）")}</div>

@@ -1,5 +1,5 @@
-// ==================== 书摘朗读模块（本地离线 + Cloudflare MeloTTS + Gemini 3.8 自然声） ====================
-// 公开访客仅见本地离线朗读；已解锁私人云端 AI 口令的本人可自由切换 3 种引擎，支持倍速联动、LRU 内存缓存与失败自动降级本地。
+// ==================== 全站书摘/卡片/书简介/全书摘要朗读模块（本地离线 + Gemini 3.8 自然声） ====================
+// 全部采用行内独立按钮（绝不浮动遮挡文字）；公开访客仅见本地离线朗读，本人解锁口令后可自由切换 Gemini 3.8 六种自然声线。
 (function initNoteTtsModule() {
   const PREFS_KEY = "wr_tts_prefs_v1";
   const CLOUD_KEY_STORAGE = "wr_cf_ai_access_key";
@@ -14,8 +14,8 @@
   };
 
   let _prefs = loadPrefs();
-  let _activeNoteId = "";
-  let _loadingNoteId = "";
+  let _activeKey = "";
+  let _loadingKey = "";
   let _activeUtter = null;
   let _watchdogTimer = null;
   let _sharedAudio = null;
@@ -29,7 +29,6 @@
       if (raw) {
         const p = JSON.parse(raw);
         if (p && typeof p === "object") {
-          // 若旧版存过已下线的 cf_melotts，自动平滑切到 gemini_tts
           const eng = (p.engine === "gemini_tts" || p.engine === "cf_melotts") ? "gemini_tts" : "local";
           const gv = VALID_GEMINI_VOICES.includes(p.geminiVoice) ? p.geminiVoice : "Kore";
           return {
@@ -66,7 +65,6 @@
     return typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
   }
 
-  // 给系统枚举到的中文语音包按音质打分排序（优先 Natural / Neural / Online / 晓晓 / 云希 / 婷婷 / Google 普通话）
   function scoreChineseVoice(v) {
     const lang = String(v.lang || "").toLowerCase();
     const name = String(v.name || "");
@@ -90,7 +88,6 @@
     return score;
   }
 
-  // 识别安卓系统暴露的“通用地区伪语音”（如 中文 (zh) / zh__#Hans / zh_CN_#Hans 底层同音色）
   function isGenericAndroidLocaleVoice(v) {
     const name = String(v.name || "").trim();
     const lang = String(v.lang || "").trim();
@@ -138,28 +135,85 @@
     return zh[0];
   }
 
-  function decodeBtnNoteId(raw) {
+  function decodeSafe(raw) {
     try { return decodeURIComponent(raw || ""); } catch { return String(raw || ""); }
+  }
+
+  function makeTargetKey(kind, id) {
+    return `${kind}:${id}`;
+  }
+
+  function resolveTargetText(kind, id) {
+    if (kind === "note") {
+      const n = (typeof notes !== "undefined" && Array.isArray(notes)) ? notes.find((x) => x.id === id) : null;
+      if (!n) return "";
+      let text = String(n.quote || "").trim();
+      if (_prefs.includeThought && n.thought && n.thought.trim()) {
+        text += `。当时想法：${n.thought.trim()}`;
+      }
+      return text;
+    }
+    if (kind === "zettel") {
+      const z = (typeof zettelCards !== "undefined" && Array.isArray(zettelCards)) ? zettelCards.find((x) => x.id === id) : null;
+      if (!z) return "";
+      const parts = [];
+      if (z.title && z.title.trim()) parts.push(z.title.trim());
+      if (z.body && z.body.trim()) {
+        parts.push(z.body.trim());
+      } else if (z.isSeed && Array.isArray(z.sourceNoteIds) && z.sourceNoteIds[0] && typeof notes !== "undefined") {
+        const sn = notes.find((x) => x.id === z.sourceNoteIds[0]);
+        if (sn && sn.quote) parts.push(sn.quote.trim());
+      }
+      return parts.join("。");
+    }
+    if (kind === "moc") {
+      const m = (typeof mocCards !== "undefined" && Array.isArray(mocCards)) ? mocCards.find((x) => x.id === id) : null;
+      if (!m) return "";
+      return [m.title, m.desc].map((s) => String(s || "").trim()).filter(Boolean).join("。");
+    }
+    if (kind === "book_intro") {
+      const b = (typeof books !== "undefined" && Array.isArray(books)) ? books.find((x) => x.title === id) : null;
+      return b && b.intro ? String(b.intro).trim() : "";
+    }
+    if (kind === "book_digest") {
+      const b = (typeof books !== "undefined" && Array.isArray(books)) ? books.find((x) => x.title === id) : null;
+      if (!b || !b.aiDigest) return "";
+      const parts = [];
+      if (b.aiDigest.summary) parts.push(String(b.aiDigest.summary).trim());
+      if (Array.isArray(b.aiDigest.topics) && b.aiDigest.topics.length) {
+        parts.push(`可继续提炼的议题：${b.aiDigest.topics.join("；")}`);
+      }
+      return parts.join("。");
+    }
+    return "";
   }
 
   function syncSpeakButtonStates() {
     if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") {
-      document.querySelectorAll(".note-tts-btn[data-tts-note-id]").forEach((btn) => {
-        const btnNoteId = decodeBtnNoteId(btn.dataset.ttsNoteId);
-        const loading = Boolean(_loadingNoteId && btnNoteId === _loadingNoteId);
-        const speaking = Boolean(_activeNoteId && btnNoteId === _activeNoteId);
+      document.querySelectorAll(".note-tts-btn[data-tts-key], .note-tts-btn[data-tts-note-id]").forEach((btn) => {
+        const key = btn.dataset.ttsKey
+          ? decodeSafe(btn.dataset.ttsKey)
+          : makeTargetKey("note", decodeSafe(btn.dataset.ttsNoteId));
+        const baseLabel = btn.dataset.ttsLabel || "";
+        const loading = Boolean(_loadingKey && key === _loadingKey);
+        const speaking = Boolean(_activeKey && key === _activeKey);
         btn.classList.toggle("is-loading", loading);
         btn.classList.toggle("is-speaking", !loading && speaking);
-        btn.textContent = loading ? "⏳" : (speaking ? "⏹" : "🔊");
-        btn.title = loading ? "正在合成云端语音，点此取消" : (speaking ? "点击停止朗读" : "朗读这条书摘");
-        btn.setAttribute("aria-label", btn.title);
+        if (baseLabel) {
+          btn.textContent = loading ? "⏳ 合成中…" : (speaking ? "⏹ 停止" : `🔊 ${baseLabel}`);
+        } else {
+          btn.textContent = loading ? "⏳" : (speaking ? "⏹" : "🔊");
+        }
+        const tip = loading ? "正在合成云端语音，点此取消" : (speaking ? "点击停止朗读" : (baseLabel || "朗读这段内容"));
+        btn.title = tip;
+        btn.setAttribute("aria-label", tip);
         btn.setAttribute("aria-pressed", (loading || speaking) ? "true" : "false");
       });
     }
     const prevBtn = typeof document !== "undefined" ? document.getElementById("ttsPreviewBtn") : null;
     if (prevBtn) {
-      if (_loadingNoteId === "__preview__") prevBtn.textContent = "⏳ 合成中…";
-      else if (_activeNoteId === "__preview__") prevBtn.textContent = "⏹ 停止试听";
+      if (_loadingKey === "__preview__") prevBtn.textContent = "⏳ 合成中…";
+      else if (_activeKey === "__preview__") prevBtn.textContent = "⏹ 停止试听";
       else prevBtn.textContent = "▶ 试听一句";
     }
   }
@@ -180,8 +234,8 @@
   function stopNoteTts() {
     clearTimeout(_watchdogTimer);
     _watchdogTimer = null;
-    _activeNoteId = "";
-    _loadingNoteId = "";
+    _activeKey = "";
+    _loadingKey = "";
     _activeUtter = null;
     stopCloudAudioOnly();
     if (isTtsSupported()) {
@@ -191,7 +245,7 @@
   }
 
   // ==================== 本地 Web Speech API 同步手势播放 ====================
-  function speakLocalText(clean, noteId = "") {
+  function speakLocalText(clean, targetKey = "") {
     if (!isTtsSupported()) {
       if (typeof showToast === "function") showToast("当前浏览器不支持本地语音朗读（Web Speech API）");
       return;
@@ -199,7 +253,7 @@
     clearTimeout(_watchdogTimer);
     _watchdogTimer = null;
     stopCloudAudioOnly();
-    _loadingNoteId = "";
+    _loadingKey = "";
 
     try {
       const synth = window.speechSynthesis;
@@ -223,7 +277,7 @@
         if (_activeUtter === utter) {
           clearTimeout(_watchdogTimer);
           _watchdogTimer = null;
-          _activeNoteId = "";
+          _activeKey = "";
           _activeUtter = null;
           syncSpeakButtonStates();
         }
@@ -232,7 +286,7 @@
         if (_activeUtter === utter) {
           clearTimeout(_watchdogTimer);
           _watchdogTimer = null;
-          _activeNoteId = "";
+          _activeKey = "";
           _activeUtter = null;
           syncSpeakButtonStates();
           if (ev && ev.error && ev.error !== "interrupted" && ev.error !== "canceled") {
@@ -241,28 +295,28 @@
         }
       };
 
-      _activeNoteId = noteId;
+      _activeKey = targetKey;
       _activeUtter = utter;
       syncSpeakButtonStates();
       synth.speak(utter);
 
-      const estMs = Math.max(12000, Math.min(90000, Math.round((clean.length / (3.2 * (utter.rate || 1))) * 1000) + 6000));
+      const estMs = Math.max(12000, Math.min(120000, Math.round((clean.length / (3.2 * (utter.rate || 1))) * 1000) + 6000));
       _watchdogTimer = setTimeout(() => {
         if (_activeUtter === utter && !synth.speaking && !synth.pending) {
-          _activeNoteId = "";
+          _activeKey = "";
           _activeUtter = null;
           syncSpeakButtonStates();
         }
-      }, started ? estMs : Math.min(estMs, 25000));
+      }, started ? estMs : Math.min(estMs, 30000));
     } catch {
-      _activeNoteId = "";
+      _activeKey = "";
       _activeUtter = null;
       syncSpeakButtonStates();
       if (typeof showToast === "function") showToast("启动本地朗读失败，请检查设备语音设置");
     }
   }
 
-  // ==================== 云端自然语音（Cloudflare MeloTTS / Gemini 3.8 TTS） ====================
+  // ==================== 云端自然语音（Gemini 3.8 TTS） ====================
   function ensureSharedAudio() {
     if (!_sharedAudio && typeof Audio !== "undefined") {
       _sharedAudio = new Audio();
@@ -275,7 +329,7 @@
     const bin = atob(base64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const blob = new Blob([bytes], { type: mimeType || "audio/mpeg" });
+    const blob = new Blob([bytes], { type: mimeType || "audio/wav" });
     return URL.createObjectURL(blob);
   }
 
@@ -292,42 +346,42 @@
     }
   }
 
-  async function playBlobUrlWithAudio(url, noteId) {
+  async function playBlobUrlWithAudio(url, targetKey) {
     const audio = ensureSharedAudio();
     if (!audio) throw new Error("当前环境不支持 Audio 播放");
     audio.onended = () => {
-      if (_activeNoteId === noteId) {
-        _activeNoteId = "";
-        _loadingNoteId = "";
+      if (_activeKey === targetKey) {
+        _activeKey = "";
+        _loadingKey = "";
         syncSpeakButtonStates();
       }
     };
     audio.onerror = () => {
-      if (_activeNoteId === noteId || _loadingNoteId === noteId) {
-        _activeNoteId = "";
-        _loadingNoteId = "";
+      if (_activeKey === targetKey || _loadingKey === targetKey) {
+        _activeKey = "";
+        _loadingKey = "";
         syncSpeakButtonStates();
         if (typeof showToast === "function") showToast("云端音频解码失败，已停止播放");
       }
     };
     audio.src = url;
     audio.playbackRate = _prefs.rate || 1.0;
-    _loadingNoteId = "";
-    _activeNoteId = noteId;
+    _loadingKey = "";
+    _activeKey = targetKey;
     syncSpeakButtonStates();
     await audio.play();
   }
 
-  async function speakCloudText(clean, noteId, engine) {
+  async function speakCloudText(clean, targetKey, engine) {
     const key = getCloudKey();
     if (!key) {
-      speakLocalText(clean, noteId);
+      speakLocalText(clean, targetKey);
       return;
     }
-    const voice = engine === "gemini_tts" ? (_prefs.geminiVoice || "Kore") : "zh";
-    const cacheKey = `${engine}|${voice}|${clean.slice(0, 480)}`;
+    const voice = _prefs.geminiVoice || "Kore";
+    const clipped = clean.slice(0, 480);
+    const cacheKey = `${engine}|${voice}|${clipped}`;
 
-    // 先清旧状态（不销毁共享 Audio，保持移动端手势解锁）
     clearTimeout(_watchdogTimer);
     if (isTtsSupported()) {
       try { window.speechSynthesis.cancel(); } catch {}
@@ -335,20 +389,18 @@
     stopCloudAudioOnly();
     _activeUtter = null;
 
-    // 命中本机内存 LRU 缓存：0ms 零额度秒播
     if (_audioCache.has(cacheKey)) {
       const hit = _audioCache.get(cacheKey);
-      putAudioCache(cacheKey, hit); // 刷新 LRU
+      putAudioCache(cacheKey, hit);
       try {
-        await playBlobUrlWithAudio(hit.url, noteId);
+        await playBlobUrlWithAudio(hit.url, targetKey);
         return;
       } catch {
-        // 缓存 URL 失效则重新合成
         _audioCache.delete(cacheKey);
       }
     }
 
-    // 同步手势内先解锁共享 Audio 上下文（防止 await fetch 返回后 iOS Safari/安卓 Chrome 报 NotAllowedError）
+    // 同步手势内先解锁共享 Audio 上下文（防移动端报 NotAllowedError）
     const audio = ensureSharedAudio();
     if (audio) {
       try {
@@ -359,8 +411,8 @@
     }
     const ctrl = new AbortController();
     _activeAbort = ctrl;
-    _loadingNoteId = noteId;
-    _activeNoteId = "";
+    _loadingKey = targetKey;
+    _activeKey = "";
     syncSpeakButtonStates();
 
     try {
@@ -374,7 +426,7 @@
           action: "tts",
           engine,
           voice,
-          text: clean.slice(0, 480)
+          text: clipped
         }),
         signal: ctrl.signal
       });
@@ -385,62 +437,77 @@
       }
       const url = base64ToBlobUrl(data.audioBase64, data.mimeType);
       putAudioCache(cacheKey, { url, mimeType: data.mimeType, model: data.model });
-      await playBlobUrlWithAudio(url, noteId);
+      await playBlobUrlWithAudio(url, targetKey);
     } catch (err) {
       if (ctrl.signal.aborted) return;
-      _loadingNoteId = "";
-      _activeNoteId = "";
+      _loadingKey = "";
+      _activeKey = "";
       syncSpeakButtonStates();
       const msg = err && err.message ? err.message : "网络或接口异常";
       if (typeof showToast === "function") {
         showToast(`⚠️ 云端语音失败（${msg.slice(0, 40)}），已自动切回本地朗读`, 3600);
       }
-      speakLocalText(clean, noteId);
+      speakLocalText(clean, targetKey);
     } finally {
       if (_activeAbort === ctrl) _activeAbort = null;
     }
   }
 
-  function speakRawText(text, noteId = "") {
+  function speakRawText(text, targetKey = "") {
     const clean = String(text || "").replace(/\s+/g, " ").trim();
     if (!clean) {
-      if (typeof showToast === "function") showToast("这条书摘正文为空，无法朗读");
+      if (typeof showToast === "function") showToast("这段内容为空，无法朗读");
       return;
     }
     const eng = getEffectiveEngine();
     if (eng === "gemini_tts") {
-      speakCloudText(clean, noteId, eng);
+      speakCloudText(clean, targetKey, eng);
     } else {
-      speakLocalText(clean, noteId);
+      speakLocalText(clean, targetKey);
     }
   }
 
-  function toggleSpeakNote(encodedNoteId, ev) {
+  function toggleSpeakTarget(kind, encodedId, ev) {
     if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
-    const noteId = decodeBtnNoteId(encodedNoteId);
-    if (!noteId) return;
-    if ((_activeNoteId && _activeNoteId === noteId) || (_loadingNoteId && _loadingNoteId === noteId)) {
+    const id = decodeSafe(encodedId);
+    if (!kind || !id) return;
+    const key = makeTargetKey(kind, id);
+    if ((_activeKey && _activeKey === key) || (_loadingKey && _loadingKey === key)) {
       stopNoteTts();
       return;
     }
-    const n = (typeof notes !== "undefined" && Array.isArray(notes)) ? notes.find((x) => x.id === noteId) : null;
-    if (!n) return;
-    let text = String(n.quote || "").trim();
-    if (_prefs.includeThought && n.thought && n.thought.trim()) {
-      text += `。当时想法：${n.thought.trim()}`;
+    const text = resolveTargetText(kind, id);
+    if (!text) {
+      if (typeof showToast === "function") showToast("这段内容为空，无法朗读");
+      return;
     }
     if (typeof trackFeatureUsage === "function") trackFeatureUsage("review.tts_speak");
-    speakRawText(text, noteId);
+    speakRawText(text, key);
   }
 
-  function renderNoteTtsButtonHtml(noteId) {
-    const enc = typeof escAttr === "function" ? escAttr(noteId) : encodeURIComponent(String(noteId || ""));
-    const loading = Boolean(_loadingNoteId && _loadingNoteId === noteId);
-    const speaking = Boolean(_activeNoteId && _activeNoteId === noteId);
-    const cls = loading ? "is-loading" : (speaking ? "is-speaking" : "");
-    const ico = loading ? "⏳" : (speaking ? "⏹" : "🔊");
-    const tip = loading ? "正在合成云端语音，点此取消" : (speaking ? "点击停止朗读" : "朗读这条书摘");
-    return `<button type="button" class="note-tts-btn ${cls}" data-tts-note-id="${enc}" onclick="toggleSpeakNote('${enc}', event)" ondblclick="event.stopPropagation()" ontouchstart="event.stopPropagation()" title="${tip}" aria-label="${tip}" aria-pressed="${(loading || speaking) ? "true" : "false"}">${ico}</button>`;
+  function toggleSpeakNote(encodedNoteId, ev) {
+    toggleSpeakTarget("note", encodedNoteId, ev);
+  }
+
+  // 通用行内朗读按钮（默认紧凑圆钮；传 label 时为带文案胶囊如「🔊 朗读简介」）
+  function renderTtsTargetButtonHtml(kind, id, label = "", extraClass = "") {
+    const key = makeTargetKey(kind, id);
+    const encId = typeof escAttr === "function" ? escAttr(id) : encodeURIComponent(String(id || ""));
+    const encKey = typeof escAttr === "function" ? escAttr(key) : encodeURIComponent(key);
+    const esc = (s) => (typeof escapeHtml === "function" ? escapeHtml(s) : String(s || ""));
+    const loading = Boolean(_loadingKey && _loadingKey === key);
+    const speaking = Boolean(_activeKey && _activeKey === key);
+    const stateCls = loading ? "is-loading" : (speaking ? "is-speaking" : "");
+    const labelCls = label ? "with-label" : "";
+    const content = label
+      ? (loading ? "⏳ 合成中…" : (speaking ? "⏹ 停止" : `🔊 ${esc(label)}`))
+      : (loading ? "⏳" : (speaking ? "⏹" : "🔊"));
+    const tip = loading ? "正在合成云端语音，点此取消" : (speaking ? "点击停止朗读" : (label || "朗读这段内容"));
+    return `<button type="button" class="note-tts-btn ${labelCls} ${stateCls} ${extraClass}" data-tts-key="${encKey}" ${kind === "note" ? `data-tts-note-id="${encId}"` : ""} ${label ? `data-tts-label="${esc(label)}"` : ""} onclick="toggleSpeakTarget('${kind}', '${encId}', event)" ondblclick="event.stopPropagation()" ontouchstart="event.stopPropagation()" title="${esc(tip)}" aria-label="${esc(tip)}" aria-pressed="${(loading || speaking) ? "true" : "false"}">${content}</button>`;
+  }
+
+  function renderNoteTtsButtonHtml(noteId, extraClass = "") {
+    return renderTtsTargetButtonHtml("note", noteId, "", extraClass);
   }
 
   // ==================== 设置页控制 ====================
@@ -538,7 +605,7 @@
   }
 
   function previewTtsVoice() {
-    if (_activeNoteId === "__preview__" || _loadingNoteId === "__preview__") {
+    if (_activeKey === "__preview__" || _loadingKey === "__preview__") {
       stopNoteTts();
       return;
     }
@@ -552,8 +619,10 @@
   }
   window.addEventListener("pagehide", stopNoteTts);
 
+  window.toggleSpeakTarget = toggleSpeakTarget;
   window.toggleSpeakNote = toggleSpeakNote;
   window.stopNoteTts = stopNoteTts;
+  window.renderTtsTargetButtonHtml = renderTtsTargetButtonHtml;
   window.renderNoteTtsButtonHtml = renderNoteTtsButtonHtml;
   window.refreshTtsSettingsUI = refreshTtsSettingsUI;
   window.setTtsEngine = setTtsEngine;
