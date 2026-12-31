@@ -1,5 +1,5 @@
 {
   "version": "v2.4.0",
-  "build": "20261231-r16",
-  "summary": "v2.4.0-r16 根据外部 AI 实战复盘瘦身离线待处理包（weread-ai-pending-export/v2 紧凑单行、去重永久卡、补全量轻量索引 allNotesIndex、清洗旧 NOTE 混杂）、升级补丁导入支持 Diff 精简协议（checkedNoteIds/顶层 generatedAt/replaceDomains 清脏词）并新增 100% 书库通用零依赖脚本 scripts/offline-ai-batch-helper.mjs"
+  "build": "20261231-r17",
+  "summary": "v2.4.0-r17 新增导出与在线打标 bookMeta/chapter 上下文防短划线误判、统一 36 词通用标准一级学科底座（零个人书库数据）+ 通用脚本 prepare 自动按高价值排序切分 shards/ 与 build-patch --domain-map 事后一键同义归一（同时严格保留阅读随记导入时的隐形词不清空）"
 }

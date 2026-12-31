@@ -350,8 +350,18 @@
     const allNotes = Array.isArray(typeof notes !== "undefined" ? notes : null) ? notes : [];
     const edits = typeof noteEdits !== "undefined" && noteEdits ? noteEdits : {};
     const allZettels = Array.isArray(typeof zettelCards !== "undefined" ? zettelCards : null) ? zettelCards : [];
+    const allBooks = Array.isArray(typeof books !== "undefined" ? books : null) ? books : [];
+    const bookByTitle = new Map(allBooks.filter((b) => b && b.title).map((b) => [b.title, b]));
     const zettelIdSet = new Set(allZettels.map((z) => z && z.id).filter(Boolean));
     const noteIdSet = new Set(allNotes.map((n) => n && n.id).filter(Boolean));
+    // 36 个完全中立、跨所有书库通用的标准一级学科底座（零个人书库数据）
+    const STANDARD_DOMAINS = [
+      "心理学", "哲学", "历史", "社会学", "经济学", "金融投资", "商业管理", "个人成长",
+      "认知思维", "效率方法", "沟通表达", "人际关系", "情绪疗愈", "文学小说", "诗歌散文", "传记回忆",
+      "艺术美学", "影视音乐", "建筑设计", "教育学习", "政治国际", "法律伦理", "人类学", "宗教灵性",
+      "生命科学", "医学健康", "物理天文", "数学逻辑", "计算机AI", "工程技术", "自然地理", "科普通识",
+      "传播媒介", "文化研究", "生活方式", "职场创业"
+    ];
 
     const cleanTerms = (arr, maxLen = 12) => {
       if (!Array.isArray(arr)) return [];
@@ -373,6 +383,7 @@
     // 已完成项以极简元组 [id, book, domains, keywords] 收入 allNotesIndex，供增量导出时跨全库做异书关联与 ID 校验
     const pendingNotes = [];
     const allNotesIndex = [];
+    const referencedBooks = new Set();
     allNotes.forEach((n) => {
       if (!n || !n.id) return;
       if (typeof isNoteMuted === "function" && isNoteMuted(n.id)) return;
@@ -401,14 +412,30 @@
         quote: String(n.quote || "").slice(0, 360),
         needs
       };
+      if (n.book) referencedBooks.add(n.book);
+      const chapter = String(n.chapter || "").trim().slice(0, 36);
       const thought = String(n.thought || "").trim().slice(0, 220);
       const extra = String(e.extra || "").trim().slice(0, 180);
+      if (chapter) item.chapter = chapter;
       if (thought) item.thought = thought;
       if (extra) item.extra = extra;
       if (tags.length) item.tags = tags;
       if (domains.length) item.aiDomains = domains;
       if (keywords.length) item.aiKeywords = keywords;
       pendingNotes.push(item);
+    });
+
+    // 顶层按书名去重存放轻量 bookMeta（学科分类与一句话主旨），帮助 AI 正确判断短划线，避免每条重复写书目信息
+    const bookMeta = {};
+    referencedBooks.forEach((title) => {
+      const bk = bookByTitle.get(title);
+      if (!bk) return;
+      const meta = {};
+      const cat = String(bk.category || "").trim().slice(0, 24);
+      const sum = String(bk.aiSummary || "").trim().slice(0, 80);
+      if (cat) meta.category = cat;
+      if (sum) meta.aiSummary = sum;
+      if (Object.keys(meta).length) bookMeta[title] = meta;
     });
 
     // 消除 pendingZettels 与 allZettelsCatalog 的正文重复：全量卡只放一份，待处理项仅列 id 与 needs
@@ -491,8 +518,10 @@
       allowedPurposeTags: typeof getVisiblePurposeTags === "function"
         ? getVisiblePurposeTags().map((t) => t.name).filter(Boolean)
         : ["洞察/观点", "方法/实践", "知识/事实", "金句/文采", "阅读随记"],
+      standardDomains: STANDARD_DOMAINS,
       existingTopicTags: collectExistingZettelTags(),
       existingDomains: collectExistingDomains(),
+      ...(Object.keys(bookMeta).length ? { bookMeta } : {}),
       counts: {
         pendingNotes: pendingNotes.length,
         allNotesIndex: allNotesIndex.length,
@@ -529,11 +558,12 @@
       "",
       "## 一、推荐执行流（省 80%+ Token，零重复写脚手架）",
       "若当前环境可访问本项目仓库，**优先直接运行仓库自带的通用零依赖 Node 脚本** `scripts/offline-ai-batch-helper.mjs`：",
-      "1. `node scripts/offline-ai-batch-helper.mjs inspect weread-ai-pending-*.json`（快速探明缺失分布与脏词频次）",
-      "2. `node scripts/offline-ai-batch-helper.mjs prepare weread-ai-pending-*.json --out ./work`（0 Token 自动完成 TF-IDF 跨书 `aiRelatedNoteIds`、书摘挂靠候选初筛、永久卡候选与 UTF-16 `aiMetaHash` 计算，生成精简 `llm-tasks.json`）",
-      "3. 你仅对 `work/llm-tasks.json` 中的少量语义判断项做精审并写入 `work/llm-results.json`（禁止把全量 pending 原文直接灌进上下文）",
-      "4. `node scripts/offline-ai-batch-helper.mjs build-patch weread-ai-pending-*.json --auto ./work/auto-links.json --llm ./work/llm-results.json --out weread-ai-patch.json`",
-      "5. `node scripts/offline-ai-batch-helper.mjs validate weread-ai-pending-*.json weread-ai-patch.json`",
+      "1. `node scripts/offline-ai-batch-helper.mjs inspect weread-ai-pending-*.json`（快速探明缺失分布与历史脏词频次）",
+      "2. `node scripts/offline-ai-batch-helper.mjs prepare weread-ai-pending-*.json --out ./work`（0 Token 自动完成：按高价值排序切分 `work/shards/` 分片包、TF-IDF 跨书 `aiRelatedNoteIds`、挂靠候选初筛与 UTF-16 `aiMetaHash` 计算）",
+      "3. 按 `work/shards/` 分片并发精审（单轮并发建议 ≤ 8 路，防止沙盒超限；严禁把全量 pending 原文一次灌进上下文），结合 `bookMeta` 学科与 `chapter` 避免把有洞见的短划线误判成「阅读随记」，汇总写入 `work/llm-results.json`",
+      "4. （可选事后同义归一）若 `inspect` 发现历史 `aiDomains` 词表发散，只需最后花 1 次极小调用把长尾词映射到 `standardDomains` 生成 `work/domain-map.json`，传入 `--domain-map ./work/domain-map.json` 即可 0.1 秒全量自动替换去脏",
+      "5. `node scripts/offline-ai-batch-helper.mjs build-patch weread-ai-pending-*.json --auto ./work/auto-links.json --llm ./work/llm-results.json [--domain-map ./work/domain-map.json] --out weread-ai-patch.json`",
+      "6. `node scripts/offline-ai-batch-helper.mjs validate weread-ai-pending-*.json weread-ai-patch.json`",
       "",
       "## 二、输出补丁 Diff 精简 Schema（`weread-ai-enrichment-patch/v1`，严禁输出未变字段与空数组）",
       "```json",
@@ -575,7 +605,7 @@
       "",
       "## 三、强约束与防踩坑清单",
       "1. **Diff 控体积**：`generatedAt` 写在顶层即可，**不要在每条书摘里重复写 `aiLinksCheckedAt` / `aiTaggedAt`**；无强命中且未改字段的书摘直接放进 `checkedNoteIds`；未变动的 `aiDomains` / `aiKeywords` 以及空的 `aiAttachHints` / `aiRelatedNoteIds` 一律省略。",
-      "2. **归一化去脏词**：若你对全库散落的 `aiDomains` 做了归一化收拢，把顶层 `replaceDomains` 设为 `true`（仅对输出了 `aiDomains` 的条目做替换，未输出的不动），并优先复用当前输入包 `existingDomains` 高频词，收敛在约 30~50 个规范词内（不写死跨书库硬枚举）。",
+      "2. **标准学科底座 + 事后一键归一**：`aiDomains` 优先严格选自输入包的 36 个通用标准一级学科 `standardDomains`（每条 1~2 个，避免生造同义细词）；若对历史散词做了同义归一，顶层设 `replaceDomains: true`（仅替换本次输出了 `aiDomains` 的条目）。另外即使标为「阅读随记」，其 `aiDomains/aiKeywords` 若已有价值也可保留，不要强行清空。",
       "3. **绝不覆盖人工字段**：`needs` 不含 `tag` 的书摘禁止输出 `tag`；永久卡 `title` 可能为空，匹配与哈希计算均需兼容空标题。",
       "4. **链接上限与防幻觉**：`aiAttachHints`（score ≥ 72，最多 2 条）、`aiRelatedNoteIds`（跨书非自身，可指向 `pendingNotes` 或 `allNotesIndex`，最多 2 个 ID）、`aiLinkHints`（未在 `links` 中的其他永久卡，最多 3 条，`reason` 15~24 字）。",
       "5. **UTF-16 `aiMetaHash` 精确算法（Python 务必用 `utf-16-le` 读 uint16，勿直接用 `ord/len`）**：",
@@ -947,6 +977,9 @@
           ? getVisiblePurposeTags().map((t) => t.name).filter(Boolean)
           : ["洞察/观点", "方法/实践", "知识/事实", "金句/文采", "阅读随记"];
         const BATCH_SIZE = 10;
+        const bookCatByTitle = new Map((typeof books !== "undefined" && Array.isArray(books) ? books : [])
+          .filter((bk) => bk && bk.title)
+          .map((bk) => [bk.title, String(bk.category || "").trim()]));
 
         for (let i = 0; i < list.length; i += BATCH_SIZE) {
           if (b.stopRequested) break;
@@ -964,6 +997,8 @@
                 items: chunk.map((n) => ({
                   id: n.id,
                   book: n.book || "",
+                  category: bookCatByTitle.get(n.book || "") || "",
+                  chapter: String(n.chapter || "").slice(0, 32),
                   quote: n.quote || "",
                   thought: n.thought || ""
                 }))

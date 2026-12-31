@@ -23,6 +23,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 // ==================== 1. 通用工具（与 App 字节一致） ====================
+// 36 个完全中立、跨所有人类书库通用的标准一级学科底座（零个人书库数据）
+export const STANDARD_DOMAINS = [
+  "心理学", "哲学", "历史", "社会学", "经济学", "金融投资", "商业管理", "个人成长",
+  "认知思维", "效率方法", "沟通表达", "人际关系", "情绪疗愈", "文学小说", "诗歌散文", "传记回忆",
+  "艺术美学", "影视音乐", "建筑设计", "教育学习", "政治国际", "法律伦理", "人类学", "宗教灵性",
+  "生命科学", "医学健康", "物理天文", "数学逻辑", "计算机AI", "工程技术", "自然地理", "科普通识",
+  "传播媒介", "文化研究", "生活方式", "职场创业"
+];
+
 export function computeZettelMetaHash(title, body) {
   const s = `${title || ""}|${body || ""}`;
   let h = 2166136261;
@@ -87,6 +96,7 @@ export function normalizePendingPackage(pkg) {
     return {
       id: n.id,
       book: n.book || "",
+      chapter: n.chapter || "",
       quote: n.quote || "",
       thought: n.thought || "",
       extra: n.extra || "",
@@ -124,8 +134,10 @@ export function normalizePendingPackage(pkg) {
   return {
     schema: pkg?.schema || "unknown",
     allowedPurposeTags: Array.isArray(pkg?.allowedPurposeTags) ? pkg.allowedPurposeTags : [],
+    standardDomains: Array.isArray(pkg?.standardDomains) && pkg.standardDomains.length ? pkg.standardDomains : STANDARD_DOMAINS,
     existingTopicTags: Array.isArray(pkg?.existingTopicTags) ? pkg.existingTopicTags : [],
     existingDomains: Array.isArray(pkg?.existingDomains) ? pkg.existingDomains : [],
+    bookMeta: (pkg?.bookMeta && typeof pkg.bookMeta === "object") ? pkg.bookMeta : {},
     catalog,
     zById,
     pendingZettelTasks,
@@ -311,6 +323,8 @@ function cmdInspect(pendingPath) {
 export function runPrepare(pkg, opts = {}) {
   const relThreshold = Number(opts.relThreshold ?? 0.22);
   const attachThreshold = Number(opts.attachThreshold ?? 0.16);
+  const shardSize = Math.max(20, Number(opts.shardSize ?? 220));
+  const digestShardSize = Math.max(5, Number(opts.digestShardSize ?? 30));
   const norm = normalizePendingPackage(pkg);
 
   // 合并 pendingNotes + allNotesIndex 建立全库书摘稀疏检索
@@ -360,6 +374,7 @@ export function runPrepare(pkg, opts = {}) {
         attachCandidatesForLlm.push({
           id: n.id,
           book: n.book,
+          ...(n.chapter ? { chapter: n.chapter } : {}),
           quote: n.quote.slice(0, 180),
           ...(n.thought ? { thought: n.thought.slice(0, 120) } : {}),
           candidates: topZ.map((h) => ({
@@ -372,17 +387,54 @@ export function runPrepare(pkg, opts = {}) {
       }
     }
 
-    // C) 仅把确实缺标签或缺隐形词的书摘送给外部 AI（已打标且有隐形词的完全不占上下文！）
+    // C) 仅把确实缺标签或缺隐形词的书摘送给外部 AI（带上 chapter 防短句误判）
     if (n.needTag || n.needHidden) {
       tagOrHiddenForLlm.push({
         id: n.id,
         book: n.book,
+        ...(n.chapter ? { chapter: n.chapter } : {}),
         quote: n.quote,
         ...(n.thought ? { thought: n.thought } : {}),
         ...(n.extra ? { extra: n.extra } : {}),
         needs: n.needs.filter((x) => x !== "links")
       });
     }
+  }
+
+  // 按「有 thought/extra 优先 → 正文字数降序」排序，切分出开箱即用的并发分片
+  tagOrHiddenForLlm.sort((a, b) => {
+    const scoreA = (a.thought || a.extra ? 1 : 0);
+    const scoreB = (b.thought || b.extra ? 1 : 0);
+    if (scoreB !== scoreA) return scoreB - scoreA;
+    return (b.quote?.length || 0) - (a.quote?.length || 0);
+  });
+
+  const noteShards = [];
+  for (let i = 0; i < tagOrHiddenForLlm.length; i += shardSize) {
+    const items = tagOrHiddenForLlm.slice(i, i + shardSize);
+    const shardBookMeta = {};
+    items.forEach((it) => {
+      if (it.book && norm.bookMeta[it.book]) shardBookMeta[it.book] = norm.bookMeta[it.book];
+    });
+    noteShards.push({
+      shardIndex: noteShards.length + 1,
+      count: items.length,
+      allowedPurposeTags: norm.allowedPurposeTags,
+      standardDomains: norm.standardDomains,
+      ...(Object.keys(shardBookMeta).length ? { bookMeta: shardBookMeta } : {}),
+      items
+    });
+  }
+
+  const digestShards = [];
+  for (let i = 0; i < norm.pendingDigests.length; i += digestShardSize) {
+    const items = norm.pendingDigests.slice(i, i + digestShardSize);
+    digestShards.push({
+      shardIndex: digestShards.length + 1,
+      count: items.length,
+      standardDomains: norm.standardDomains,
+      items
+    });
   }
 
   // D) 永久卡任务包：自动附上原生 UTF-16 aiMetaHash + 未链接的 Top-10 候选卡
@@ -432,17 +484,23 @@ export function runPrepare(pkg, opts = {}) {
       relatedCount: Object.keys(autoRelatedByNote).length,
       autoRelatedByNote
     },
+    noteShards,
+    digestShards,
     llmTasks: {
       schema: "weread-offline-llm-tasks/v1",
       allowedPurposeTags: norm.allowedPurposeTags,
+      standardDomains: norm.standardDomains,
       existingTopicTags: norm.existingTopicTags,
       existingDomains: norm.existingDomains,
+      ...(Object.keys(norm.bookMeta).length ? { bookMeta: norm.bookMeta } : {}),
       counts: {
         tagOrHiddenNotes: tagOrHiddenForLlm.length,
+        noteShards: noteShards.length,
         attachCandidateNotes: attachCandidatesForLlm.length,
         zettelTasks: zettelTasksForLlm.length,
         pendingBooks: norm.pendingBooks.length,
-        pendingDigests: norm.pendingDigests.length
+        pendingDigests: norm.pendingDigests.length,
+        digestShards: digestShards.length
       },
       tagOrHiddenNotes: tagOrHiddenForLlm,
       attachCandidateNotes: attachCandidatesForLlm,
@@ -453,13 +511,35 @@ export function runPrepare(pkg, opts = {}) {
   };
 }
 
-export function buildDiffPatch(pkg, autoLinks = {}, llmResults = {}) {
+function applyDomainMapList(arr, domainMap, maxCount = 3) {
+  if (!Array.isArray(arr)) return [];
+  const hasMap = domainMap && typeof domainMap === "object" && Object.keys(domainMap).length > 0;
+  const out = [];
+  const seen = new Set();
+  for (const raw of arr) {
+    const clean = sanitizeTerm(raw, 12);
+    if (!clean) continue;
+    const mapped = (hasMap && typeof domainMap[clean] === "string" && domainMap[clean].trim())
+      ? sanitizeTerm(domainMap[clean], 12)
+      : clean;
+    if (!mapped) continue;
+    const low = mapped.toLowerCase();
+    if (seen.has(low)) continue;
+    seen.add(low);
+    out.push(mapped);
+    if (out.length >= maxCount) break;
+  }
+  return out;
+}
+
+export function buildDiffPatch(pkg, autoLinks = {}, llmResults = {}, domainMap = null) {
   const norm = normalizePendingPackage(pkg);
   const stamp = llmResults.generatedAt || nowStamp();
   const autoRel = autoLinks.autoRelatedByNote || {};
   const llmNotes = llmResults.notePatches || {};
   const llmZettels = llmResults.zettelPatches || {};
   const llmBooks = llmResults.bookPatches || {};
+  const hasDomainMap = Boolean(domainMap && typeof domainMap === "object" && Object.keys(domainMap).length > 0);
 
   const notePatches = {};
   const checkedNoteIds = [];
@@ -471,9 +551,11 @@ export function buildDiffPatch(pkg, autoLinks = {}, llmResults = {}) {
     if (n.needTag && lp.tag && norm.allowedPurposeTags.includes(lp.tag)) {
       out.tag = lp.tag;
     }
-    if (Array.isArray(lp.aiDomains) && lp.aiDomains.length) {
-      const cleaned = lp.aiDomains.map((x) => sanitizeTerm(x, 12)).filter(Boolean).slice(0, 3);
-      if (cleaned.length && !sameStrArr(n.aiDomains, cleaned)) out.aiDomains = cleaned;
+    const candidateDomains = Array.isArray(lp.aiDomains) && lp.aiDomains.length
+      ? applyDomainMapList(lp.aiDomains, domainMap, 3)
+      : (hasDomainMap && n.aiDomains.length ? applyDomainMapList(n.aiDomains, domainMap, 3) : []);
+    if (candidateDomains.length && !sameStrArr(n.aiDomains, candidateDomains)) {
+      out.aiDomains = candidateDomains;
     }
     if (Array.isArray(lp.aiKeywords) && lp.aiKeywords.length) {
       const cleaned = lp.aiKeywords.map((x) => sanitizeTerm(x, 16)).filter(Boolean).slice(0, 4);
@@ -503,6 +585,17 @@ export function buildDiffPatch(pkg, autoLinks = {}, llmResults = {}) {
     }
   }
 
+  // 若提供事后同义词映射表，同时对 allNotesIndex 里需要归一的历史书摘做纯 Diff 替换
+  if (hasDomainMap) {
+    for (const idxNote of norm.extraIndexNotes) {
+      if (!idxNote.aiDomains.length) continue;
+      const mapped = applyDomainMapList(idxNote.aiDomains, domainMap, 3);
+      if (mapped.length && !sameStrArr(idxNote.aiDomains, mapped)) {
+        notePatches[idxNote.id] = { aiDomains: mapped };
+      }
+    }
+  }
+
   const zettelPatches = {};
   const checkedZettelIds = [];
   for (const task of norm.pendingZettelTasks) {
@@ -510,6 +603,13 @@ export function buildDiffPatch(pkg, autoLinks = {}, llmResults = {}) {
     if (!z) continue;
     const lp = llmZettels[z.id];
     if (!lp || typeof lp !== "object") {
+      if (hasDomainMap && Array.isArray(z.aiDomains) && z.aiDomains.length) {
+        const mapped = applyDomainMapList(z.aiDomains, domainMap, 4);
+        if (mapped.length && !sameStrArr(z.aiDomains, mapped)) {
+          zettelPatches[z.id] = { aiMetaHash: computeZettelMetaHash(z.title, z.body), aiDomains: mapped };
+          continue;
+        }
+      }
       checkedZettelIds.push(z.id);
       continue;
     }
@@ -521,10 +621,10 @@ export function buildDiffPatch(pkg, autoLinks = {}, llmResults = {}) {
     } else if (lp.aiKindChecked) {
       out.aiKindChecked = true;
     }
-    if (Array.isArray(lp.aiDomains) && lp.aiDomains.length) {
-      const cleaned = lp.aiDomains.map((x) => sanitizeTerm(x, 12)).filter(Boolean).slice(0, 4);
-      if (cleaned.length && !sameStrArr(z.aiDomains || [], cleaned)) out.aiDomains = cleaned;
-    }
+    const zDomains = Array.isArray(lp.aiDomains) && lp.aiDomains.length
+      ? applyDomainMapList(lp.aiDomains, domainMap, 4)
+      : (hasDomainMap && Array.isArray(z.aiDomains) ? applyDomainMapList(z.aiDomains, domainMap, 4) : []);
+    if (zDomains.length && !sameStrArr(z.aiDomains || [], zDomains)) out.aiDomains = zDomains;
     if (Array.isArray(lp.aiKeywords) && lp.aiKeywords.length) {
       const cleaned = lp.aiKeywords.map((x) => sanitizeTerm(x, 16)).filter(Boolean).slice(0, 6);
       if (cleaned.length && !sameStrArr(z.aiKeywords || [], cleaned)) out.aiKeywords = cleaned;
@@ -548,7 +648,7 @@ export function buildDiffPatch(pkg, autoLinks = {}, llmResults = {}) {
     schema: "weread-ai-enrichment-patch/v1",
     generatedAt: stamp,
     markLinksChecked: true,
-    ...(llmResults.replaceDomains ? { replaceDomains: true } : {}),
+    ...((llmResults.replaceDomains || hasDomainMap) ? { replaceDomains: true } : {}),
     ...(llmResults.replaceKeywords ? { replaceKeywords: true } : {}),
     ...(checkedNoteIds.length ? { checkedNoteIds } : {}),
     ...(checkedZettelIds.length ? { checkedZettelIds } : {}),
@@ -686,22 +786,33 @@ function main() {
   if (cmd === "prepare") {
     if (!pos[1]) throw new Error("缺少 <pending.json> 路径");
     const outDir = String(flags.out || "./offline-ai-work");
-    fs.mkdirSync(outDir, { recursive: true });
+    const shardsDir = path.join(outDir, "shards");
+    fs.mkdirSync(shardsDir, { recursive: true });
     const pkg = JSON.parse(fs.readFileSync(pos[1], "utf8"));
     const t0 = Date.now();
-    const { autoLinks, llmTasks } = runPrepare(pkg, {
+    const { autoLinks, noteShards, digestShards, llmTasks } = runPrepare(pkg, {
       relThreshold: flags["rel-threshold"],
-      attachThreshold: flags["attach-threshold"]
+      attachThreshold: flags["attach-threshold"],
+      shardSize: flags["shard-size"],
+      digestShardSize: flags["digest-shard-size"]
     });
     const autoPath = path.join(outDir, "auto-links.json");
     const tasksPath = path.join(outDir, "llm-tasks.json");
     fs.writeFileSync(autoPath, JSON.stringify(autoLinks));
     fs.writeFileSync(tasksPath, JSON.stringify(llmTasks));
+    const pad3 = (n) => String(n).padStart(3, "0");
+    noteShards.forEach((sh) => {
+      fs.writeFileSync(path.join(shardsDir, `notes_${pad3(sh.shardIndex)}.json`), JSON.stringify(sh));
+    });
+    digestShards.forEach((sh) => {
+      fs.writeFileSync(path.join(shardsDir, `digests_${pad3(sh.shardIndex)}.json`), JSON.stringify(sh));
+    });
     console.log(JSON.stringify({
       ok: true,
       elapsedMs: Date.now() - t0,
       autoPath,
       tasksPath,
+      shardsDir,
       autoRelatedNotes: autoLinks.relatedCount,
       llmTaskCounts: llmTasks.counts
     }, null, 2));
@@ -713,8 +824,9 @@ function main() {
     const pkg = JSON.parse(fs.readFileSync(pos[1], "utf8"));
     const autoLinks = flags.auto ? JSON.parse(fs.readFileSync(String(flags.auto), "utf8")) : {};
     const llmResults = flags.llm ? JSON.parse(fs.readFileSync(String(flags.llm), "utf8")) : {};
+    const domainMap = flags["domain-map"] ? JSON.parse(fs.readFileSync(String(flags["domain-map"]), "utf8")) : null;
     const outPath = String(flags.out || "weread-ai-patch.json");
-    const patch = buildDiffPatch(pkg, autoLinks, llmResults);
+    const patch = buildDiffPatch(pkg, autoLinks, llmResults, domainMap);
     const report = validatePatchAgainstPending(pkg, patch);
     fs.writeFileSync(outPath, JSON.stringify(patch));
     console.log(JSON.stringify({ outPath, validation: report }, null, 2));

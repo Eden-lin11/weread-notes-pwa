@@ -326,27 +326,38 @@ function sanitizeMatches(mode, parsed, validIds) {
 }
 
 // ==================== 2. 离线批量增量预标注（5 项任务） ====================
+// 36 个完全中立、跨所有人类书库通用的标准一级学科底座（零个人书库数据，确保线上增量与离线分片词表一致）
+const STANDARD_DOMAINS = [
+  "心理学", "哲学", "历史", "社会学", "经济学", "金融投资", "商业管理", "个人成长",
+  "认知思维", "效率方法", "沟通表达", "人际关系", "情绪疗愈", "文学小说", "诗歌散文", "传记回忆",
+  "艺术美学", "影视音乐", "建筑设计", "教育学习", "政治国际", "法律伦理", "人类学", "宗教灵性",
+  "生命科学", "医学健康", "物理天文", "数学逻辑", "计算机AI", "工程技术", "自然地理", "科普通识",
+  "传播媒介", "文化研究", "生活方式", "职场创业"
+];
+
 function buildBatchPrompts(task, payload) {
   if (task === "tag_notes") {
     const allowedTags = cleanStrArray(payload.allowedTags, 12, 16);
     const tagList = allowedTags.length ? allowedTags : ["洞察/观点", "方法/实践", "知识/事实", "金句/文采", "阅读随记"];
     const existingDomains = cleanStrArray(payload.existingDomains, 35, 16);
+    const extraDomains = existingDomains.filter((d) => !STANDARD_DOMAINS.includes(d)).slice(0, 12);
     const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 22);
 
     const sys = [
       "你是个人知识库（PKM）书摘精标助手，负责给批量阅读划线一次性生成高价值结构化元数据，以便后续零成本本地精准召回。",
       "必须严格只输出一个 JSON 对象，不要有任何解释或多余文字，格式为：",
-      '{"results":[{"id":"书摘id","tag":"用途标签","domains":["学科或领域1","主题2"],"keywords":["隐性概念词1","概念词2"]}]}',
+      '{"results":[{"id":"书摘id","tag":"用途标签","domains":["标准学科1","标准学科2"],"keywords":["隐性概念词1","概念词2"]}]}',
       `1) tag 必须严格从以下列表选 1 个最准确的：${tagList.join("、")}。`,
-      "   判别标准：有深刻规律/反常识判断选「洞察/观点」；有可执行步骤/策略选「方法/实践」；科普概念/历史数据/事实选「知识/事实」；优美文学表达/修辞选「金句/文采」；无独立信息量的剧情片段或零碎感叹选「阅读随记」。",
-      "2) domains（1~3 个，2~6字中文）：标注该条书摘所属的学科、领域或深层主题（例如：认知心理学、行为经济学、亲密关系、系统思维、情绪疗愈、商业策略、神经科学、文学叙事）。" +
-        (existingDomains.length ? `优先复用已有领域词以保持聚合：${existingDomains.join("、")}。` : ""),
-      "3) keywords（2~4 个，2~8字中文）：提炼这段话背后隐含的底层模型、术语或核心概念词（哪怕原文没出现这个词也要提炼，方便跨书零字重合召回）。若为纯「阅读随记」且无实质概念，domains/keywords 可返回空数组。"
+      "   判别标准：有深刻规律/反常识判断选「洞察/观点」；有可执行步骤/策略选「方法/实践」；科普概念/历史数据/事实选「知识/事实」；优美文学表达/修辞选「金句/文采」；无独立信息量的剧情片段或零碎感叹选「阅读随记」（注意：结合书名、学科分类和章节名判断短句，不要仅因字数短就误判为阅读随记）。",
+      `2) domains（1~2 个）：必须优先从以下 36 个通用标准一级学科中选取，严禁随意生造同义细词（如不要造“认知心理学/哲学思辨”，直接用“心理学/哲学”）：${STANDARD_DOMAINS.join("、")}。` +
+        (extraDomains.length ? `若均不贴合，可复用已有高频词：${extraDomains.join("、")}。` : ""),
+      "3) keywords（2~4 个，2~8字中文）：提炼这段话背后隐含的底层模型、术语或核心概念词（哪怕原文没出现这个词也要提炼，方便跨书零字重合召回）。"
     ].join("\n");
 
-    const user = items.map((n, i) =>
-      `${i + 1}. id="${n.id}" | 《${trimStr(n.book, 32)}》 | 划线：${trimStr(n.quote, 160)}${n.thought ? ` | 想法：${trimStr(n.thought, 90)}` : ""}`
-    ).join("\n");
+    const user = items.map((n, i) => {
+      const ctx = [trimStr(n.category, 16), trimStr(n.chapter, 28)].filter(Boolean).join("·");
+      return `${i + 1}. id="${n.id}" | 《${trimStr(n.book, 32)}》${ctx ? `[${ctx}]` : ""} | 划线：${trimStr(n.quote, 160)}${n.thought ? ` | 想法：${trimStr(n.thought, 90)}` : ""}`;
+    }).join("\n");
 
     return { sys, user, maxTokens: 2600, validIds: new Set(items.map((x) => String(x.id))), tagList };
   }
@@ -354,14 +365,16 @@ function buildBatchPrompts(task, payload) {
   if (task === "tag_zettels") {
     const existingTags = cleanStrArray(payload.existingTags, 40, 18);
     const existingDomains = cleanStrArray(payload.existingDomains, 35, 16);
+    const extraDomains = existingDomains.filter((d) => !STANDARD_DOMAINS.includes(d)).slice(0, 12);
     const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 15);
 
     const sys = [
       "你是卢曼卡片盒知识分类与概念提炼专家。",
       "必须严格只输出一个 JSON 对象，不要有任何解释或多余文字，格式为：",
-      '{"results":[{"id":"卡片id","tags":["主题词1","主题词2"],"domains":["学科领域1","领域2"],"keywords":["隐性模型词1","词2","词3"]}]}',
+      '{"results":[{"id":"卡片id","tags":["主题词1","主题词2"],"domains":["标准学科1","标准学科2"],"keywords":["隐性模型词1","词2","词3"]}]}',
       `1) tags（1~3 个，2~8字中文）：用于 MOC 主题索引聚合，强烈优先复用已有主题词表：${existingTags.length ? existingTags.join("、") : "（暂无，按卡片核心主题凝练）"}。`,
-      `2) domains（1~3 个，2~6字中文）：卡片所属学科/知识领域，优先复用：${existingDomains.length ? existingDomains.join("、") : "认知心理学、经济学、哲学、系统思维、个人成长等"}。`,
+      `2) domains（1~2 个）：必须优先从 36 个标准一级学科中选取（严禁生造同义细词）：${STANDARD_DOMAINS.join("、")}。` +
+        (extraDomains.length ? `补充复用高频词：${extraDomains.join("、")}。` : ""),
       "3) keywords（3~5 个，2~8字中文）：提炼卡片背后的跨学科底层模型、经典概念或同构术语（用于零字重合跨书推荐召回）。"
     ].join("\n");
 
