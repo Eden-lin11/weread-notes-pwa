@@ -955,7 +955,7 @@ export async function onRequest(context) {
   }
 
   if (action === "tts") {
-    return handleTtsAction({ env, body, cfReady, geminiReady, usedToday, dailyLimit, kv, usageKey });
+    return handleTtsAction({ env, body, geminiReady, usedToday, dailyLimit, kv, usageKey });
   }
 
   if (action !== "match" && action !== "batch") {

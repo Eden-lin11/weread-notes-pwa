@@ -178,7 +178,6 @@
       return oc.includes("keepAsSeed") ? "zettel.save_seed" : "zettel.save";
     }
     if (id === "zettelSaveAsSeedBtn" || oc.includes("openSpawnSeedModal") || oc.includes("confirmAddSpawnSeed")) return "zettel.save_seed";
-    if (id === "quickScoreSubmitBtn") return "shelf.quick_score_save";
 
     if (oc.includes("switchTab('review')") || oc.includes('switchTab("review")')) return "nav.review";
     if (oc.includes("switchTab('shelf')") || oc.includes('switchTab("shelf")')) return "nav.shelf";
@@ -228,10 +227,10 @@
     if (oc.includes("addSemanticRecLink(") || oc.includes("toggleLocalAiSemantic") || oc.includes("toggleLocalAiEnabled")) return "zettel.ai_link";
     if (oc.includes("triggerCloudAiFor")) return "zettel.cloud_ai";
     if (oc.includes("openAttachZettelModal(") || oc.includes("attachZettelFromNoteEdit")) return "attach.open";
-    if (oc.includes("confirmAttachNoteToZettel(") || oc.includes("quickAttachNoteToExistingZettel")) return "attach.confirm";
+    if (oc.includes("confirmAttachNoteToZettel(") || oc.includes("quickAttachNoteToExistingZettel") || oc.includes("applyCloudAiAttach(")) return "attach.confirm";
     if (oc.includes("openMocModal(") || oc.includes("createMocFromSuggestedTag")) return "moc.open_editor";
     if (oc.includes("saveMocModal(")) return "moc.save";
-    if (oc.includes("saveQuickCapture")) return "quick_capture.save";
+    if (oc.includes("submitQuickCapture") || oc.includes("saveQuickCapture")) return "quick_capture.save";
 
     if (oc.includes("exportFullBackup") || oc.includes("toggleAutoSnapshotsList")) return "backup.export_json";
     if (oc.includes("exportZettelKnowledgeBaseMd")) return "backup.export_obsidian";

@@ -221,37 +221,6 @@
     });
   }
 
-  async function saveVectorsBatchToDb(entries) {
-    if (!entries || !entries.length) return 0;
-    entries.forEach((entry) => {
-      state.vecMap.set(entry.key, { kind: entry.kind, id: entry.id, hash: entry.hash, vec: entry.vec });
-    });
-    const db = await openVecDb();
-    if (!db) return entries.length;
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction(VEC_STORE, "readwrite");
-        const store = tx.objectStore(VEC_STORE);
-        const now = Date.now();
-        entries.forEach((entry) => {
-          store.put({
-            key: entry.key,
-            kind: entry.kind,
-            id: entry.id,
-            hash: entry.hash,
-            model: MODEL_ID,
-            vec: entry.vec,
-            updatedAt: now
-          });
-        });
-        tx.oncomplete = () => resolve(entries.length);
-        tx.onerror = () => resolve(0);
-      } catch {
-        resolve(0);
-      }
-    });
-  }
-
   // ==================== 数学与语义关系判定 ====================
   function dotProduct(a, b) {
     if (!a || !b || a.length !== b.length || !a.length) return 0;
@@ -706,6 +675,11 @@
   // ==================== 永久卡编辑器实时语义联想（写新卡几十毫秒推送内核相通/相反旧卡） ====================
   function scheduleDraftSemanticRecs(immediate = false) {
     clearTimeout(state.draftTimer);
+    // 在线且已解锁私人云端 AI 时，优先走高速云端模型，不重复跑本地向量推理省电省屏
+    if (typeof shouldSuppressLocalAiUi === "function" && shouldSuppressLocalAiUi("editor")) {
+      renderEditorSemanticPanel();
+      return;
+    }
     renderEditorSemanticPanel();
     if (!isLocalAiEnabled()) return;
 
@@ -781,6 +755,12 @@
   function renderEditorSemanticPanel(explicitHits = null, elapsedMs = 0) {
     const box = document.getElementById("zettelEditorSemanticBox");
     if (!box) return;
+    // 在线且云端 AI 正常时隐藏本地向量推荐区块，仅断网/云端不可用/未解锁时作为离线兜底展示
+    if (typeof shouldSuppressLocalAiUi === "function" && shouldSuppressLocalAiUi("editor")) {
+      box.classList.add("hidden");
+      box.replaceChildren();
+      return;
+    }
     const prefs = getAiPrefs();
     const esc = typeof escapeHtml === "function" ? escapeHtml : (s) => String(s || "");
     const eAttr = typeof escAttr === "function" ? escAttr : (s) => encodeURIComponent(String(s || ""));
@@ -840,10 +820,11 @@
     }
 
     const msBadge = (elapsedMs || state.lastInferMs) ? `${elapsedMs || state.lastInferMs}ms · ` : "";
+    const isOfflineFallback = typeof hasCloudAiKey === "function" && hasCloudAiKey();
     box.classList.remove("hidden");
     box.innerHTML = `
       <div class="ai-sem-head">
-        <span>🧠 本地 AI 智能双链（${visibleHits.length} 张语义共鸣/碰撞）</span>
+        <span>🧠 ${isOfflineFallback ? "离线兜底 · 本地 AI 双链" : "本地 AI 智能双链"}（${visibleHits.length} 张语义共鸣/碰撞）</span>
         <span class="ai-sem-meta">${esc(msBadge)}${esc((state.device || "WASM").toUpperCase())} 本机离线</span>
       </div>
       <div class="ai-sem-list">
@@ -926,11 +907,17 @@
     }
 
     if (detailEl) {
+      const cloudUnlocked = typeof hasCloudAiKey === "function" && hasCloudAiKey();
+      const modeHint = cloudUnlocked
+        ? "当前已解锁高速云端 AI：在线时平时自动隐藏本地推荐不占屏，仅在断网或云端不可用时自动切换为本机向量兜底。"
+        : "";
       if (!prefs.enabled) {
-        detailEl.textContent = "开启后首次下载约 24MB 量化版中文语义模型（bge-small-zh-v1.5），永久缓存在本机浏览器，断网可用、0 费用、笔记绝不上传。";
+        detailEl.textContent = modeHint
+          ? `${modeHint} 如需断网兜底，开启后会下载约 24MB 量化模型并缓存在本机。`
+          : "开启后首次下载约 24MB 量化版中文语义模型（bge-small-zh-v1.5），永久缓存在本机浏览器，断网可用、0 费用、笔记绝不上传。";
       } else {
         const extra = state.statusText ? `${state.statusText} · ` : "";
-        detailEl.textContent = `${extra}已索引永久卡 ${zDone}/${zTotal} 张、书摘 ${nDone}/${nTotal} 条。`;
+        detailEl.textContent = `${modeHint ? `${modeHint} ` : ""}${extra}已索引永久卡 ${zDone}/${zTotal} 张、书摘 ${nDone}/${nTotal} 条。`;
       }
     }
 

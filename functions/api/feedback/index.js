@@ -196,15 +196,16 @@ export async function onRequest(context) {
     return jsonRes({ ok: false, error: "提交内容过大，请精简后重试" }, 413, request);
   }
 
-  // 基于边缘缓存做 30 秒单 IP 节流，不消耗 KV 写入配额
+  // 基于边缘缓存做 30 秒单 IP 节流（仅检查，校验通过且推送成功后再写入，避免失败无法重试）
   const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim();
-  if (clientIp && typeof caches !== "undefined" && caches.default) {
+  const rateKey = (clientIp && typeof caches !== "undefined" && caches.default)
+    ? new Request(`https://feedback-rate.local/${encodeURIComponent(clientIp)}`)
+    : null;
+  if (rateKey) {
     try {
-      const rateKey = new Request(`https://feedback-rate.local/${encodeURIComponent(clientIp)}`);
       if (await caches.default.match(rateKey)) {
         return jsonRes({ ok: false, error: "提交过于频繁，请 30 秒后再试" }, 429, request);
       }
-      await caches.default.put(rateKey, new Response("1", { headers: { "Cache-Control": "max-age=30" } }));
     } catch {}
   }
 
@@ -309,6 +310,12 @@ export async function onRequest(context) {
         502,
         request
       );
+    }
+
+    if (rateKey) {
+      try {
+        await caches.default.put(rateKey, new Response("1", { headers: { "Cache-Control": "max-age=30" } }));
+      } catch {}
     }
 
     return jsonRes({ ok: true, id }, 200, request);

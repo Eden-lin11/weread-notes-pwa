@@ -163,9 +163,9 @@ async function callWeReadGateway(apiKey, payload, secrets = [], maxAttempts = 3)
 function timingSafeEqualStr(a, b) {
   const s1 = String(a || "");
   const s2 = String(b || "");
-  if (s1.length !== s2.length) return false;
-  let diff = 0;
-  for (let i = 0; i < s1.length; i++) diff |= s1.charCodeAt(i) ^ s2.charCodeAt(i);
+  const maxLen = Math.max(s1.length, s2.length);
+  let diff = s1.length ^ s2.length;
+  for (let i = 0; i < maxLen; i++) diff |= (s1.charCodeAt(i) || 0) ^ (s2.charCodeAt(i) || 0);
   return diff === 0;
 }
 
@@ -693,10 +693,18 @@ export async function onRequest(context) {
     // Action 5: 轻量检查微信读书是否有新进度或新笔记（仅 2 次子请求，用于每日首次打开自动检查）
     if (action === "check") {
       const sinceSec = Math.max(0, Number(reqBody.sinceSec || 0));
+      let firstAuthErr = null;
+      const safeCheck = (p) => p.catch((err) => {
+        if (!firstAuthErr && (err?.httpStatus === 401 || err?.httpStatus === 403)) firstAuthErr = err;
+        return null;
+      });
       const [shelfRes, nbRes] = await Promise.all([
-        callWeReadGateway(auth.apiKey, { api_name: "/shelf/sync" }, auth.secrets).catch(() => null),
-        callWeReadGateway(auth.apiKey, { api_name: "/user/notebooks", count: 100 }, auth.secrets).catch(() => null)
+        safeCheck(callWeReadGateway(auth.apiKey, { api_name: "/shelf/sync" }, auth.secrets)),
+        safeCheck(callWeReadGateway(auth.apiKey, { api_name: "/user/notebooks", count: 100 }, auth.secrets))
       ]);
+      if (firstAuthErr) {
+        return jsonRes({ ok: false, error: firstAuthErr.message }, firstAuthErr.httpStatus);
+      }
       if (!shelfRes && !nbRes) {
         return jsonRes({ ok: false, error: "暂无法连接微信读书检查更新" }, 502);
       }

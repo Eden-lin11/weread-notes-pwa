@@ -826,7 +826,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261231-r26";
+const APP_BUILD = "20261231-r27";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -1897,24 +1897,6 @@ function updateBackToTopVisibility() {
 }
 window.addEventListener("scroll", updateBackToTopVisibility, { passive: true });
 
-function toggleFullscreen() {
-  const docEl = document.documentElement;
-  const isFs = document.fullscreenElement || document.webkitFullscreenElement;
-  if (!isFs) {
-    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
-    if (req) {
-      Promise.resolve(req.call(docEl)).catch(() => {
-        showToast("当前浏览器不支持直接全屏，可点菜单「添加到主屏幕」以无网址栏模式打开");
-      });
-    } else {
-      showToast("可点浏览器菜单「添加到主屏幕」实现全屏无网址栏");
-    }
-  } else {
-    const ex = document.exitFullscreen || document.webkitExitFullscreen;
-    if (ex) Promise.resolve(ex.call(document)).catch(() => {});
-  }
-}
-
 function syncFullscreenBtnIcon() {
   const btn = document.getElementById("fullscreenToggleBtn");
   if (!btn) return;
@@ -2193,10 +2175,6 @@ function updateEmptyWelcomeCard() {
 }
 
 let currentShelfSubMode = "unified";
-function switchShelfSubMode() {
-  currentShelfSubMode = "unified";
-  if (typeof renderShelf === "function") renderShelf();
-}
 
 function switchTab(name, fromPop = false) {
   if (typeof stopNoteTts === "function") stopNoteTts();
@@ -2724,21 +2702,6 @@ function restoreDeletedNote(encodedId) {
   renderTrashModal();
   if (currentBatch.length === 0 && notes.length > 0) pickFiveNotes();
   showToast("已恢复该条笔记");
-}
-
-function clearBlocklist() {
-  openConfirmModal(
-    "恢复屏蔽名单",
-    "确定清空已删除屏蔽名单吗？清空后下次导入会重新出现这些书和笔记。",
-    () => {
-      deletedBooks = [];
-      deletedNotes = [];
-      saveAll();
-      updateSummary();
-      showToast("已清空屏蔽名单");
-    },
-    "确定清空"
-  );
 }
 
 // --- 解析单本微信读书 Markdown（过滤已删除名单） ---
@@ -5991,10 +5954,6 @@ function stepShelfCapsuleBy(dir) {
   if (nextVal) selectAnnualYear(nextVal);
 }
 
-function toggleBooksSortDrawer() {
-  toggleShelfSortDrawer();
-}
-
 function onYearFilterChange() {
   const y = document.getElementById("bookYearFilter")?.value || "ALL";
   const mSel = document.getElementById("bookMonthFilter");
@@ -6039,10 +5998,6 @@ function getPeriodBooks(includeDropped = false) {
     });
   }
   return pool;
-}
-
-function getFilteredBooksForTab() {
-  return getPeriodBooks(false);
 }
 
 function calcPeriodDays(list) {
@@ -6604,25 +6559,7 @@ function importAiJson() {
   }
 }
 
-
-
-function clearMyScore(encodedTitle, idx) {
-  const title = decodeURIComponent(encodedTitle);
-  bookEdits[title] = bookEdits[title] || { words: "", douban: "", myScore: "" };
-  bookEdits[title].myScore = "";
-  const inputEl = document.getElementById(`scoreInput-${idx}`);
-  const starFill = document.getElementById(`myStar-${idx}`);
-  const badge = document.getElementById(`scoreBadge-${idx}`);
-  const clrBtn = document.getElementById(`scoreClr-${idx}`);
-  if (inputEl) inputEl.value = "";
-  if (starFill) starFill.style.width = "0%";
-  if (badge) { badge.textContent = "未评"; badge.classList.add("empty"); }
-  if (clrBtn) clrBtn.style.visibility = "hidden";
-  saveAll();
-  updateBookStats();
-}
-
-// --- 卢曼卡片笔记法（第一步）：文献卡 → 永久卡提炼 + 树状编号 ---
+// --- 卢曼卡片笔记法（第一步）：文献卡 → 永久卡提炼 + 自然流水号 ---
 let editingZettelId = "";
 let activeZettelDraftId = "";
 let draftZettelSourceNoteId = "";
@@ -7068,14 +7005,6 @@ function getLinkTargetLabel(id) {
 
 let draftZettelLinkReasons = {};
 
-function updateDraftLinkReason(encodedId, val) {
-  const id = decodeURIComponent(encodedId);
-  const clean = String(val || "").trim();
-  if (clean) draftZettelLinkReasons[id] = clean;
-  else delete draftZettelLinkReasons[id];
-  saveZettelDraft();
-}
-
 function toggleDraftCompassDir(encodedId, dirKey) {
   const id = decodeURIComponent(encodedId);
   const parsed = parseLinkReason(draftZettelLinkReasons[id] || "");
@@ -7215,16 +7144,6 @@ function jumpToZettelCard(id) {
   });
 }
 
-function numToLetters(n) {
-  let s = "";
-  let x = n;
-  while (x >= 0) {
-    s = String.fromCharCode(97 + (x % 26)) + s;
-    x = Math.floor(x / 26) - 1;
-  }
-  return s;
-}
-
 function generateNextZettelCode() {
   // v2.4 起彻底移除父子嵌套编码，所有永久卡（含原历史子卡）统一采用自然正整数流水号
   const existing = new Set(zettelCards.map((c) => String(c.code || "").trim()));
@@ -7297,144 +7216,10 @@ function isDescendantCode(ancestorCode, candidateCode) {
   return false;
 }
 
-function isInvalidParentCandidate(c) {
-  if (!zettelParentExcludeId) return false;
-  if (c.id === zettelParentExcludeId) return true;
-  const selfCard = zettelCards.find((x) => x.id === zettelParentExcludeId);
-  if (selfCard && isDescendantCode(selfCard.code, c.code)) return true;
-  return false;
-}
-
-function populateZettelParentOptions(selectedParent = "", excludeId = "") {
-  zettelParentExcludeId = excludeId || "";
+function populateZettelParentOptions(selectedParent = "") {
   const hidden = document.getElementById("zettelParentSelect");
   if (hidden) hidden.value = selectedParent || "";
-  const sInp = document.getElementById("zettelParentSearch");
-  if (sInp) sInp.value = "";
-  const resBox = document.getElementById("zettelParentResults");
-  if (resBox) { resBox.replaceChildren(); resBox.classList.add("hidden"); }
-  renderZettelParentCurrent();
-  renderZettelParentRecs();
-}
-
-function renderZettelParentCurrent() {
-  const box = document.getElementById("zettelParentCurrent");
-  const code = (document.getElementById("zettelParentSelect")?.value || "").trim();
-  if (!box) return;
-  if (!code) {
-    box.innerHTML = `<span class="parent-current-pill trunk">🌳 默认：独立主干父卡</span>`;
-    if (typeof syncZettelArchiveSummary === "function") syncZettelArchiveSummary();
-    return;
-  }
-  const p = zettelCards.find((c) => c.code === code);
-  const label = p ? `${p.code} · ${(p.title || p.body || "").slice(0, 18)}` : code;
-  box.innerHTML = `<span class="parent-current-pill">🌿 挂在 ${escapeHtml(label)} <button type="button" style="border:none;background:none;color:#4338ca;cursor:pointer;font-weight:700;padding:0 2px;" onclick="selectZettelParent('')" title="改为主干父卡">×</button></span>`;
   if (typeof syncZettelArchiveSummary === "function") syncZettelArchiveSummary();
-}
-
-function selectZettelParent(code) {
-  const nextParent = (code || "").trim();
-  if (editingZettelId && nextParent) {
-    const selfCard = zettelCards.find((x) => x.id === editingZettelId);
-    if (selfCard && isDescendantCode(selfCard.code, nextParent)) {
-      showToast("不能将自己或自己的子卡设为父卡（会形成循环）");
-      return;
-    }
-  }
-  const hidden = document.getElementById("zettelParentSelect");
-  const prevParent = (hidden?.value || "").trim();
-  if (hidden) hidden.value = nextParent;
-  const sInp = document.getElementById("zettelParentSearch");
-  if (sInp) sInp.value = "";
-  const resBox = document.getElementById("zettelParentResults");
-  if (resBox) { resBox.replaceChildren(); resBox.classList.add("hidden"); }
-  renderZettelParentCurrent();
-  renderZettelParentRecs();
-  onZettelParentChange();
-  if (editingZettelId && nextParent !== prevParent) {
-    const suggested = generateNextZettelCode(nextParent);
-    const curCode = (document.getElementById("zettelCodeInput")?.value || "").trim();
-    if (suggested && suggested !== curCode) {
-      openConfirmModal(
-        "更换父卡：是否重算编号？",
-        `已切换父卡为「${nextParent || "独立主干父卡"}」。你可以按新父卡重算编号为 ${suggested}，也可以保留原编号 ${curCode}（树状层级仍会按新父卡准确缩进）。`,
-        () => {
-          const cInp = document.getElementById("zettelCodeInput");
-          if (cInp) cInp.value = suggested;
-          syncZettelCodeDisplay();
-          showToast(`编号已更新为 ${suggested}`);
-        },
-        `重算为 ${suggested}`,
-        "保留原编号",
-        () => {}
-      );
-    }
-  }
-}
-
-function renderZettelParentSearch() {
-  const kw = (document.getElementById("zettelParentSearch")?.value || "").trim().toLowerCase();
-  const box = document.getElementById("zettelParentResults");
-  if (!box) return;
-  if (!kw) {
-    box.replaceChildren();
-    box.classList.add("hidden");
-    return;
-  }
-  const tokens = kw.split(/\s+/).filter(Boolean);
-  const matches = zettelCards
-    .filter((c) => !isInvalidParentCandidate(c))
-    .filter((c) => {
-      const hay = `${c.code} ${c.title || ""} ${c.body || ""} ${c.sourceBook || ""} ${(c.tags || []).join(" ")}`.toLowerCase();
-      return tokens.every((tk) => hay.includes(tk));
-    })
-    .sort((a, b) => compareZettelCodes(a.code, b.code))
-    .slice(0, 8);
-  if (!matches.length) {
-    box.innerHTML = `<div class="muted" style="padding:6px 8px;font-size:12px;">没有匹配的父卡，留空将默认作为独立主干父卡</div>`;
-    box.classList.remove("hidden");
-    return;
-  }
-  box.innerHTML = matches.map((c) => `
-    <div class="zettel-link-item" onclick="selectZettelParent('${escAttr(c.code)}')">
-      <span><b>${escapeHtml(c.code)}</b> · ${escapeHtml((c.title || c.body || "").slice(0, 32))}</span>
-      <span style="color:#4f46e5;font-size:11px;flex-shrink:0;">选为父卡</span>
-    </div>
-  `).join("");
-  box.classList.remove("hidden");
-}
-
-function renderZettelParentRecs() {
-  const box = document.getElementById("zettelParentRecs");
-  if (!box) return;
-  const curParent = (document.getElementById("zettelParentSelect")?.value || "").trim();
-  const pool = zettelCards.filter((c) => !isInvalidParentCandidate(c) && c.code !== curParent);
-  if (!pool.length) {
-    box.innerHTML = `<span class="muted" style="font-size:11.5px;">暂无其他可选父卡，当前将直接作为主干父卡</span>`;
-    return;
-  }
-  const titleVal = (document.getElementById("zettelTitleInput")?.value || "").trim();
-  const bodyVal = (document.getElementById("zettelBodyInput")?.value || "").trim();
-  const bookVal = (document.getElementById("zettelSourceBookInput")?.value || "").trim();
-  const srcNote = draftZettelSourceNoteId ? notes.find((n) => n.id === draftZettelSourceNoteId) : null;
-  const seedText = `${titleVal} ${bodyVal} ${bookVal} ${srcNote ? (srcNote.book + " " + srcNote.quote) : ""} ${(draftZettelTags || []).join(" ")}`;
-  const seedKw = typeof extractMeaningfulKeywords === "function"
-    ? extractMeaningfulKeywords({ quote: seedText, thought: "", chapter: "" })
-    : [];
-
-  const scored = pool.map((c) => {
-    let score = !c.parentCode ? 1.5 : 0.5;
-    if (bookVal && c.sourceBook && c.sourceBook === bookVal) score += 4;
-    const cText = `${c.title || ""} ${c.body || ""} ${c.sourceBook || ""} ${(c.tags || []).join(" ")}`.toLowerCase();
-    (draftZettelTags || []).forEach((t) => { if ((c.tags || []).includes(t)) score += 3; });
-    seedKw.forEach((k) => { if (k.length >= 2 && cText.includes(k.toLowerCase())) score += 1.5; });
-    return { c, score };
-  }).sort((a, b) => b.score - a.score || compareZettelCodes(a.c.code, b.c.code)).slice(0, 4);
-
-  box.innerHTML = `<div class="row" style="gap:5px;flex-wrap:wrap;align-items:center;">
-    <span class="muted" style="font-size:11px;">✨ 推荐父卡：</span>
-    ${scored.map(({ c }) => `<button type="button" class="parent-rec-chip" onclick="selectZettelParent('${escAttr(c.code)}')">${c.parentCode ? "🌿" : "🌳"} <b>${escapeHtml(c.code)}</b> ${escapeHtml((c.title || c.body || "").slice(0, 14))}</button>`).join("")}
-  </div>`;
 }
 
 let zettelRecPage = 0;
@@ -7446,6 +7231,7 @@ function switchZettelRecMode(mode) {
   document.getElementById("recModeNotesBtn")?.classList.toggle("active", mode === "notes");
   document.getElementById("recModeZettelsBtn")?.classList.toggle("active", mode === "zettels");
   renderZettelNoteRecommendations();
+  if (typeof autoLoadCloudAiForRecModal === "function") autoLoadCloudAiForRecModal();
 }
 
 function scoreZettelsForZettelDraft() {
@@ -7545,6 +7331,7 @@ function scheduleZettelNoteRecs() {
     zettelRecPage = 0;
     renderZettelNoteRecommendations();
     if (typeof renderZettelEditorBacklinksAndUnlinked === "function") renderZettelEditorBacklinksAndUnlinked();
+    if (typeof scheduleAutoCloudAiForEditorZettels === "function") scheduleAutoCloudAiForEditorZettels(false);
     if (typeof scheduleDraftSemanticRecs === "function") scheduleDraftSemanticRecs();
   }, 220);
 }
@@ -7579,6 +7366,7 @@ function openZettelRecModal(mode) {
     m.classList.remove("hidden");
     pushNavState({ tab: currentTabName, view: "modal-zettel-rec" });
   }
+  if (typeof autoLoadCloudAiForRecModal === "function") autoLoadCloudAiForRecModal();
 }
 
 function closeZettelRecModal() {
@@ -7867,18 +7655,25 @@ function renderZettelNoteRecommendations() {
 
   if (!listEl) return;
 
+  // 在线且云端 AI 主力模式正常、且当前草稿有内容时，把本机关键词列表收纳进折叠区，界面主看云端精选（断网/失败自动全展开）
+  const draftLen = ((document.getElementById("zettelTitleInput")?.value || "") + (document.getElementById("zettelBodyInput")?.value || "")).trim().length;
+  const collapseLocalFallback = typeof shouldSuppressLocalAiUi === "function" && shouldSuppressLocalAiUi("rec") && draftLen >= 4;
+  const wrapLocalList = (innerHtml, labelText) => collapseLocalFallback
+    ? `<details style="margin-top:4px;"><summary class="muted" style="cursor:pointer;font-size:11.5px;padding:4px 2px;">${labelText}（平时收起 · 点此展开 ▾）</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">${innerHtml}</div></details>`
+    : innerHtml;
+
   if (zettelRecMode === "zettels") {
     if (!zettelRecs.length) {
-      if (titleEl) titleEl.textContent = "暂未匹配到相关永久卡，可切回「📖 推荐书摘」或直接搜索。";
-      listEl.innerHTML = `<div class="muted" style="font-size:12.5px;padding:12px;text-align:center;">暂无匹配的永久卡</div>`;
+      if (titleEl) titleEl.textContent = collapseLocalFallback ? "" : "暂未匹配到相关永久卡，可切回「📖 推荐书摘」或直接搜索。";
+      listEl.innerHTML = collapseLocalFallback ? "" : `<div class="muted" style="font-size:12.5px;padding:12px;text-align:center;">暂无匹配的永久卡</div>`;
       return;
     }
-    if (titleEl) titleEl.textContent = `找到 ${zettelRecs.length} 张可能相关的永久卡（含雏形卡），一键建立双链：`;
+    if (titleEl) titleEl.textContent = collapseLocalFallback ? "" : `找到 ${zettelRecs.length} 张可能相关的永久卡（含雏形卡），一键建立双链：`;
     const pageSize = 6;
     const totalPages = Math.max(1, Math.ceil(zettelRecs.length / pageSize));
     const page = zettelRecPage % totalPages;
     const slice = zettelRecs.slice(page * pageSize, page * pageSize + pageSize);
-    listEl.innerHTML = slice.map(({ z, reasons }) => `
+    const itemsHtml = slice.map(({ z, reasons }) => `
       <div style="background:#fff;border:1px ${z.isSeed ? "dashed #f59e0b" : "solid #e2e8f0"};border-radius:10px;padding:9px 11px;font-size:12.5px;">
         <div class="between" style="gap:6px;margin-bottom:4px;">
           <span style="font-weight:700;color:#1e293b;">${z.isSeed ? "🌱" : "🧬"} <b>${escapeHtml(z.code)}</b> ${escapeHtml(z.title || "未命名观点")}</span>
@@ -7890,20 +7685,20 @@ function renderZettelNoteRecommendations() {
         </div>
       </div>
     `).join("");
+    listEl.innerHTML = wrapLocalList(itemsHtml, `📂 本机关键词补充候选（${zettelRecs.length} 张）`);
     return;
   }
 
   const recs = noteRecs;
   if (!recs.length) {
-    if (titleEl) titleEl.textContent = "当前还没有匹配的读书笔记，输入标题、正文、主题词或来源书目后会自动更新。";
-    listEl.innerHTML = `<div class="muted" style="font-size:12.5px;padding:12px;text-align:center;">暂无匹配的书摘</div>`;
+    if (titleEl) titleEl.textContent = collapseLocalFallback ? "" : "当前还没有匹配的读书笔记，输入标题、正文、主题词或来源书目后会自动更新。";
+    listEl.innerHTML = collapseLocalFallback ? "" : `<div class="muted" style="font-size:12.5px;padding:12px;text-align:center;">暂无匹配的书摘</div>`;
     return;
   }
 
-  const parentCode = (document.getElementById("zettelParentSelect")?.value || "").trim();
   if (titleEl) {
-    titleEl.textContent = parentCode
-      ? `✨ 基于当前内容与父卡 [${parentCode}] 推荐的相关书摘（共 ${recs.length} 条，长文本可原地展开）`
+    titleEl.textContent = collapseLocalFallback
+      ? ""
       : `✨ 根据当前内容、书目与主题词推荐的相关书摘（共 ${recs.length} 条，长文本可原地展开）`;
   }
 
@@ -7912,7 +7707,7 @@ function renderZettelNoteRecommendations() {
   const page = zettelRecPage % totalPages;
   const slice = recs.slice(page * pageSize, page * pageSize + pageSize);
 
-  listEl.innerHTML = slice.map(({ note: n, reasons }) => `
+  const noteItemsHtml = slice.map(({ note: n, reasons }) => `
     <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;font-size:12.5px;">
       <div class="between" style="gap:6px;margin-bottom:4px;">
         <span style="font-weight:700;color:#1e293b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(formatNoteSource(n))}">📖 ${escapeHtml(formatNoteSource(n))}</span>
@@ -7927,6 +7722,7 @@ function renderZettelNoteRecommendations() {
       </div>
     </div>
   `).join("");
+  listEl.innerHTML = wrapLocalList(noteItemsHtml, `📂 本机关键词补充候选（${recs.length} 条）`);
 }
 
 function onZettelParentChange() {
@@ -8183,6 +7979,7 @@ function openZettelModal(zId = "", parentCode = "", focusField = "", caretOffset
   zettelInitialSnap = getZettelModalSnapshot();
   document.getElementById("zettelModal").classList.remove("hidden");
   resetZettelModalScroll();
+  if (typeof scheduleAutoCloudAiForEditorZettels === "function") scheduleAutoCloudAiForEditorZettels(true);
   pushNavState({ tab: currentTabName, view: "modal-zettel" });
   if (focusField) {
     const map = { title: "zettelTitleInput", body: "zettelBodyInput", code: "zettelCodeInput", sourceBook: "zettelSourceBookInput" };
@@ -8246,6 +8043,7 @@ function openZettelFromNote(encodedNoteId) {
   zettelInitialSnap = getZettelModalSnapshot();
   document.getElementById("zettelModal").classList.remove("hidden");
   resetZettelModalScroll();
+  if (typeof scheduleAutoCloudAiForEditorZettels === "function") scheduleAutoCloudAiForEditorZettels(true);
   pushNavState({ tab: currentTabName, view: "modal-zettel" });
 }
 
@@ -8599,72 +8397,6 @@ function clearZettelActiveFilter() {
   setZettelFilter("all");
 }
 
-function resolveZettelParentCode(card, codeSet = null) {
-  if (!card) return "";
-  const allCodes = codeSet || new Set(zettelCards.map((x) => x.code).filter(Boolean));
-  const explicit = String(card.parentCode || "").trim();
-  if (explicit && explicit !== card.code && allCodes.has(explicit)) return explicit;
-  // 兜底：若历史卡仅改了编号未同步 parentCode，按卢曼编号规则（1a1 -> 1a -> 1）推断直接父卡
-  const code = String(card.code || "").trim();
-  if (!code) return "";
-  const candidates = [];
-  if (/[./-][^./-]+$/.test(code)) {
-    candidates.push(code.replace(/[./-][^./-]+$/, ""));
-  }
-  if (/[a-zA-Z]+$/.test(code)) {
-    candidates.push(code.replace(/[a-zA-Z]+$/, ""));
-  } else if (/[a-zA-Z]\d+$/.test(code)) {
-    candidates.push(code.replace(/\d+$/, ""));
-  }
-  for (const cand of candidates) {
-    if (cand && cand !== code && allCodes.has(cand)) return cand;
-  }
-  return explicit && explicit !== card.code ? explicit : "";
-}
-
-function getZettelAncestorChain(card) {
-  if (!card) return [];
-  const codeToCard = new Map(zettelCards.map((x) => [x.code, x]));
-  const codeSet = new Set(codeToCard.keys());
-  const chain = [];
-  const seen = new Set([card.code]);
-  let curParentCode = resolveZettelParentCode(card, codeSet);
-  while (curParentCode && !seen.has(curParentCode)) {
-    seen.add(curParentCode);
-    const anc = codeToCard.get(curParentCode);
-    if (!anc) break;
-    chain.unshift(anc);
-    curParentCode = resolveZettelParentCode(anc, codeSet);
-  }
-  return chain;
-}
-
-function getZettelDescendantsTree(rootCard) {
-  if (!rootCard || !rootCard.code) return [];
-  const codeSet = new Set(zettelCards.map((x) => x.code).filter(Boolean));
-  const childrenMap = new Map();
-  zettelCards.forEach((item) => {
-    if (!item || item.id === rootCard.id) return;
-    const p = resolveZettelParentCode(item, codeSet);
-    if (!p) return;
-    if (!childrenMap.has(p)) childrenMap.set(p, []);
-    childrenMap.get(p).push(item);
-  });
-  const res = [];
-  const visited = new Set([rootCard.id]);
-  const walk = (parentCode, depth) => {
-    const kids = (childrenMap.get(parentCode) || []).toSorted((a, b) => compareZettelCodes(a.code, b.code));
-    kids.forEach((k) => {
-      if (visited.has(k.id)) return;
-      visited.add(k.id);
-      res.push({ card: k, depth });
-      walk(k.code, depth + 1);
-    });
-  };
-  walk(rootCard.code, 1);
-  return res;
-}
-
 function onZettelRowClick(event, id) {
   if (event && event.target && event.target.closest("button, a, input, select, textarea, .zettel-link-pill, .expand-toggle-btn, .zettel-backlink-ctx-card, .zettel-unlinked-pill, .zettel-unlinked-box, .zettel-hier-crumb, .zettel-child-tree-item")) {
     return;
@@ -8785,15 +8517,17 @@ function renderZettelBox() {
   }
 
   // 扁平原子化列表（彻底卸载父子编码树缩进负担，改由东西南北双链 + MOC 索引构建知识结构）
+  // 预建书摘 O(1) 索引，避免上百张卡片渲染时对全库数千条书摘反复线性扫描
+  const noteById = new Map(notes.map((n) => [n.id, n]));
   const rowsHtml = sorted.map((c) => {
     const isExpanded = expandedZettelIds.has(c.id);
     const isConcept = c.cardKind === "concept";
 
     const allLinkedNoteIds = [];
     [...(c.sourceNoteIds || []), ...(c.links || [])].forEach((nid) => {
-      if (notes.some((n) => n.id === nid) && !allLinkedNoteIds.includes(nid)) allLinkedNoteIds.push(nid);
+      if (noteById.has(nid) && !allLinkedNoteIds.includes(nid)) allLinkedNoteIds.push(nid);
     });
-    const srcNote = allLinkedNoteIds.length ? notes.find((n) => n.id === allLinkedNoteIds[0]) : null;
+    const srcNote = allLinkedNoteIds.length ? noteById.get(allLinkedNoteIds[0]) : null;
     const lrMap = c.linkReasons || {};
     const totalLinkCount = getZettelLinkCount(c);
     const bookLabel = srcNote?.book || c.sourceBook || "";
@@ -8821,7 +8555,7 @@ function renderZettelBox() {
       const tagsHtml = (c.tags || []).map((t) => `<span class="tag-btn active" style="font-size: 11.5px; padding: 3px 8px;">#${escapeHtml(t)}</span>`).join(" ");
       const srcHtml = allLinkedNoteIds.length
         ? `<div class="zettel-source-stack" style="margin-top:8px;margin-bottom:6px;">${allLinkedNoteIds.map((nid) => {
-            const sn = notes.find((n) => n.id === nid);
+            const sn = noteById.get(nid);
             if (!sn) return "";
             const rBadge = lrMap[nid] ? renderLinkReasonBadgeHtml(lrMap[nid], false) : "";
             const rTxt = rBadge ? `<div style="margin-top:4px;font-size:11.5px;">${rBadge}</div>` : "";
@@ -8926,23 +8660,8 @@ function renderZettelBox() {
   box.innerHTML = `<div class="zettel-outline-list">${rowsHtml}</div>`;
 }
 
-const collapsedZettelCodes = new Set();
 const expandedZettelIds = new Set();
 const expandedMocIds = new Set();
-
-function toggleZettelFold(code) {
-  if (collapsedZettelCodes.has(code)) collapsedZettelCodes.delete(code);
-  else collapsedZettelCodes.add(code);
-  renderZettelBox();
-}
-
-function toggleFoldAllZettels() {
-  const parents = zettelCards.filter((c) => !c.parentCode && zettelCards.some((x) => x.parentCode === c.code));
-  const allFolded = parents.length > 0 && parents.every((c) => collapsedZettelCodes.has(c.code));
-  if (allFolded) collapsedZettelCodes.clear();
-  else parents.forEach((c) => collapsedZettelCodes.add(c.code));
-  renderZettelBox();
-}
 
 function toggleMocExpand(id) {
   if (expandedMocIds.has(id)) expandedMocIds.delete(id);
@@ -9113,10 +8832,6 @@ function confirmRemoveMocDraftItem(idx) {
   });
 }
 
-function removeMocDraftItem(idx) {
-  confirmRemoveMocDraftItem(idx);
-}
-
 function addMocDraftItem(encodedId) {
   const id = decodeURIComponent(encodedId);
   if (!draftMocCardIds.includes(id)) draftMocCardIds.push(id);
@@ -9196,13 +8911,6 @@ function renderMocCardRecommendations() {
       `).join("")}
     </div>
   `;
-}
-
-function toggleMocSubtree(encodedKey) {
-  const key = decodeURIComponent(encodedKey);
-  if (expandedMocSubtreeKeys.has(key)) expandedMocSubtreeKeys.delete(key);
-  else expandedMocSubtreeKeys.add(key);
-  renderMocBox();
 }
 
 function getAllMocSubtreeKeys() {
@@ -9404,13 +9112,15 @@ function renderMocBox() {
     box.innerHTML = `<div class="muted" style="text-align: center; padding: 20px 8px;">还没有主题索引卡。点右上角「＋ 新建」，把跨书的永久卡和书摘串成一条可复用的知识脉络。</div>`;
     return;
   }
+  const mocNoteById = new Map(notes.map((n) => [n.id, n]));
+  const mocZettelById = new Map(zettelCards.map((z) => [z.id, z]));
   box.innerHTML = list.map((m) => {
-    const validIds = (m.cardIds || []).filter((cid) => zettelCards.some((z) => z.id === cid) || notes.some((n) => n.id === cid));
+    const validIds = (m.cardIds || []).filter((cid) => mocZettelById.has(cid) || mocNoteById.has(cid));
     const isOpen = expandedMocIds.has(m.id) || tokens.length > 0;
     let bodyHtml = "";
     if (isOpen) {
       const topLevelHtml = validIds.map((cid, idx) => {
-        const z = zettelCards.find((x) => x.id === cid);
+        const z = mocZettelById.get(cid);
         if (z) {
           const zIcon = z.cardKind === "concept" ? "📘" : (z.isSeed ? "🌱" : "💡");
           return `<div>
@@ -9420,7 +9130,7 @@ function renderMocBox() {
             </div>
           </div>`;
         }
-        const n = notes.find((x) => x.id === cid);
+        const n = mocNoteById.get(cid);
         if (n) {
           return `<div class="moc-seq-item" onclick="event.stopPropagation(); openCardPreview('note', '${escAttr(n.id)}', true, false, { originType: 'moc', originId: '${escAttr(m.id)}', viaDir: 'lit', viaLabel: '主题书摘', fromCode: '🗺️ 主题' })">
             <span class="moc-seq-num">${idx + 1}</span>
@@ -9934,10 +9644,12 @@ function buildGraphData() {
     });
   }
 
-  // 3. 永久卡的父子边、双链边与关联文献边
+  // 3. 永久卡的父子边、双链边与关联文献边（预建 O(1) Map 消除图谱构图期全表扫描）
+  const graphNoteById = new Map(notes.map((n) => [n.id, n]));
+  const graphZettelByCode = new Map(zettelCards.filter((p) => p && p.code).map((p) => [p.code, p]));
   zettelCards.forEach((z) => {
     if (z.parentCode) {
-      const parent = zettelCards.find((p) => p.code === z.parentCode);
+      const parent = graphZettelByCode.get(z.parentCode);
       if (parent && nodesMap.has(parent.id)) {
         addEdge(parent.id, z.id, "tree");
       }
@@ -9951,7 +9663,7 @@ function buildGraphData() {
           edges[edges.length - 1].compassDir = parsedR.dir || "";
         }
       } else if (opts.showLit) {
-        const n = notes.find((x) => x.id === tid);
+        const n = graphNoteById.get(tid);
         if (n) {
           if (!nodesMap.has(n.id)) {
             const zn = nodesMap.get(z.id);
@@ -9980,7 +9692,7 @@ function buildGraphData() {
         ? z.sourceNoteIds
         : (z.sourceNoteId ? [z.sourceNoteId] : []);
       srcIds.forEach((sid) => {
-        const n = notes.find((x) => x.id === sid);
+        const n = graphNoteById.get(sid);
         if (!n) return;
         if (!nodesMap.has(n.id)) {
           const zn = nodesMap.get(z.id);
@@ -10732,21 +10444,6 @@ function editGraphNodeInPlace(encodedId) {
   }
 }
 
-function jumpOutFromGraphToCard(encodedId) {
-  const id = decodeURIComponent(encodedId);
-  const n = graphNodes.find((x) => x.id === id);
-  if (!n) return;
-  closeGraphPreviewModal();
-  if (graphFullscreen) toggleGraphFullscreen(false);
-  if (n.type === "moc") {
-    switchVaultMode("moc");
-  } else if (n.type === "lit") {
-    openCardEditorModal(escAttr(n.id));
-  } else {
-    jumpToZettelCard(n.id);
-  }
-}
-
 let cardPreviewStack = [];
 let cardPreviewFromGraph = false;
 let cardPreviewAnimClass = "";
@@ -11041,7 +10738,9 @@ function renderZettelEditorBacklinksAndUnlinked() {
   const codeVal = document.getElementById("zettelCodeInput")?.value || "";
 
   if (unlinkedBox) {
-    const mentions = findUnlinkedMentions({
+    // 在线且云端 AI 正常时隐藏本机潜在关联块，由上方云端 AI 统一推荐；断网/云端报错/未解锁时自动接管
+    const suppressLocalEditor = typeof shouldSuppressLocalAiUi === "function" && shouldSuppressLocalAiUi("editor");
+    const mentions = suppressLocalEditor ? [] : findUnlinkedMentions({
       id: editingZettelId || "",
       code: codeVal,
       parentCode: parentVal,
@@ -11180,11 +10879,6 @@ function getPreviewCardMeta(item) {
   return n
     ? { code: "📖 书摘", title: `《${n.book}》${(n.quote || "").slice(0, 14)}`, kindCls: "lit" }
     : { code: "📖 书摘", title: "已删除", kindCls: "lit" };
-}
-
-function getPreviewShortLabel(item) {
-  const m = getPreviewCardMeta(item);
-  return `${m.code} ${m.title.slice(0, 10)}`;
 }
 
 function isPreviewAndyActive() {
@@ -11800,7 +11494,8 @@ function _buildCardDeckBodyHtml(item, paneIdx) {
       </div>
     `;
   }
-  if (unlinkedItems.length && item.type === "zettel") {
+  const suppressLocalDeck = item.type === "zettel" && typeof shouldSuppressLocalAiUi === "function" && shouldSuppressLocalAiUi("deck", item.id);
+  if (!suppressLocalDeck && unlinkedItems.length && item.type === "zettel") {
     const isUnlinkedOpen = cardPreviewUnlinkedOpenKeys.has(cardKey);
     const shownUnlinked = isUnlinkedOpen ? unlinkedItems : unlinkedItems.slice(0, 1);
     const toggleBtnHtml = unlinkedItems.length > 1
@@ -12054,6 +11749,9 @@ function renderCurrentCardPreview(preserveScroll = false) {
   }
 
   cardPreviewAnimClass = "";
+  if (cur && cur.type === "zettel" && typeof autoLoadCloudAiForDeckCard === "function") {
+    autoLoadCloudAiForDeckCard(cur.id);
+  }
 }
 
 function openGraphPreviewModal(encodedId) {
@@ -12420,10 +12118,6 @@ function clearGraphSearch() {
   graphSearchDropOpen = false;
   _syncGraphSearchControls();
   drawZettelGraph();
-}
-
-function locateGraphSearchMatch() {
-  stepGraphSearchMatch(1);
 }
 
 function hitTestGraphNode(sx, sy) {
@@ -13084,48 +12778,6 @@ const STARTER_MOC_CARDS = [
   }
 ];
 
-
-function seedStarterZettelkasten(isAuto = true) {
-  if (isAuto) {
-    if (safeStorage.getItem("wr_starter_zettel_seeded") === "1") return;
-    if (zettelCards.length > 0 || mocCards.length > 0) {
-      safeStorage.setItem("wr_starter_zettel_seeded", "1");
-      return;
-    }
-  }
-  let addedZ = 0, addedM = 0;
-  const existZIds = new Set(zettelCards.map((c) => c.id));
-  const existCodes = new Set(zettelCards.map((c) => c.code));
-  STARTER_ZETTEL_CARDS.forEach((sc) => {
-    if (!existZIds.has(sc.id) && !existCodes.has(sc.code)) {
-      zettelCards.push(structuredClone(sc));
-      addedZ++;
-    }
-  });
-  const existMIds = new Set(mocCards.map((m) => m.id));
-  STARTER_MOC_CARDS.forEach((sm) => {
-    if (!existMIds.has(sm.id)) {
-      mocCards.push(structuredClone(sm));
-      addedM++;
-    }
-  });
-  safeStorage.setItem("wr_starter_zettel_seeded", "1");
-  saveAll();
-  updateZettelBadge();
-  updateMocBadge();
-  if (currentVaultMode === "zettel") renderZettelBox();
-  if (currentVaultMode === "moc") renderMocBox();
-  if (currentVaultMode === "graph") renderZettelGraph(true);
-  if (!isAuto) {
-    showToast(addedZ || addedM ? `已载入 ${addedZ} 张预制父/子卡、${addedM} 张主题索引` : "预制框架已存在，未重复添加");
-  }
-}
-
-function toggleZettelGuide() {
-  const el = document.getElementById("zettelGuidePanel");
-  if (el) el.classList.toggle("hidden");
-}
-
 // --- 文献卡「已提炼 / 已关联」标记 ---
 function getLinkedZettelsForNote(noteId) {
   return zettelCards.filter((z) => (z.sourceNoteIds || []).includes(noteId) || (z.links || []).includes(noteId));
@@ -13192,81 +12844,6 @@ function closeQuickCaptureModal(force = false) {
   }
   qcInitialSnap = "";
   document.getElementById("quickCaptureModal").classList.add("hidden");
-}
-
-function renderQcParentCurrent() {
-  const box = document.getElementById("qcParentCurrent");
-  const code = (document.getElementById("qcParentSelect")?.value || "").trim();
-  if (!box) return;
-  if (!code) {
-    box.innerHTML = `<span class="parent-current-pill trunk">🌳 默认：顶层主题父卡</span>`;
-    return;
-  }
-  const p = zettelCards.find((c) => c.code === code);
-  const label = p ? `${p.code} · ${(p.title || p.body || "").slice(0, 16)}` : code;
-  box.innerHTML = `<span class="parent-current-pill">🌿 挂在 ${escapeHtml(label)} <button type="button" style="border:none;background:none;color:#4338ca;cursor:pointer;font-weight:700;padding:0 2px;" onclick="selectQcParent('')" title="改为顶层父卡">×</button></span>`;
-}
-
-function selectQcParent(code) {
-  const hidden = document.getElementById("qcParentSelect");
-  if (hidden) hidden.value = code || "";
-  const sInp = document.getElementById("qcParentSearch");
-  if (sInp) sInp.value = "";
-  const resBox = document.getElementById("qcParentResults");
-  if (resBox) { resBox.replaceChildren(); resBox.classList.add("hidden"); }
-  renderQcParentCurrent();
-  renderQcParentRecs();
-  onQcParentChange();
-}
-
-function renderQcParentSearch() {
-  const kw = (document.getElementById("qcParentSearch")?.value || "").trim().toLowerCase();
-  const box = document.getElementById("qcParentResults");
-  if (!box) return;
-  if (!kw) { box.replaceChildren(); box.classList.add("hidden"); return; }
-  const tokens = kw.split(/\s+/).filter(Boolean);
-  const matches = zettelCards
-    .filter((c) => tokens.every((tk) => `${c.code} ${c.title || ""} ${c.body || ""} ${(c.tags || []).join(" ")}`.toLowerCase().includes(tk)))
-    .sort((a, b) => compareZettelCodes(a.code, b.code))
-    .slice(0, 6);
-  if (!matches.length) {
-    box.innerHTML = `<div class="muted" style="padding:6px 8px;font-size:12px;">没有匹配的父卡，留空将作为顶层父卡</div>`;
-    box.classList.remove("hidden");
-    return;
-  }
-  box.innerHTML = matches.map((c) => `
-    <div class="zettel-link-item" onclick="selectQcParent('${escAttr(c.code)}')">
-      <span><b>${escapeHtml(c.code)}</b> · ${escapeHtml((c.title || c.body || "").slice(0, 28))}</span>
-      <span style="color:#4f46e5;font-size:11px;flex-shrink:0;">选为父卡</span>
-    </div>
-  `).join("");
-  box.classList.remove("hidden");
-}
-
-function renderQcParentRecs() {
-  const box = document.getElementById("qcParentRecs");
-  if (!box) return;
-  const curParent = (document.getElementById("qcParentSelect")?.value || "").trim();
-  const pool = zettelCards.filter((c) => c.code !== curParent);
-  if (!pool.length) {
-    box.innerHTML = `<span class="muted" style="font-size:11px;">暂无已有永久卡，将作为顶层父卡</span>`;
-    return;
-  }
-  const seedText = `${document.getElementById("qcTitleInput")?.value || ""} ${document.getElementById("qcBodyInput")?.value || ""} ${qcTags.join(" ")}`;
-  const seedKw = typeof extractMeaningfulKeywords === "function"
-    ? extractMeaningfulKeywords({ quote: seedText, thought: "", chapter: "" })
-    : [];
-  const scored = pool.map((c) => {
-    let score = !c.parentCode ? 1.5 : 0.5;
-    const cText = `${c.title || ""} ${c.body || ""} ${(c.tags || []).join(" ")}`.toLowerCase();
-    qcTags.forEach((t) => { if ((c.tags || []).includes(t)) score += 3; });
-    seedKw.forEach((k) => { if (k.length >= 2 && cText.includes(k.toLowerCase())) score += 1.5; });
-    return { c, score };
-  }).sort((a, b) => b.score - a.score || compareZettelCodes(a.c.code, b.c.code)).slice(0, 3);
-  box.innerHTML = `<div class="row" style="gap:5px;flex-wrap:wrap;align-items:center;">
-    <span class="muted" style="font-size:11px;">✨ 推荐：</span>
-    ${scored.map(({ c }) => `<button type="button" class="parent-rec-chip" onclick="selectQcParent('${escAttr(c.code)}')">${c.parentCode ? "🌿" : "🌳"} <b>${escapeHtml(c.code)}</b> ${escapeHtml((c.title || c.body || "").slice(0, 12))}</button>`).join("")}
-  </div>`;
 }
 
 let qcCardKind = "insight";
@@ -13431,6 +13008,7 @@ function openAttachZettelModal(encodedNoteId) {
   if (typeof renderCloudAiAttachBar === "function") renderCloudAiAttachBar();
   document.getElementById("attachZettelModal").classList.remove("hidden");
   pushNavState({ tab: currentTabName, view: "modal-attach-zettel" });
+  if (typeof autoLoadCloudAiForAttachNote === "function") autoLoadCloudAiForAttachNote();
 }
 
 function closeAttachZettelModal() {
@@ -13448,8 +13026,9 @@ function scoreZettelForNote(z, note) {
   let score = 0;
   const reasons = [];
 
-  // 1. 优先融合本地 AI 语义向量相似度（零字重合也能精准召回）
-  if (typeof getSemanticZettelMatchesForNote === "function") {
+  // 1. 断网或云端不可用时才融合本地 AI 语义向量相似度（在线走高速云端模型，省去本地重复扫描）
+  const useLocalVec = !(typeof shouldSuppressLocalAiUi === "function" && shouldSuppressLocalAiUi("attach"));
+  if (useLocalVec && typeof getSemanticZettelMatchesForNote === "function") {
     const semHits = getSemanticZettelMatchesForNote(note, 8);
     const hit = semHits.find((h) => h.card && h.card.id === z.id);
     if (hit) {
@@ -14523,14 +14102,6 @@ function renderRevisitZettelCard() {
       </div>
     </div>
   `;
-}
-
-function jumpToOrphanRevisit() {
-  switchTab("review");
-  const sel = document.getElementById("zettelRevisitModeSel");
-  if (sel) sel.value = "orphan";
-  switchReviewMode("zettel");
-  pickRevisitZettelCard();
 }
 
 // --- 卢曼卡片法系统化可点击说明指南 ---

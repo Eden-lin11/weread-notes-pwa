@@ -433,8 +433,8 @@ export async function onRequestGet(context) {
       }
     }
 
-    // 第二阶段：无 ISBN 或 ISBN 确认查无时，才按书名兜底查询
-    if (!subjectId && cleanedTitle) {
+    // 第二阶段：仅在无 ISBN 或 ISBN 确认查无时，才按书名兜底查询（网络异常不误降级）
+    if (!subjectId && cleanedTitle && (!isbn || isbnNotFound)) {
       const tRes = await querySuggest(cleanedTitle);
       if (tRes.status === "blocked") {
         return jsonRes({

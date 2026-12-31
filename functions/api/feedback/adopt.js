@@ -143,10 +143,10 @@ async function signFeedbackId(id, secret) {
 function timingSafeEqualStr(a, b) {
   const s1 = String(a || "");
   const s2 = String(b || "");
-  if (s1.length !== s2.length) return false;
-  let diff = 0;
-  for (let i = 0; i < s1.length; i++) {
-    diff |= s1.charCodeAt(i) ^ s2.charCodeAt(i);
+  const maxLen = Math.max(s1.length, s2.length);
+  let diff = s1.length ^ s2.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (s1.charCodeAt(i) || 0) ^ (s2.charCodeAt(i) || 0);
   }
   return diff === 0;
 }

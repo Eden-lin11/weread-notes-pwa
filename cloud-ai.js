@@ -42,6 +42,13 @@
       attachNote: "",
       deckByCard: new Map()
     },
+    autoTried: {
+      editorSig: "",
+      recKeys: new Set(),
+      attachNoteIds: new Set(),
+      deckCardIds: new Set()
+    },
+    editorAutoTimer: null,
     batch: {
       running: false,
       stopRequested: false,
@@ -101,6 +108,20 @@
     return getCloudAiKey().length > 0;
   }
 
+  function isCloudAiOnlinePrimary() {
+    return hasCloudAiKey() && (typeof navigator === "undefined" || navigator.onLine !== false);
+  }
+
+  // 在线且已解锁云端 AI、且该入口未发生云端报错时，平时隐藏本地向量推荐卡片；断网或云端异常时自动放开本地兜底
+  function shouldSuppressLocalAiUi(surface = "editor", key = "") {
+    if (!isCloudAiOnlinePrimary()) return false;
+    if (surface === "editor" && state.errors.editorZettels) return false;
+    if (surface === "rec" && state.errors.recModal) return false;
+    if (surface === "attach" && state.errors.attachNote) return false;
+    if (surface === "deck" && key && state.errors.deckByCard.get(key)) return false;
+    return true;
+  }
+
   function setCloudAiKey(val) {
     const clean = String(val || "").trim();
     try {
@@ -133,12 +154,16 @@
   function setCloudAiProviderPref(val) {
     const v = ["auto", "cn_first", "cf_only", "gemini_first"].includes(val) ? val : "auto";
     try { window.localStorage.setItem(PROVIDER_PREF_STORAGE, v); } catch {}
-    // 切换通道策略后清空内存实时缓存，避免同一张卡继续显示旧通道结果
+    // 切换通道策略后清空内存实时缓存与自动触发记录，避免同一张卡继续显示旧通道结果
     state.cache.editorZettels = null;
     state.cache.recNotes = null;
     state.cache.recZettels = null;
     state.cache.attachByNote.clear();
     state.cache.deckByCard.clear();
+    state.autoTried.editorSig = "";
+    state.autoTried.recKeys.clear();
+    state.autoTried.attachNoteIds.clear();
+    state.autoTried.deckCardIds.clear();
     refreshCloudAiSettingsUI();
   }
 
@@ -516,7 +541,7 @@
     });
     const pendingDigests = q.pendingDigests.map((bk) => {
       const bNotes = q.notesByBook.get(bk.title) || [];
-      const ranked = [...bNotes].sort((a, c) => ((c.thought ? 2 : 0) - (a.thought ? 2 : 0)) || ((c.quote?.length || 0) - (a.quote?.length || 0)));
+      const ranked = bNotes.toSorted((a, c) => ((c.thought ? 2 : 0) - (a.thought ? 2 : 0)) || ((c.quote?.length || 0) - (a.quote?.length || 0)));
       return {
         title: bk.title,
         ...(bk.author ? { author: bk.author } : {}),
@@ -927,7 +952,7 @@
     if (typeof zettelCards !== "undefined" && Array.isArray(zettelCards)) {
       zettelCards.forEach((z) => bump(z?.aiDomains));
     }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30).map((x) => x[0]);
+    return Array.from(counts.entries()).toSorted((a, b) => b[1] - a[1]).slice(0, 30).map((x) => x[0]);
   }
 
   function collectExistingZettelTags() {
@@ -940,7 +965,7 @@
         });
       });
     }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 35).map((x) => x[0]);
+    return Array.from(counts.entries()).toSorted((a, b) => b[1] - a[1]).slice(0, 35).map((x) => x[0]);
   }
 
   async function sleepMs(ms) {
@@ -1193,7 +1218,7 @@
           if (b.stopRequested) break;
           const bk = list[i];
           const bNotes = q.notesByBook.get(bk.title) || [];
-          const ranked = [...bNotes].sort((a, c) => ((c.thought ? 2 : 0) - (a.thought ? 2 : 0)) || ((c.quote?.length || 0) - (a.quote?.length || 0)));
+          const ranked = bNotes.toSorted((a, c) => ((c.thought ? 2 : 0) - (a.thought ? 2 : 0)) || ((c.quote?.length || 0) - (a.quote?.length || 0)));
           b.statusText = `⑤ 正在生成《${bk.title.slice(0, 14)}》全书脉络 ${i + 1}/${b.total}…`;
           renderBatchWorkbench();
           const data = await callBatchWithRetry({
@@ -1249,7 +1274,9 @@
   function refreshAllCloudAiSurfaces() {
     refreshCloudAiSettingsUI();
     if (typeof refreshTtsSettingsUI === "function") refreshTtsSettingsUI();
+    if (typeof refreshLocalAiSettingsUI === "function") refreshLocalAiSettingsUI();
     renderCloudAiEditorBar();
+    if (typeof renderEditorSemanticPanel === "function") renderEditorSemanticPanel();
     renderCloudAiRecBar();
     renderCloudAiAttachBar();
     if (typeof renderCurrentCardPreview === "function" && !document.getElementById("graphPreviewModal")?.classList.contains("hidden")) {
@@ -1298,6 +1325,10 @@
     state.cache.recZettels = null;
     state.cache.attachByNote.clear();
     state.cache.deckByCard.clear();
+    state.autoTried.editorSig = "";
+    state.autoTried.recKeys.clear();
+    state.autoTried.attachNoteIds.clear();
+    state.autoTried.deckCardIds.clear();
     refreshAllCloudAiSurfaces();
     if (typeof showToast === "function") showToast("已清除本机云端 AI 口令，已恢复公开访客视图");
   }
@@ -1410,6 +1441,13 @@
       ? { isPreset: true, elapsedMs: 0, matches: curCardObj.aiLinkHints }
       : null;
     const cached = liveCached || presetCached;
+    const online = isCloudAiOnlinePrimary();
+    // 断网且无预制推荐时隐藏云端框，完全让位给本地离线 AI 向量兜底
+    if (!online && !cached) {
+      box.classList.add("hidden");
+      box.replaceChildren();
+      return;
+    }
     const activeLinks = new Set(typeof draftZettelLinks !== "undefined" ? draftZettelLinks : []);
     const visibleMatches = cached
       ? cached.matches.filter((m) => !activeLinks.has(m.id)).map((m) => ({
@@ -1424,7 +1462,9 @@
 
     let bodyHtml = "";
     if (err) {
-      bodyHtml = `<div class="cloud-ai-msg is-err">⚠️ ${esc(err)}</div>`;
+      bodyHtml = `<div class="cloud-ai-msg is-err">⚠️ ${esc(err)}（已自动切回本机离线推荐兜底）</div>`;
+    } else if (busy && !visibleMatches.length) {
+      bodyHtml = `<div class="cloud-ai-msg">⏳ 云端 AI 正在自动为你匹配相关永久卡与东西南北方位…</div>`;
     } else if (cached && !visibleMatches.length) {
       bodyHtml = `<div class="cloud-ai-msg">已完成分析（${cached.elapsedMs}ms），当前草稿暂无强关联的未链接旧卡。</div>`;
     } else if (visibleMatches.length) {
@@ -1456,8 +1496,8 @@
       : "";
     box.innerHTML = `
       <div class="cloud-ai-head">
-        <button type="button" class="cloud-ai-trigger-btn" onclick="triggerCloudAiForEditorZettels(true)" ${busy ? "disabled" : ""}>
-          ${busy ? "⏳ 云端 AI 思考中…" : (cached ? "🔄 实时重新分析双链" : "☁️ 云端 AI 推荐双链与东西南北方位")}
+        <button type="button" class="cloud-ai-trigger-btn" onclick="triggerCloudAiForEditorZettels(true)" ${busy || !online ? "disabled" : ""}>
+          ${busy ? "⏳ 云端 AI 匹配中…" : (cached ? "🔄 重新推荐双链" : "☁️ 云端 AI 推荐双链与方位")}
         </button>
         ${metaNote}
       </div>
@@ -1465,11 +1505,35 @@
     `;
   }
 
-  async function triggerCloudAiForEditorZettels(force = false) {
-    if (!hasCloudAiKey() || state.busy.editorZettels) return;
+  function scheduleAutoCloudAiForEditorZettels(immediate = false) {
+    clearTimeout(state.editorAutoTimer);
+    if (!isCloudAiOnlinePrimary()) return;
+    const modal = document.getElementById("zettelModal");
+    if (!modal || modal.classList.contains("hidden")) return;
+    const run = () => {
+      if (!isCloudAiOnlinePrimary() || state.busy.editorZettels) return;
+      const m = document.getElementById("zettelModal");
+      if (!m || m.classList.contains("hidden")) return;
+      const src = buildZettelSourceFromEditor();
+      if (`${src.title}${src.body}`.trim().length < 6) return;
+      const curCardObj = src.id ? (zettelCards || []).find((z) => z.id === src.id) : null;
+      if (curCardObj && Array.isArray(curCardObj.aiLinkHints) && curCardObj.aiLinkHints.length) return;
+      const sig = buildEditorDraftSig(src);
+      if (state.cache.editorZettels && state.cache.editorZettels.sig === sig) return;
+      if (state.autoTried.editorSig === sig) return;
+      state.autoTried.editorSig = sig;
+      triggerCloudAiForEditorZettels(false, { silent: true });
+    };
+    if (immediate) state.editorAutoTimer = setTimeout(run, 180);
+    else state.editorAutoTimer = setTimeout(run, 1100);
+  }
+
+  async function triggerCloudAiForEditorZettels(force = false, opts = {}) {
+    const silent = Boolean(opts && opts.silent);
+    if (!isCloudAiOnlinePrimary() || state.busy.editorZettels) return;
     const src = buildZettelSourceFromEditor();
     if (!src.title && !src.body) {
-      if (typeof showToast === "function") showToast("请先写一句观点标题或正文，再点击云端 AI 匹配");
+      if (!silent && typeof showToast === "function") showToast("请先写一句观点标题或正文，再点击云端 AI 匹配");
       return;
     }
     const sig = buildEditorDraftSig(src);
@@ -1481,7 +1545,7 @@
     if (src.id) excludeIds.add(src.id);
     const candidates = selectCandidateZettels(excludeIds, `${src.title} ${src.body} ${src.tags.join(" ")}`, 18, src.domains, src.keywords);
     if (!candidates.length) {
-      if (typeof showToast === "function") showToast("当前没有可匹配的未关联永久卡");
+      if (!silent && typeof showToast === "function") showToast("当前没有可匹配的未关联永久卡");
       return;
     }
 
@@ -1504,7 +1568,7 @@
         dailyLimit: data.dailyLimit || 500,
         matches: data.matches || []
       };
-      if (typeof showToast === "function") {
+      if (!silent && typeof showToast === "function") {
         showToast(data.matches?.length ? `☁️ 云端 AI 找到 ${data.matches.length} 张强关联永久卡` : "☁️ 云端 AI 分析完成：暂未发现强关联旧卡");
       }
     } catch (err) {
@@ -1512,6 +1576,12 @@
     } finally {
       state.busy.editorZettels = false;
       renderCloudAiEditorBar();
+      // 若云端失败，立刻放开本机离线向量兜底显示
+      if (state.errors.editorZettels && typeof scheduleDraftSemanticRecs === "function") {
+        scheduleDraftSemanticRecs(true);
+      } else if (typeof renderEditorSemanticPanel === "function") {
+        renderEditorSemanticPanel();
+      }
     }
   }
 
@@ -1519,7 +1589,7 @@
   function renderCloudAiRecBar() {
     const bar = document.getElementById("zettelRecCloudAiBar");
     if (!bar) return;
-    if (!hasCloudAiKey()) {
+    if (!isCloudAiOnlinePrimary()) {
       bar.classList.add("hidden");
       bar.replaceChildren();
       return;
@@ -1538,7 +1608,9 @@
     let resultHtml = "";
 
     if (err) {
-      resultHtml = `<div class="cloud-ai-msg is-err">⚠️ ${esc(err)}</div>`;
+      resultHtml = `<div class="cloud-ai-msg is-err">⚠️ ${esc(err)}（下方已自动切换本机推荐兜底）</div>`;
+    } else if (busy && !cached) {
+      resultHtml = `<div class="cloud-ai-msg">⏳ 云端 AI 正在自动为你精选最契合的${isNotes ? "书摘" : "永久卡"}…</div>`;
     } else if (cached) {
       if (isNotes) {
         const excluded = new Set([
@@ -1621,15 +1693,32 @@
     `;
   }
 
-  async function triggerCloudAiForRecModal(force = false) {
-    if (!hasCloudAiKey()) return;
+  function autoLoadCloudAiForRecModal() {
+    if (!isCloudAiOnlinePrimary()) return;
+    const mode = typeof zettelRecMode !== "undefined" ? zettelRecMode : "notes";
+    const isNotes = mode === "notes";
+    if (isNotes ? state.busy.recNotes : state.busy.recZettels) return;
+    const src = buildZettelSourceFromEditor();
+    if (`${src.title}${src.body}`.trim().length < 4) return;
+    const sig = buildEditorDraftSig(src);
+    const existing = isNotes ? state.cache.recNotes : state.cache.recZettels;
+    if (existing && existing.sig === sig) return;
+    const key = `${mode}|${sig}`;
+    if (state.autoTried.recKeys.has(key)) return;
+    state.autoTried.recKeys.add(key);
+    triggerCloudAiForRecModal(false, { silent: true });
+  }
+
+  async function triggerCloudAiForRecModal(force = false, opts = {}) {
+    const silent = Boolean(opts && opts.silent);
+    if (!isCloudAiOnlinePrimary()) return;
     const mode = typeof zettelRecMode !== "undefined" ? zettelRecMode : "notes";
     const isNotes = mode === "notes";
     if (isNotes ? state.busy.recNotes : state.busy.recZettels) return;
 
     const src = buildZettelSourceFromEditor();
     if (!src.title && !src.body) {
-      if (typeof showToast === "function") showToast("请先写一句观点标题或正文，再点击云端 AI 精选");
+      if (!silent && typeof showToast === "function") showToast("请先写一句观点标题或正文，再点击云端 AI 精选");
       return;
     }
     const sig = buildEditorDraftSig(src);
@@ -1650,7 +1739,7 @@
       candidates = selectCandidateZettels(excludeIds, `${src.title} ${src.body} ${src.tags.join(" ")}`, 18, src.domains, src.keywords);
     }
     if (!candidates.length) {
-      if (typeof showToast === "function") showToast(isNotes ? "暂无可分析的候选书摘" : "暂无可分析的候选永久卡");
+      if (!silent && typeof showToast === "function") showToast(isNotes ? "暂无可分析的候选书摘" : "暂无可分析的候选永久卡");
       return;
     }
 
@@ -1682,6 +1771,7 @@
       if (isNotes) state.busy.recNotes = false;
       else state.busy.recZettels = false;
       renderCloudAiRecBar();
+      if (typeof renderZettelNoteRecommendations === "function") renderZettelNoteRecommendations();
     }
   }
 
@@ -1702,13 +1792,21 @@
       ? { isPreset: true, elapsedMs: 0, matches: ne.aiAttachHints }
       : null;
     const cached = liveCached || presetCached;
+    const online = isCloudAiOnlinePrimary();
+    if (!online && !cached) {
+      bar.classList.add("hidden");
+      bar.replaceChildren();
+      return;
+    }
     const busy = state.busy.attachNote;
     const err = state.errors.attachNote;
 
     bar.classList.remove("hidden");
     let bodyHtml = "";
     if (err) {
-      bodyHtml = `<div class="cloud-ai-msg is-err">⚠️ ${esc(err)}</div>`;
+      bodyHtml = `<div class="cloud-ai-msg is-err">⚠️ ${esc(err)}（已切回下方本机列表兜底）</div>`;
+    } else if (busy && !cached) {
+      bodyHtml = `<div class="cloud-ai-msg">⏳ 云端 AI 正在自动判断最适合挂入哪张永久卡…</div>`;
     } else if (cached) {
       const hits = cached.matches
         .map((m) => ({ ...m, card: (zettelCards || []).find((z) => z.id === m.id) }))
@@ -1771,9 +1869,21 @@
     }
   }
 
-  async function triggerCloudAiForAttachNote(force = false) {
+  function autoLoadCloudAiForAttachNote() {
     const noteId = typeof attachingNoteId !== "undefined" ? attachingNoteId : "";
-    if (!hasCloudAiKey() || !noteId || state.busy.attachNote) return;
+    if (!isCloudAiOnlinePrimary() || !noteId || state.busy.attachNote) return;
+    if (state.cache.attachByNote.has(noteId)) return;
+    const ne = typeof noteEdits !== "undefined" && noteEdits ? (noteEdits[noteId] || {}) : {};
+    if (Array.isArray(ne.aiAttachHints) && ne.aiAttachHints.length) return;
+    if (state.autoTried.attachNoteIds.has(noteId)) return;
+    state.autoTried.attachNoteIds.add(noteId);
+    triggerCloudAiForAttachNote(false, { silent: true });
+  }
+
+  async function triggerCloudAiForAttachNote(force = false, opts = {}) {
+    const silent = Boolean(opts && opts.silent);
+    const noteId = typeof attachingNoteId !== "undefined" ? attachingNoteId : "";
+    if (!isCloudAiOnlinePrimary() || !noteId || state.busy.attachNote) return;
     if (!force && state.cache.attachByNote.has(noteId)) {
       renderCloudAiAttachBar();
       return;
@@ -1784,7 +1894,7 @@
     const extra = ne.extra ? String(ne.extra) : "";
     const candidates = selectCandidateZettels(new Set(), `${n.quote || ""} ${n.thought || ""} ${extra}`, 18, ne.aiDomains || [], ne.aiKeywords || []);
     if (!candidates.length) {
-      if (typeof showToast === "function") showToast("还没有可挂入的永久卡");
+      if (!silent && typeof showToast === "function") showToast("还没有可挂入的永久卡");
       return;
     }
 
@@ -1817,6 +1927,9 @@
     } finally {
       state.busy.attachNote = false;
       renderCloudAiAttachBar();
+      if (state.errors.attachNote && typeof renderAttachZettelList === "function") {
+        renderAttachZettelList();
+      }
     }
   }
 
@@ -1828,6 +1941,8 @@
       ? { isPreset: true, elapsedMs: 0, matches: card.aiLinkHints }
       : null;
     const cached = liveCached || presetCached;
+    const online = isCloudAiOnlinePrimary();
+    if (!online && !cached) return "";
     const busy = state.busy.deckCardId === card.id;
     const err = state.errors.deckByCard.get(card.id) || "";
     const linked = new Set(card.links || []);
@@ -1840,7 +1955,9 @@
 
     let bodyHtml = "";
     if (err) {
-      bodyHtml = `<div class="cloud-ai-msg is-err">⚠️ ${esc(err)}</div>`;
+      bodyHtml = `<div class="cloud-ai-msg is-err">⚠️ ${esc(err)}（已切回本机离线推荐兜底）</div>`;
+    } else if (busy && !hits.length) {
+      bodyHtml = `<div class="cloud-ai-msg">⏳ 云端 AI 正在自动寻找这张卡的潜在关联与东西南北方位…</div>`;
     } else if (cached && !hits.length) {
       bodyHtml = `<div class="cloud-ai-msg">☁️ 云端 AI 分析完成（${cached.elapsedMs}ms），暂未发现新的强关联旧卡。</div>`;
     } else if (hits.length) {
@@ -1883,9 +2000,21 @@
     `;
   }
 
-  async function triggerCloudAiForDeckCard(encodedCardId, force = false) {
+  function autoLoadCloudAiForDeckCard(cardId) {
+    if (!isCloudAiOnlinePrimary() || !cardId || state.busy.deckCardId) return;
+    if (state.cache.deckByCard.has(cardId)) return;
+    const card = (zettelCards || []).find((z) => z.id === cardId);
+    if (!card) return;
+    if (Array.isArray(card.aiLinkHints) && card.aiLinkHints.length) return;
+    if (state.autoTried.deckCardIds.has(cardId)) return;
+    state.autoTried.deckCardIds.add(cardId);
+    triggerCloudAiForDeckCard(encodeURIComponent(cardId), false, { silent: true });
+  }
+
+  async function triggerCloudAiForDeckCard(encodedCardId, force = false, opts = {}) {
+    const silent = Boolean(opts && opts.silent);
     const cardId = decodeURIComponent(encodedCardId || "");
-    if (!hasCloudAiKey() || !cardId || state.busy.deckCardId) return;
+    if (!isCloudAiOnlinePrimary() || !cardId || state.busy.deckCardId) return;
     if (!force && state.cache.deckByCard.has(cardId)) {
       if (typeof renderCurrentCardPreview === "function") renderCurrentCardPreview();
       return;
@@ -1898,13 +2027,13 @@
     });
     const candidates = selectCandidateZettels(excludeIds, `${card.title || ""} ${card.body || ""} ${(card.tags || []).join(" ")}`, 18, card.aiDomains || [], card.aiKeywords || []);
     if (!candidates.length) {
-      if (typeof showToast === "function") showToast("这张卡已和现有卡片充分关联，没有更多候选卡");
+      if (!silent && typeof showToast === "function") showToast("这张卡已和现有卡片充分关联，没有更多候选卡");
       return;
     }
 
     state.busy.deckCardId = cardId;
     state.errors.deckByCard.delete(cardId);
-    if (typeof renderCurrentCardPreview === "function") renderCurrentCardPreview();
+    if (typeof renderCurrentCardPreview === "function") renderCurrentCardPreview(true);
     try {
       const data = await callCloudAiApi({
         action: "match",
@@ -1931,13 +2060,30 @@
       state.errors.deckByCard.set(cardId, err && err.message ? err.message : "请求失败");
     } finally {
       state.busy.deckCardId = "";
-      if (typeof renderCurrentCardPreview === "function") renderCurrentCardPreview();
+      if (typeof renderCurrentCardPreview === "function") renderCurrentCardPreview(true);
     }
+  }
+
+  // 网络通断实时联动：断网自动显露本地向量兜底，恢复联网自动切回高速云端 AI
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("online", () => {
+      state.errors.editorZettels = "";
+      state.errors.recModal = "";
+      state.errors.attachNote = "";
+      state.errors.deckByCard.clear();
+      refreshAllCloudAiSurfaces();
+    });
+    window.addEventListener("offline", () => {
+      refreshAllCloudAiSurfaces();
+      if (typeof scheduleDraftSemanticRecs === "function") scheduleDraftSemanticRecs(true);
+    });
   }
 
   window.parseAiTagListInput = parseTagListInput;
   window.mergeUniqueAiTerms = mergeUniqueTerms;
   window.hasCloudAiKey = hasCloudAiKey;
+  window.isCloudAiOnlinePrimary = isCloudAiOnlinePrimary;
+  window.shouldSuppressLocalAiUi = shouldSuppressLocalAiUi;
   window.setCloudAiProviderPref = setCloudAiProviderPref;
   window.refreshCloudAiSettingsUI = refreshCloudAiSettingsUI;
   window.renderCloudAiBatchWorkbench = renderBatchWorkbench;
@@ -1952,12 +2098,15 @@
   window.saveAndTestCloudAiKey = saveAndTestCloudAiKey;
   window.clearCloudAiKey = clearCloudAiKey;
   window.renderCloudAiEditorBar = renderCloudAiEditorBar;
+  window.scheduleAutoCloudAiForEditorZettels = scheduleAutoCloudAiForEditorZettels;
   window.triggerCloudAiForEditorZettels = triggerCloudAiForEditorZettels;
   window.renderCloudAiRecBar = renderCloudAiRecBar;
+  window.autoLoadCloudAiForRecModal = autoLoadCloudAiForRecModal;
   window.triggerCloudAiForRecModal = triggerCloudAiForRecModal;
   window.renderCloudAiAttachBar = renderCloudAiAttachBar;
-  window.applyCloudAiAttach = applyCloudAiAttach;
+  window.autoLoadCloudAiForAttachNote = autoLoadCloudAiForAttachNote;
   window.triggerCloudAiForAttachNote = triggerCloudAiForAttachNote;
   window.getCloudAiDeckSectionHtml = getCloudAiDeckSectionHtml;
+  window.autoLoadCloudAiForDeckCard = autoLoadCloudAiForDeckCard;
   window.triggerCloudAiForDeckCard = triggerCloudAiForDeckCard;
 })();

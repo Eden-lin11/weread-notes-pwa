@@ -492,7 +492,7 @@
       const incE = incomingBookEdits[title];
       if (!incE || typeof incE !== "object") return;
       const curE = _ensureBookEditBucket(title);
-      const curB = books.find((b) => b.title === title);
+      const curB = localBookMap.get(title);
       const incB = incBookMap.get(title);
       const incNewer = !!(incB && curB && _tsGreater(incB.updatedAt, curB.updatedAt));
 

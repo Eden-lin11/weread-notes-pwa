@@ -271,8 +271,21 @@
       utter.rate = _prefs.rate || 1.0;
       utter.pitch = 1.0;
 
-      let started = false;
-      utter.onstart = () => { started = true; };
+      const estMs = Math.max(12000, Math.min(180000, Math.round((clean.length / (3.0 * (utter.rate || 1))) * 1000) + 8000));
+      const armWatchdog = (ms) => {
+        clearTimeout(_watchdogTimer);
+        _watchdogTimer = setTimeout(() => {
+          if (_activeUtter === utter && !synth.speaking && !synth.pending) {
+            _activeKey = "";
+            _activeUtter = null;
+            syncSpeakButtonStates();
+          }
+        }, ms);
+      };
+      utter.onstart = () => {
+        // 开始发声后再按完整朗读预估时长设置兜底定时器，避免长段朗读 30 秒被提前复位
+        armWatchdog(estMs);
+      };
       utter.onend = () => {
         if (_activeUtter === utter) {
           clearTimeout(_watchdogTimer);
@@ -299,15 +312,8 @@
       _activeUtter = utter;
       syncSpeakButtonStates();
       synth.speak(utter);
-
-      const estMs = Math.max(12000, Math.min(120000, Math.round((clean.length / (3.2 * (utter.rate || 1))) * 1000) + 6000));
-      _watchdogTimer = setTimeout(() => {
-        if (_activeUtter === utter && !synth.speaking && !synth.pending) {
-          _activeKey = "";
-          _activeUtter = null;
-          syncSpeakButtonStates();
-        }
-      }, started ? estMs : Math.min(estMs, 30000));
+      // 启动前短看门狗：若系统引擎静默拒播且迟迟未触发 onstart，10 秒后复位按钮
+      armWatchdog(10000);
     } catch {
       _activeKey = "";
       _activeUtter = null;
@@ -400,9 +406,11 @@
       }
     }
 
-    // 同步手势内先解锁共享 Audio 上下文（防移动端报 NotAllowedError）
+    // 同步手势内先解锁共享 Audio 上下文（先清旧回调防止切源时误报解码失败）
     const audio = ensureSharedAudio();
     if (audio) {
+      audio.onended = null;
+      audio.onerror = null;
       try {
         audio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
         const p = audio.play();

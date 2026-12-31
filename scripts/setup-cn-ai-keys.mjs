@@ -176,22 +176,22 @@ async function main() {
     ).toLowerCase();
 
     if (pushAns === "y" || pushAns === "yes") {
-      const useShell = process.platform === "win32";
-      const whoami = spawnSync("npx", ["-y", "wrangler", "whoami"], {
+      // Windows 下直接调用 npx.cmd（不传 shell:true），避免 Node [DEP0190] 参数拼接安全告警
+      const npxBin = process.platform === "win32" ? "npx.cmd" : "npx";
+      const whoami = spawnSync(npxBin, ["-y", "wrangler", "whoami"], {
         encoding: "utf8",
-        stdio: "pipe",
-        shell: useShell
+        stdio: "pipe"
       });
       if (whoami.status !== 0) {
         console.log("\n🌐 检测到当前电脑尚未登录 Cloudflare，即将自动打开浏览器请你点一下「Allow」授权……");
-        spawnSync("npx", ["-y", "wrangler", "login"], { stdio: "inherit", shell: useShell });
+        spawnSync(npxBin, ["-y", "wrangler", "login"], { stdio: "inherit" });
       }
       for (const item of configuredKeys) {
         console.log(`  正在写入线上 Secret：${item.provider.key} ...`);
         const proc = spawnSync(
-          "npx",
+          npxBin,
           ["-y", "wrangler", "pages", "secret", "put", item.provider.key, "--project-name", CF_PROJECT_NAME],
-          { input: `${item.value}\n`, encoding: "utf8", stdio: ["pipe", "inherit", "inherit"], shell: useShell }
+          { input: `${item.value}\n`, encoding: "utf8", stdio: ["pipe", "inherit", "inherit"] }
         );
         if (proc.status !== 0) {
           console.log(`  ⚠️ ${item.provider.key} 推送未成功（若尚未登录请先执行 npx wrangler login，或改在 Cloudflare 后台粘贴）。`);
