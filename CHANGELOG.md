@@ -2,7 +2,11 @@
 
 > 说明：自 `v2.4.0` 起，每次迭代除记录功能更新明细外，还会同步沉淀本轮讨论达成的**核心架构与产品共识**，便于跨设备或在虚拟机中继续与 AI 协作时快速对齐上下文、减少重复沟通。
 
-## v2.4.0（2026-12-31 · 分支 `feat/v2.4` · build `20261231-r21`）
+## v2.4.0（2026-12-31 · 分支 `feat/v2.4` · build `20261231-r23`）
+
+### 🌐 r23 腾讯通道升级至 TokenHub 新加坡节点（`hy4-flash`）（2026-12-31）
+> - 查明旧混元接口 `api.hunyuan.cloud.tencent.com` 及 `hunyuan-lite` 已于 2026-09-30 全面停服迁移至 **TokenHub**；
+> - 将 `functions/api/ai.js` 默认混元入口升级为 **TokenHub 新加坡节点**（`https://tokenhub-intl.tencentmaas.com/v1/chat/completions` + `hy4-flash`，对 Cloudflare 海外边缘节点延迟最低，仍保留 `HUNYUAN_BASE_URL` / `HUNYUAN_MODEL` 覆盖能力），同步更新 `scripts/setup-cn-ai-keys.mjs` 与 `manual.js`。
 
 ### 🔊 r21 全场景行内无遮挡朗读（书摘移至标签右侧 + 新增永久卡/书简介/全书摘要）（2026-12-31）
 > - **书摘朗读移出正文框、放到标签右边（零遮挡文字）**：移除原浮动覆盖在 `.quote-box` 右下角的喇叭，统一改为行内独立按钮（保留 `40×40px` 隐形触控热区）放置在随机回顾标签行最右、单书详情标签最右、书摘整理徽章最右及阅读随记顶栏右侧。

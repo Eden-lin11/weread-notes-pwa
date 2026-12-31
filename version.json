@@ -1,5 +1,5 @@
 {
   "version": "v2.4.0",
-  "build": "20261231-r22",
-  "summary": "v2.4.0-r22 私人云端 AI 新增国内三家免费大模型接力通道（智谱 BigModel GLM-4.7-Flash / 魔搭 ModelScope / 腾讯混元 Lite），支持「自动接力」与「国内免费优先」策略，未填 Key 自动跳过、单家限流自动切换，与现有 Cloudflare / Gemini 及朗读功能无缝兼容"
+  "build": "20261231-r23",
+  "summary": "v2.4.0-r23 腾讯通道从已停服的旧混元接口升级为腾讯云 TokenHub 新加坡节点（https://tokenhub-intl.tencentmaas.com/v1 + hy4-flash 免费体验包），同步更新交互配置脚本与使用手册，彻底解决旧混元接口报 Incorrect API key 的问题"
 }

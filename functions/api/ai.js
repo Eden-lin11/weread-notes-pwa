@@ -9,7 +9,7 @@ const MAX_FAIL_ATTEMPTS = 8;
 
 const DEFAULT_ZHIPU_ENDPOINT = "https://open.bigmodel.cn/api/paas/v4/chat/completions";
 const DEFAULT_MODELSCOPE_ENDPOINT = "https://api-inference.modelscope.cn/v1/chat/completions";
-const DEFAULT_HUNYUAN_ENDPOINT = "https://api.hunyuan.cloud.tencent.com/v1/chat/completions";
+const DEFAULT_HUNYUAN_ENDPOINT = "https://tokenhub-intl.tencentmaas.com/v1/chat/completions";
 
 // 智谱 AI BigModel 永久免费模型池（环境变量：ZHIPU_API_KEY，可选 ZHIPU_MODEL / ZHIPU_BASE_URL）
 const ZHIPU_MODELS = [
@@ -32,9 +32,9 @@ const MODELSCOPE_BATCH_MODELS = [
   "Qwen/Qwen2.5-72B-Instruct"
 ];
 
-// 腾讯混元永久免费模型（环境变量：HUNYUAN_API_KEY，可选 HUNYUAN_MODEL / HUNYUAN_BASE_URL）
+// 腾讯云 TokenHub 新加坡节点免费模型（旧混元平台已于 2026-09-30 停服；环境变量：HUNYUAN_API_KEY，可选 HUNYUAN_MODEL / HUNYUAN_BASE_URL）
 const HUNYUAN_MODELS = [
-  "hunyuan-lite"
+  "hy4-flash"
 ];
 
 const CF_MODELS = [
@@ -927,7 +927,7 @@ export async function onRequest(context) {
     const engines = [];
     if (zhipuReady) engines.push(`智谱 BigModel (${zhipuModels.length}模型)`);
     if (modelscopeReady) engines.push(`魔搭 ModelScope (${modelscopeModels.length}模型)`);
-    if (hunyuanReady) engines.push(`腾讯混元 (${hunyuanModels.length}模型)`);
+    if (hunyuanReady) engines.push(`腾讯 TokenHub (${hunyuanModels.length}模型)`);
     if (cfReady) engines.push(`Cloudflare Workers AI (${cfModels.length}模型)`);
     if (geminiReady) engines.push(`Google AI Studio (${geminiModels.length}模型)`);
     return jsonRes({

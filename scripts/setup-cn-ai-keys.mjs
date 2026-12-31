@@ -35,10 +35,10 @@ const PROVIDERS = [
   },
   {
     key: "HUNYUAN_API_KEY",
-    name: "腾讯混元（永久免费 hunyuan-lite）",
-    url: "https://console.cloud.tencent.com/hunyuan/api-key",
-    endpoint: "https://api.hunyuan.cloud.tencent.com/v1/chat/completions",
-    testModel: "hunyuan-lite",
+    name: "腾讯云 TokenHub 新加坡（免费体验包 hy4-flash，100 万 Tokens / 1 年有效）",
+    url: "https://console.cloud.tencent.com/tokenhub/apikey?regionId=9",
+    endpoint: "https://tokenhub-intl.tencentmaas.com/v1/chat/completions",
+    testModel: "hy4-flash",
     extraBody: null
   }
 ];
