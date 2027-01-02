@@ -880,7 +880,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20270102-r31";
+const APP_BUILD = "20270102-r32";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -2187,9 +2187,9 @@ async function applyAppUpdate() {
   await forceRefreshApp();
 }
 
-async function checkForAppUpdate(manual = false) {
+async function checkForAppUpdate(manual = false, bypassThrottle = false) {
   const now = Date.now();
-  if (!manual && now - _appUpdateLastCheckTs < 180000) return false;
+  if (!manual && !bypassThrottle && now - _appUpdateLastCheckTs < 180000) return false;
   _appUpdateLastCheckTs = now;
 
   if (manual && typeof showToast === "function") {
@@ -2232,13 +2232,19 @@ async function checkForAppUpdate(manual = false) {
     )
   );
 
-  if (versionChanged || swHasWaiting) {
+  if (versionChanged) {
     if (manual) closeSettingsModal();
-    showAppUpdateBanner(
-      remote || { version: APP_VERSION, build: `sw-${Date.now()}`, summary: "后台已下载好新版应用，点立即更新即可启用" },
-      manual
-    );
+    showAppUpdateBanner(remote, manual);
     return true;
+  }
+
+  if (fetchOk) {
+    // 当前页面代码已与服务端 version.json 一致：若新 SW 正处于 waiting 状态（因网络优先已提前拉到新版 JS），直接静默激活旧缓存清理，不再弹出误报更新条
+    if (swHasWaiting && _appSwRegistration && _appSwRegistration.waiting) {
+      try { _appSwRegistration.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (_) {}
+    }
+    _markUpdateAvailableBadge(false);
+    document.getElementById("appUpdateBanner")?.classList.add("hidden");
   }
 
   if (manual) {
@@ -2265,15 +2271,7 @@ function initAppUpdateChecker() {
     navigator.serviceWorker.register("./sw.js").then((reg) => {
       _appSwRegistration = reg;
       const notifyWaiting = () => {
-        checkForAppUpdate(false).then((handled) => {
-          if (!handled && reg.waiting) {
-            showAppUpdateBanner({
-              version: APP_VERSION,
-              build: `sw-waiting`,
-              summary: "新版本已准备就绪，点立即更新即可切换到新版"
-            }, false);
-          }
-        });
+        checkForAppUpdate(false, true);
       };
       if (reg.waiting && navigator.serviceWorker.controller) {
         notifyWaiting();
