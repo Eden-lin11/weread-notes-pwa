@@ -11281,5 +11281,106 @@ html[data-theme="dark"] .cloud-ai-fold > summary {
   #settingsModal .ios-btn-grid-2 {
     grid-template-columns: 1fr;
   }
+
+  /* 手机端首页显示 iOS 蓝色「完成」，二级子页隐藏总退出键（防误触直接退回外面，引导后退一步） */
+  #settingsModal .ios-desktop-close {
+    display: none;
+  }
+
+  #settingsModal[data-mobile-view="root"] .ios-mobile-done {
+    display: inline-flex;
+  }
+
+  #settingsModal[data-mobile-view="detail"] .ios-mobile-done {
+    display: none;
+  }
 }
+
+/* 顶栏「设置」入口统一线性齿轮图标与克制质感 */
+#topSettingsBtn.settings-pill {
+  background: #f2f2f7;
+  border-color: rgba(60, 60, 67, 0.14);
+  color: #1c1c1e;
+  gap: 5px;
+  font-weight: 600;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+#topSettingsBtn.settings-pill:hover {
+  background: #e5e5ea;
+  border-color: rgba(60, 60, 67, 0.2);
+}
+
+#topSettingsBtn.settings-pill:active {
+  transform: scale(0.97);
+}
+
+#topSettingsBtn .top-settings-svg {
+  width: 14px;
+  height: 14px;
+  color: #3a3a3c;
+  flex-shrink: 0;
+}
+
+/* 设置内统一样式：iOS 圆形线性 ? 帮助按钮 & 手机首页「完成」按钮 */
+#settingsModal .ios-help-icon-btn {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #8e8e93;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+#settingsModal .ios-help-icon-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+#settingsModal .ios-help-icon-btn:hover {
+  color: #007aff;
+  background: rgba(0, 122, 255, 0.1);
+}
+
+#settingsModal .ios-done-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  padding: 4px 4px;
+  min-height: 32px;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #007aff;
+  cursor: pointer;
+}
+
+#settingsModal .ios-done-btn:active {
+  opacity: 0.55;
+}
+
+/* 打开设置页的轻盈过渡动画 */
+@keyframes iosSettingsModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+#settingsModal:not(.hidden) .ios-settings-shell {
+  animation: iosSettingsModalIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 

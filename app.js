@@ -880,7 +880,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20270102-r35";
+const APP_BUILD = "20270102-r36";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -1917,7 +1917,16 @@ function closeTopModalStep(fromPopState = false) {
   if (topModal === "confirmModal" && typeof closeConfirmModal === "function") { closeConfirmModal(); return true; }
   if (topModal === "feedbackModal" && typeof closeFeedbackModal === "function") { closeFeedbackModal(); return true; }
   if (topModal === "backupRestoreModal" && typeof closeBackupRestoreModal === "function") { closeBackupRestoreModal(); return true; }
-  if (topModal === "settingsModal" && typeof closeSettingsModal === "function") { closeSettingsModal(); return true; }
+  if (topModal === "settingsModal") {
+    const modal = document.getElementById("settingsModal");
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 720;
+    if (isMobile && modal && modal.dataset.mobileView === "detail" && typeof settingsMobileBack === "function") {
+      settingsMobileBack(fromPopState);
+      return true;
+    }
+    if (typeof closeSettingsModal === "function") closeSettingsModal(fromPopState);
+    return true;
+  }
   if (topModal === "attachZettelModal" && typeof closeAttachZettelModal === "function") { closeAttachZettelModal(); return true; }
   if (topModal === "quickCaptureModal" && typeof closeQuickCaptureModal === "function") { closeQuickCaptureModal(); return true; }
   if (topModal === "collisionModal" && typeof closeCollisionModal === "function") { closeCollisionModal(); return true; }
@@ -1943,6 +1952,10 @@ function closeTopModalStep(fromPopState = false) {
 }
 
 window.addEventListener("popstate", (e) => {
+  if (typeof _ignoreNextSettingsPop !== "undefined" && _ignoreNextSettingsPop) {
+    _ignoreNextSettingsPop = false;
+    return;
+  }
   if (getTopOpenModalId()) {
     isHandlingPopState = true;
     closeTopModalStep(true);
@@ -2075,7 +2088,10 @@ function refreshSettingsNavSummaries() {
   }
 }
 
-function switchSettingsTab(tab = "sync", enterMobileDetail = false) {
+let _settingsDetailHistoryPushed = false;
+let _ignoreNextSettingsPop = false;
+
+function switchSettingsTab(tab = "sync", enterMobileDetail = false, skipPushHistory = false) {
   currentSettingsTab = _normalizeSettingsSection(tab);
   let activeTitle = "设置";
   SETTINGS_SECTIONS.forEach((it) => {
@@ -2095,16 +2111,29 @@ function switchSettingsTab(tab = "sync", enterMobileDetail = false) {
 
   const modal = document.getElementById("settingsModal");
   if (modal && enterMobileDetail) {
+    const wasDetail = modal.dataset.mobileView === "detail";
     modal.dataset.mobileView = "detail";
     const detailScroll = modal.querySelector(".ios-detail-scroll");
     if (detailScroll) detailScroll.scrollTop = 0;
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 720;
+    if (isMobile && !wasDetail && !skipPushHistory) {
+      pushNavState({ tab: currentTabName, view: "modal-settings-detail", section: currentSettingsTab });
+      _settingsDetailHistoryPushed = true;
+    }
   }
 }
 
-function settingsMobileBack() {
+function settingsMobileBack(fromPopState = false) {
   const modal = document.getElementById("settingsModal");
   if (modal) modal.dataset.mobileView = "root";
   refreshSettingsNavSummaries();
+  if (_settingsDetailHistoryPushed) {
+    _settingsDetailHistoryPushed = false;
+    if (!fromPopState) {
+      _ignoreNextSettingsPop = true;
+      try { history.back(); } catch { _ignoreNextSettingsPop = false; }
+    }
+  }
 }
 window.settingsMobileBack = settingsMobileBack;
 
@@ -2120,14 +2149,14 @@ function openSettingsModal(initialTab = "") {
   if (typeof refreshSampleKeepOptionUI === "function") refreshSampleKeepOptionUI();
   refreshSettingsNavSummaries();
 
+  const modal = document.getElementById("settingsModal");
   const hasExplicitTab = Boolean(initialTab);
   const targetTab = _normalizeSettingsSection(initialTab || currentSettingsTab || "sync");
-  switchSettingsTab(targetTab, hasExplicitTab);
+  _settingsDetailHistoryPushed = false;
+  if (modal) modal.dataset.mobileView = "root";
 
-  const modal = document.getElementById("settingsModal");
-  if (modal && !hasExplicitTab) {
-    modal.dataset.mobileView = "root";
-  }
+  pushNavState({ tab: currentTabName, view: "modal-settings" });
+  switchSettingsTab(targetTab, hasExplicitTab, false);
 
   if (targetTab === "sync" && typeof switchWeReadImportMode === "function") {
     const hasKey = Boolean(
@@ -2137,7 +2166,6 @@ function openSettingsModal(initialTab = "") {
     switchWeReadImportMode(hasKey ? "sync" : "paste");
   }
   modal?.classList.remove("hidden");
-  pushNavState({ tab: currentTabName, view: "modal-settings" });
 }
 function closeSettingsModal() {
   const modal = document.getElementById("settingsModal");
@@ -2145,6 +2173,7 @@ function closeSettingsModal() {
     modal.classList.add("hidden");
     modal.dataset.mobileView = "root";
   }
+  _settingsDetailHistoryPushed = false;
 }
 const APP_UPDATE_ATTEMPT_TS_KEY = "weread_pwa_update_attempt_ts";
 
