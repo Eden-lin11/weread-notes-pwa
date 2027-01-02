@@ -880,7 +880,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20270102-r34";
+const APP_BUILD = "20270102-r35";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -2148,46 +2148,72 @@ function closeSettingsModal() {
 }
 const APP_UPDATE_ATTEMPT_TS_KEY = "weread_pwa_update_attempt_ts";
 
+function _resetAppUpdateBtnState() {
+  _appUpdateReloading = false;
+  const btn = document.getElementById("appUpdateNowBtn");
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = "🔄 立即更新";
+  }
+}
+
+function _triggerHardReload() {
+  try {
+    window.location.reload();
+  } catch (_) {
+    try { window.location.href = window.location.href; } catch (__) {}
+  }
+  // 极端情况（如浏览器拦截自动刷新）下 3.5 秒后恢复按钮可点，绝不永久锁死在“更新中...”
+  setTimeout(_resetAppUpdateBtnState, 3500);
+}
+
 async function forceRefreshApp() {
   if (typeof showToast === "function") {
-    showToast("🔄 正在刷新页面并检查最新版本...");
+    showToast("🔄 正在刷新页面并切换到最新版本...");
   }
   try { sessionStorage.setItem(APP_UPDATE_ATTEMPT_TS_KEY, String(Date.now())); } catch (_) {}
-  // 仅在确认能够连上服务端拉取新版页面时才清理静态资源缓存，避免离线或无代理时刷出白屏（绝不动本地笔记数据）
-  let canReachServer = false;
-  if (typeof navigator === "undefined" || navigator.onLine !== false) {
-    try {
-      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 2500) : null;
-      const res = await fetch(`./index.html?refresh=${Date.now()}`, {
-        cache: "no-store",
-        signal: ctrl ? ctrl.signal : undefined
-      });
-      if (timer) clearTimeout(timer);
-      canReachServer = Boolean(res && res.ok);
-    } catch (_) {
-      canReachServer = false;
+
+  // 总清理限时 1.8 秒：无论 SW 更新或清缓存多慢，到点立刻放行刷新，绝不阻塞卡死
+  const cleanupTask = (async () => {
+    let canReachServer = false;
+    if (typeof navigator === "undefined" || navigator.onLine !== false) {
+      try {
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 1200) : null;
+        const res = await fetch(`./version.json?refresh=${Date.now()}`, {
+          cache: "no-store",
+          signal: ctrl ? ctrl.signal : undefined
+        });
+        if (timer) clearTimeout(timer);
+        canReachServer = Boolean(res && res.ok);
+      } catch (_) {
+        canReachServer = false;
+      }
     }
-  }
-  if (canReachServer) {
-    try {
-      if ("serviceWorker" in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => r.update().catch(() => {})));
-      }
-      if ("caches" in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
-      }
-      // 强制刷新浏览器 HTTP 缓存中的核心入口文件，避免 reload 命中旧版 app.js
-      await Promise.all(
-        ["./index.html", "./app.js", "./sync-and-backup.js", "./styles.css"].map((u) =>
-          fetch(u, { cache: "reload" }).catch(() => {})
-        )
-      );
-    } catch (_) {}
-  }
-  window.location.reload();
+    if (canReachServer) {
+      try {
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => {
+            if (r.waiting) {
+              try { r.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (_) {}
+            }
+            return r.update().catch(() => {});
+          }));
+        }
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k).catch(() => {})));
+        }
+      } catch (_) {}
+    }
+  })();
+
+  await Promise.race([
+    cleanupTask,
+    new Promise((resolve) => setTimeout(resolve, 1800))
+  ]);
+  _triggerHardReload();
 }
 
 // --- 应用新版本自动检测与更新提醒（version.json + Service Worker 双重检测） ---
@@ -2257,6 +2283,7 @@ function dismissAppUpdateBanner() {
 
 async function applyAppUpdate() {
   if (_appUpdateReloading) return;
+  _appUpdateReloading = true;
   const btn = document.getElementById("appUpdateNowBtn");
   if (btn) {
     btn.disabled = true;
@@ -2270,14 +2297,15 @@ async function applyAppUpdate() {
     sessionStorage.setItem(APP_UPDATE_ATTEMPT_TS_KEY, String(Date.now()));
   } catch (_) {}
 
+  // 硬熔断兜底：无论 SW 或网络状态如何，最多 2.5 秒必执行页面刷新，杜绝卡在“更新中...”
+  setTimeout(_triggerHardReload, 2500);
+
   const waiting = _appSwRegistration && _appSwRegistration.waiting;
   if (waiting) {
-    _appUpdateReloading = true;
     try { waiting.postMessage({ type: "SKIP_WAITING" }); } catch (_) {}
-    // 若浏览器未在 1.4 秒内触发 controllerchange，自动兜底清缓存刷新
     setTimeout(() => {
       forceRefreshApp();
-    }, 1400);
+    }, 1000);
     return;
   }
   await forceRefreshApp();
