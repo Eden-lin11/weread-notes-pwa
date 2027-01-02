@@ -880,7 +880,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20270102-r32";
+const APP_BUILD = "20270102-r33";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -2303,7 +2303,6 @@ function updateEmptyWelcomeCard() {
   if (el) el.classList.toggle("hidden", books.length > 0 || notes.length > 0);
   if (typeof refreshQuickStartGuideUI === "function") refreshQuickStartGuideUI();
   if (typeof refreshSampleKeepOptionUI === "function") refreshSampleKeepOptionUI();
-  if (typeof refreshTopBackupRemindDot === "function") refreshTopBackupRemindDot();
 }
 
 let currentShelfSubMode = "unified";
@@ -3640,25 +3639,6 @@ function dismissInAppBrowserBanner() {
 window.isInAppWebViewBrowser = isInAppWebViewBrowser;
 window.initInAppBrowserBanner = initInAppBrowserBanner;
 window.dismissInAppBrowserBanner = dismissInAppBrowserBanner;
-
-function refreshTopBackupRemindDot() {
-  const dot = document.getElementById("topBackupRemindDot");
-  if (!dot) return;
-  const realBooks = (books || []).filter((b) => b && b.isSample !== true && !BUILTIN_SAMPLE_BOOK_TITLES.has(b.title));
-  const realNotesCount = (notes || []).filter((n) => n && n.isSample !== true && !String(n.id || "").startsWith("sample::")).length;
-  const realZettelsCount = (zettelCards || []).filter((z) => z && z.isSample !== true && !String(z.id || "").startsWith("sample_z_")).length;
-  if (realBooks.length === 0 && realNotesCount < 5 && realZettelsCount === 0) {
-    dot.classList.add("hidden");
-    return;
-  }
-  let lastBackupAt = 0;
-  try {
-    lastBackupAt = Number(window.localStorage.getItem("wr_last_external_backup_at") || 0);
-  } catch {}
-  const overSevenDays = !lastBackupAt || (Date.now() - lastBackupAt > 7 * 86400 * 1000);
-  dot.classList.toggle("hidden", !overSevenDays);
-}
-window.refreshTopBackupRemindDot = refreshTopBackupRemindDot;
 
 // ==================== 3 步快捷上手体验条（仅示例体验阶段展示，随时可关） ====================
 function _readQuickStartState() {
@@ -16279,7 +16259,6 @@ async function initApp() {
   if (notes.length > 0) pickFiveNotes();
   refreshQuickStartGuideUI();
   refreshSampleKeepOptionUI();
-  refreshTopBackupRemindDot();
   setTimeout(() => {
     if (typeof runDailyAutoSnapshotIfNeeded === "function") runDailyAutoSnapshotIfNeeded(false);
   }, 800);

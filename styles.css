@@ -10259,17 +10259,6 @@ html[data-theme="dark"] .cloud-ai-fold > summary {
   flex-shrink: 0;
 }
 
-.backup-remind-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #ef4444;
-  margin-left: 4px;
-  vertical-align: middle;
-  box-shadow: 0 0 0 2px #ffffff;
-}
-
 .welcome-hero-card {
   border-left: 4px solid #4f46e5 !important;
   background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;

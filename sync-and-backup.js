@@ -244,7 +244,6 @@
       window.localStorage.setItem(WR_LAST_EXTERNAL_BACKUP_AT_KEY, String(ms));
     } catch (_) {}
     refreshBackupStatusUI();
-    if (typeof window.refreshTopBackupRemindDot === "function") window.refreshTopBackupRemindDot();
   }
 
   function switchWeReadImportMode(mode) {
@@ -1605,7 +1604,14 @@
     }
     if (extEl) {
       const extMs = getLastExternalBackupAt();
-      extEl.textContent = extMs ? `最近外部备份：${_formatDateTimeReadable(extMs)}` : "最近外部备份：尚未导出";
+      if (!extMs) {
+        extEl.textContent = "最近外部备份：尚未导出（建议定期导出一份 JSON，防止清理浏览器缓存丢失数据）";
+      } else {
+        const days = Math.floor((Date.now() - extMs) / 86400000);
+        extEl.textContent = days >= 7
+          ? `最近外部备份：${_formatDateTimeReadable(extMs)}（已间隔 ${days} 天，建议导出一份新备份）`
+          : `最近外部备份：${_formatDateTimeReadable(extMs)}`;
+      }
     }
   }
 
