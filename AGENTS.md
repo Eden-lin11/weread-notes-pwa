@@ -26,5 +26,9 @@ description: 多会话远端版本前置检查、非技术用户沟通规范与�
 ## 3. 分支安全与发版一致性
 
 - **严禁直接向 `main` 分支提交或推送未验收改动**，日常迭代一律在确认后的功能/预览分支进行。
-- 涉及前端改动发版时，同步更新 `APP_BUILD`、`version.json`、`sw.js` 缓存版本号，并保持 `manual.js`（全站 `❓` 说明单一真相源）与 [DESIGN_RULES.md](./DESIGN_RULES.md) 一致。
+- 涉及前端改动发版时，**严禁只改 `version.json`**：必须同步更新 `app.js`（`APP_VERSION` / `APP_BUILD`）与 `sw.js`（`CACHE_NAME`），并在每次 `git commit` / `git push` 前强制运行：
+  ```bash
+  node scripts/check-version-sync.mjs
+  ```
+  （若改了 `version.json`，可直接跑 `node scripts/check-version-sync.mjs --sync` 一键对齐三处，校验不通过严禁推送，杜绝线上无限循环弹出“发现新版本”且无法更新的故障）；同时保持 `manual.js`（全站 `❓` 说明单一真相源）与 [DESIGN_RULES.md](./DESIGN_RULES.md) 一致。
 - 涉及任何云端/本地 AI 模型、免费额度、环境变量 Key、语音朗读或 Cloudflare Pages 运维变更时，必须先查阅并同步更新根目录的 [AI_ENDPOINTS_MAINTENANCE.md](./AI_ENDPOINTS_MAINTENANCE.md)（严禁在其中写入任何明文密钥）。

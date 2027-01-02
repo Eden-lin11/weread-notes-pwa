@@ -880,7 +880,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20261231-r30";
+const APP_BUILD = "20270102-r31";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -2061,10 +2061,13 @@ function openSettingsModal(initialTab = "") {
 function closeSettingsModal() {
   document.getElementById("settingsModal")?.classList.add("hidden");
 }
+const APP_UPDATE_ATTEMPT_TS_KEY = "weread_pwa_update_attempt_ts";
+
 async function forceRefreshApp() {
   if (typeof showToast === "function") {
     showToast("🔄 正在刷新页面并检查最新版本...");
   }
+  try { sessionStorage.setItem(APP_UPDATE_ATTEMPT_TS_KEY, String(Date.now())); } catch (_) {}
   // 仅在确认能够连上服务端拉取新版页面时才清理静态资源缓存，避免离线或无代理时刷出白屏（绝不动本地笔记数据）
   let canReachServer = false;
   if (typeof navigator === "undefined" || navigator.onLine !== false) {
@@ -2091,6 +2094,12 @@ async function forceRefreshApp() {
         const keys = await caches.keys();
         await Promise.all(keys.map((k) => caches.delete(k)));
       }
+      // 强制刷新浏览器 HTTP 缓存中的核心入口文件，避免 reload 命中旧版 app.js
+      await Promise.all(
+        ["./index.html", "./app.js", "./sync-and-backup.js", "./styles.css"].map((u) =>
+          fetch(u, { cache: "reload" }).catch(() => {})
+        )
+      );
     } catch (_) {}
   }
   window.location.reload();
@@ -2123,6 +2132,9 @@ function showAppUpdateBanner(info = {}, forceShow = false) {
   if (!forceShow) {
     try {
       if (sessionStorage.getItem(APP_UPDATE_DISMISS_KEY) === build) return;
+      // 防死循环熔断：若 20 秒内刚点过立即更新并重载完成，仍命中旧缓存则暂停自动弹条，避免反复锁死
+      const lastAttempt = Number(sessionStorage.getItem(APP_UPDATE_ATTEMPT_TS_KEY) || 0);
+      if (lastAttempt && Date.now() - lastAttempt < 20000) return;
     } catch (_) {}
   }
 
@@ -2157,7 +2169,10 @@ async function applyAppUpdate() {
   if (typeof showToast === "function") {
     showToast("🔄 正在更新到最新版本，本地笔记数据完全保留...");
   }
-  try { sessionStorage.removeItem(APP_UPDATE_DISMISS_KEY); } catch (_) {}
+  try {
+    sessionStorage.removeItem(APP_UPDATE_DISMISS_KEY);
+    sessionStorage.setItem(APP_UPDATE_ATTEMPT_TS_KEY, String(Date.now()));
+  } catch (_) {}
 
   const waiting = _appSwRegistration && _appSwRegistration.waiting;
   if (waiting) {
@@ -16272,7 +16287,7 @@ async function initApp() {
   }, 800);
   setTimeout(() => {
     if (typeof runDailyWeReadUpdateCheckIfNeeded === "function") runDailyWeReadUpdateCheckIfNeeded();
-  }, 1500);
+  }, 2800);
 }
 initApp();
 

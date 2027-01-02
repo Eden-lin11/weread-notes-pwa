@@ -3296,6 +3296,10 @@
     if (_wereadSyncRunning) return null;
     if (!/^https?:$/i.test(window.location.protocol)) return null;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
+    if (!force) {
+      const appBanner = document.getElementById("appUpdateBanner");
+      if (appBanner && !appBanner.classList.contains("hidden")) return null;
+    }
 
     const apiKey = getWeReadApiKey();
     const token = getWeReadSyncToken();
