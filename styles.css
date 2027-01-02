@@ -10474,3 +10474,812 @@ html[data-theme="dark"] .cloud-ai-fold > summary {
     padding-right: 18px;
   }
 }
+
+/* ==================== 标准 iOS 系统风设置页（电脑双栏 + 手机全屏二级滑入） ==================== */
+#settingsModal.ios-settings-backdrop {
+  overscroll-behavior: contain;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  padding: 20px;
+}
+
+#settingsModal .ios-settings-shell {
+  width: min(860px, 94vw);
+  height: min(670px, 86vh);
+  background: #f2f2f7;
+  color: #000000;
+  border-radius: 20px;
+  border: 1px solid rgba(60, 60, 67, 0.14);
+  box-shadow: 0 24px 64px -14px rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+/* 顶部导航栏 */
+#settingsModal .ios-settings-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 18px;
+  min-height: 54px;
+  background: rgba(242, 242, 247, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(60, 60, 67, 0.14);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 5;
+}
+
+#settingsModal .ios-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#settingsModal .ios-topbar-root-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #000000;
+}
+
+#settingsModal .ios-back-btn {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  background: none;
+  border: none;
+  padding: 4px 6px 4px 0;
+  color: #007aff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 32px;
+}
+
+#settingsModal .ios-back-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+#settingsModal .ios-topbar-sub-title {
+  display: none;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 56%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #000000;
+  pointer-events: none;
+}
+
+#settingsModal .ios-close-btn {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  border: none;
+  background: rgba(118, 118, 128, 0.14);
+  color: #3c3c43;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+
+#settingsModal .ios-close-btn:hover {
+  background: rgba(118, 118, 128, 0.24);
+}
+
+/* 主体双栏区域 */
+#settingsModal .ios-settings-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+#settingsModal .ios-settings-sidebar {
+  width: 266px;
+  flex-shrink: 0;
+  background: #ececf2;
+  border-right: 1px solid rgba(60, 60, 67, 0.14);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#settingsModal .ios-sidebar-scroll,
+#settingsModal .ios-detail-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+#settingsModal .ios-sidebar-scroll {
+  padding: 14px 12px 24px;
+}
+
+#settingsModal .ios-settings-detail {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: #f2f2f7;
+  display: flex;
+  flex-direction: column;
+}
+
+#settingsModal .ios-detail-scroll {
+  padding: 18px 22px 32px;
+}
+
+#settingsModal .ios-detail-pane {
+  max-width: 540px;
+  margin: 0 auto;
+}
+
+/* 本地书库概览卡 */
+#settingsModal .ios-library-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+  border: 1px solid rgba(60, 60, 67, 0.06);
+}
+
+#settingsModal .ios-library-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #000000;
+  line-height: 1.3;
+}
+
+#settingsModal .ios-library-sub {
+  font-size: 12px;
+  color: #8e8e93;
+  margin-top: 3px;
+  line-height: 1.35;
+}
+
+#settingsModal .ios-library-sub b {
+  color: #1c1c1e;
+  font-weight: 600;
+}
+
+#settingsModal .ios-local-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: #007aff;
+  background: rgba(0, 122, 255, 0.1);
+  padding: 3px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+/* 分组标签与圆角白卡 */
+#settingsModal .ios-nav-group-label,
+#settingsModal .ios-group-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6d6d72;
+  padding: 0 12px 6px;
+  margin-top: 14px;
+  letter-spacing: 0.01em;
+}
+
+#settingsModal .ios-group-label:first-of-type {
+  margin-top: 4px;
+}
+
+#settingsModal .ios-group-card {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid rgba(60, 60, 67, 0.06);
+  overflow: hidden;
+}
+
+#settingsModal .ios-card-pad {
+  padding: 14px 16px;
+}
+
+/* iOS 列表行 */
+#settingsModal .ios-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 13px;
+  min-height: 46px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  text-align: left;
+  color: #000000;
+  position: relative;
+  font-weight: 400;
+  transition: background 0.12s ease;
+}
+
+#settingsModal .ios-row.clickable {
+  cursor: pointer;
+}
+
+#settingsModal .ios-row.clickable:hover {
+  background: rgba(60, 60, 67, 0.045);
+}
+
+#settingsModal .ios-row + .ios-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 52px;
+  right: 0;
+  height: 1px;
+  background: rgba(60, 60, 67, 0.13);
+}
+
+#settingsModal .ios-row.ios-row-noicon + .ios-row.ios-row-noicon::before {
+  left: 14px;
+}
+
+/* 桌面端侧栏选中高亮 */
+@media (min-width: 720px) {
+  #settingsModal .ios-settings-sidebar .ios-row.active {
+    background: rgba(0, 122, 255, 0.12);
+    color: #007aff;
+  }
+  #settingsModal .ios-settings-sidebar .ios-row.active .ios-row-title {
+    color: #007aff;
+    font-weight: 600;
+  }
+  #settingsModal .ios-mobile-only {
+    display: none !important;
+  }
+}
+
+#settingsModal .ios-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+#settingsModal .ios-row-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #000000;
+  line-height: 1.35;
+}
+
+#settingsModal .ios-row-sub {
+  font-size: 12px;
+  color: #8e8e93;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+#settingsModal .ios-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+#settingsModal .ios-row-value {
+  font-size: 12.5px;
+  color: #8e8e93;
+  white-space: nowrap;
+}
+
+#settingsModal .ios-row-value.has-update {
+  color: #ff3b30;
+  font-weight: 600;
+}
+
+#settingsModal .ios-chevron {
+  width: 16px;
+  height: 16px;
+  color: #c7c7cc;
+  flex-shrink: 0;
+}
+
+/* 经典 iOS 彩色圆角图标块 */
+#settingsModal .ios-icon-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+#settingsModal .ios-icon-badge svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+
+#settingsModal .ios-icon-badge[data-color="blue"] { background: #007aff; }
+#settingsModal .ios-icon-badge[data-color="green"] { background: #34c759; }
+#settingsModal .ios-icon-badge[data-color="orange"] { background: #ff9500; }
+#settingsModal .ios-icon-badge[data-color="purple"] { background: #af52de; }
+#settingsModal .ios-icon-badge[data-color="indigo"] { background: #5856d6; }
+#settingsModal .ios-icon-badge[data-color="teal"] { background: #30b0c7; }
+#settingsModal .ios-icon-badge[data-color="gray"] { background: #8e8e93; }
+
+/* 侧栏/首页底部版本暗门 */
+#settingsModal .ios-sidebar-footer {
+  margin-top: 18px;
+  padding: 10px 8px 4px;
+  text-align: center;
+}
+
+#settingsModal .ios-version-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #8e8e93;
+  font-weight: 600;
+}
+
+#settingsModal .ios-version-sep {
+  opacity: 0.6;
+}
+
+#settingsModal .ios-version-btn {
+  background: none;
+  border: none;
+  padding: 2px 6px;
+  min-height: 24px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6d6d72;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+#settingsModal .ios-version-btn:hover {
+  background: rgba(60, 60, 67, 0.08);
+  color: #007aff;
+}
+
+#settingsModal .ios-footer-privacy {
+  font-size: 11px;
+  color: #8e8e93;
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+/* 详情页头与控件 */
+#settingsModal .ios-pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+#settingsModal .ios-pane-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #000000;
+}
+
+#settingsModal .ios-pane-meta {
+  font-size: 12px;
+  color: #8e8e93;
+}
+
+/* iOS 分段控制器（粘贴导入 / 密钥自动同步） */
+#settingsModal .ios-seg-control {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: rgba(118, 118, 128, 0.12);
+  border-radius: 10px;
+  padding: 2px;
+  gap: 2px;
+  margin-bottom: 14px;
+  border: none;
+}
+
+#settingsModal .ios-seg-control .import-mode-tab {
+  border: none;
+  background: transparent;
+  color: #3c3c43;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  box-shadow: none;
+}
+
+#settingsModal .ios-seg-control .import-mode-tab.active {
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+
+#settingsModal .ios-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+#settingsModal .ios-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+#settingsModal .ios-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6d6d72;
+}
+
+#settingsModal input[type="text"],
+#settingsModal input[type="password"],
+#settingsModal select,
+#settingsModal textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(60, 60, 67, 0.15);
+  background: #f2f2f7;
+  color: #000000;
+  font-size: 13.5px;
+  line-height: 1.45;
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+#settingsModal input[type="text"]:focus,
+#settingsModal input[type="password"]:focus,
+#settingsModal select:focus,
+#settingsModal textarea:focus {
+  border-color: #007aff;
+  background: #ffffff;
+}
+
+#settingsModal textarea {
+  resize: vertical;
+}
+
+/* 经典苹果绿拨动开关（高优先级覆盖全局 input 样式） */
+#settingsModal input[type="checkbox"].ios-switch {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 48px;
+  min-width: 48px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  border-radius: 999px;
+  border: none;
+  background: #e5e5ea;
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease;
+}
+
+#settingsModal input[type="checkbox"].ios-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18), 0 0 1px rgba(0, 0, 0, 0.08);
+  transition: transform 0.2s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+#settingsModal input[type="checkbox"].ios-switch:checked {
+  background: #34c759;
+}
+
+#settingsModal input[type="checkbox"].ios-switch:checked::after {
+  transform: translateX(20px);
+}
+
+#settingsModal input[type="checkbox"].ios-switch:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 2px;
+}
+
+#settingsModal .ios-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+#settingsModal .ios-switch-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  cursor: pointer;
+}
+
+#settingsModal .ios-switch-inline-text {
+  font-size: 12.5px;
+  color: #3a3a3c;
+  line-height: 1.45;
+  flex: 1;
+}
+
+#settingsModal .ios-sample-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #f2f2f7;
+  border: 1px solid rgba(60, 60, 67, 0.08);
+}
+
+/* 按钮体系 */
+#settingsModal .ios-btn-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#settingsModal .ios-btn-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+#settingsModal .ios-btn-primary {
+  background: #007aff;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 15px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.14s ease;
+}
+
+#settingsModal .ios-btn-primary:hover { opacity: 0.9; }
+
+#settingsModal .ios-btn-soft {
+  background: rgba(0, 122, 255, 0.11);
+  color: #007aff;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+#settingsModal .ios-btn-soft:hover { background: rgba(0, 122, 255, 0.18); }
+
+#settingsModal .ios-btn-ghost {
+  background: #ffffff;
+  color: #1c1c1e;
+  border: 1px solid rgba(60, 60, 67, 0.18);
+  border-radius: 10px;
+  padding: 8px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+#settingsModal .ios-btn-ghost:hover { background: #f2f2f7; }
+
+#settingsModal .ios-btn-sm {
+  padding: 6px 11px;
+  font-size: 12.5px;
+  border-radius: 8px;
+}
+
+#settingsModal .ios-chip-btn {
+  padding: 4px 9px;
+  min-height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(60, 60, 67, 0.14);
+  background: #f2f2f7;
+  color: #3a3a3c;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#settingsModal .ios-chip-btn:hover {
+  background: rgba(0, 122, 255, 0.1);
+  color: #007aff;
+  border-color: transparent;
+}
+
+#settingsModal input[type="range"].ios-range {
+  width: 100%;
+  accent-color: #007aff;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+#settingsModal .ios-sub-divider {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(60, 60, 67, 0.12);
+}
+
+#settingsModal .ios-hint-text {
+  font-size: 12px;
+  color: #8e8e93;
+  line-height: 1.55;
+}
+
+#settingsModal .ios-upload-dropzone {
+  display: block;
+  text-align: center;
+  padding: 15px 12px;
+  border-radius: 11px;
+  border: 1.5px dashed rgba(0, 122, 255, 0.38);
+  background: rgba(0, 122, 255, 0.04);
+  color: #007aff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+#settingsModal .ios-upload-dropzone:hover {
+  background: rgba(0, 122, 255, 0.09);
+}
+
+#settingsModal .ios-disclosure {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: #3a3a3c;
+}
+
+#settingsModal .ios-disclosure summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #007aff;
+  list-style: none;
+}
+
+#settingsModal .ios-disclosure ol {
+  margin: 7px 0 0;
+  padding-left: 18px;
+  color: #6d6d72;
+  line-height: 1.65;
+  font-size: 12px;
+}
+
+/* ==================== 手机端（< 720px）：原生全屏 + 平滑左右二级滑入 ==================== */
+@media (max-width: 719px) {
+  #settingsModal.ios-settings-backdrop {
+    padding: 0;
+    align-items: stretch;
+    justify-content: stretch;
+    background: #f2f2f7;
+    backdrop-filter: none;
+  }
+
+  #settingsModal .ios-settings-shell {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+  }
+
+  #settingsModal .ios-settings-topbar {
+    padding: max(12px, env(safe-area-inset-top)) 14px 11px;
+  }
+
+  #settingsModal .ios-settings-sidebar,
+  #settingsModal .ios-settings-detail {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border-right: none;
+    background: #f2f2f7;
+    transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.28s ease;
+    will-change: transform;
+  }
+
+  #settingsModal .ios-sidebar-scroll {
+    padding: 14px 16px max(28px, env(safe-area-inset-bottom));
+  }
+
+  #settingsModal .ios-detail-scroll {
+    padding: 14px 16px max(28px, env(safe-area-inset-bottom));
+  }
+
+  /* 首页态 */
+  #settingsModal[data-mobile-view="root"] .ios-settings-sidebar {
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  #settingsModal[data-mobile-view="root"] .ios-settings-detail {
+    transform: translateX(100%);
+    pointer-events: none;
+  }
+
+  /* 二级滑入态 */
+  #settingsModal[data-mobile-view="detail"] .ios-settings-sidebar {
+    transform: translateX(-26%);
+    opacity: 0.65;
+    pointer-events: none;
+  }
+
+  #settingsModal[data-mobile-view="detail"] .ios-settings-detail {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  #settingsModal[data-mobile-view="detail"] .ios-back-btn {
+    display: inline-flex;
+  }
+
+  #settingsModal[data-mobile-view="detail"] .ios-topbar-root-title {
+    display: none;
+  }
+
+  #settingsModal[data-mobile-view="detail"] .ios-topbar-sub-title {
+    display: block;
+  }
+
+  /* 手机二级页顶栏已有标题，详情内标题收紧只保留副信息 */
+  #settingsModal .ios-pane-header .ios-pane-title {
+    display: none;
+  }
+
+  #settingsModal .ios-btn-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+

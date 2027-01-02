@@ -545,363 +545,613 @@
   <input type="file" id="coverUploadInput" accept="image/*" style="display:none;" onchange="handleCoverUpload(event)" />
 
   <!-- 设置与数据管理弹窗 -->
-  <div id="settingsModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeSettingsModal()">
-    <div class="modal-card" style="max-width: 560px;">
-      <div class="between" style="margin-bottom: 10px;">
-        <div class="row" style="gap: 7px; align-items: center;">
-          <h2 style="margin: 0;">⚙️ 设置与数据管理</h2>
-          <button type="button" class="subtle-help-btn" onclick="openHelpPopover('settings')" title="查看设置与备份说明" aria-label="查看设置与备份说明">❓</button>
-          <button type="button" id="settingsVersionBadge" class="version-pill-btn" onclick="handleVersionBadgeClick()" title="查看更新日志">v2.4.0</button>
-        </div>
-        <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeSettingsModal()">关闭</button>
-      </div>
-
-      <!-- 顶部 3 格数据概览 -->
-      <div class="settings-stat-strip">
-        <div class="settings-stat-mini"><b id="settingsStatBooks">0</b><span>在架书籍</span></div>
-        <div class="settings-stat-mini"><b id="settingsStatNotes">0</b><span>划线笔记</span></div>
-        <div class="settings-stat-mini"><b id="settingsStatZettels">0</b><span>永久卡片</span></div>
-      </div>
-
-      <!-- 方案 A：3 分组胶囊切换 -->
-      <div class="settings-seg-tabs" role="tablist" aria-label="设置分组切换">
-        <button type="button" class="settings-seg-btn active" id="settingsTabSyncBtn" role="tab" aria-selected="true" onclick="switchSettingsTab('sync')">📥 同步导入</button>
-        <button type="button" class="settings-seg-btn" id="settingsTabBackupBtn" role="tab" aria-selected="false" onclick="switchSettingsTab('backup')">💾 备份恢复</button>
-        <button type="button" class="settings-seg-btn" id="settingsTabToolsBtn" role="tab" aria-selected="false" onclick="switchSettingsTab('tools')">🛠️ 偏好工具</button>
-      </div>
-
-      <!-- 分组 1：同步导入 -->
-      <div id="settingsPaneSync">
-        <div class="settings-section" style="margin-bottom: 0;">
-          <div class="between" style="margin-bottom: 8px; gap: 6px; flex-wrap: wrap;">
-            <div class="settings-section-title" style="margin: 0;">📥 导入微信读书笔记</div>
-            <span id="wereadLastSyncLabel" class="muted" style="font-size: 11.5px;">上次同步：尚未同步</span>
-          </div>
-          <div class="import-mode-tabs" role="tablist">
-            <button type="button" id="wereadTabPasteBtn" class="import-mode-tab" role="tab" aria-selected="false" onclick="switchWeReadImportMode('paste')">📋 粘贴导入（新手3秒）</button>
-            <button type="button" id="wereadTabSyncBtn" class="import-mode-tab active" role="tab" aria-selected="true" onclick="switchWeReadImportMode('sync')">🔄 密钥自动同步</button>
-          </div>
-
-          <!-- 导入时自选是否保留官方示例（仅当前库含示例数据时显示） -->
-          <div id="sampleKeepOptionBar" class="sample-keep-bar hidden">
-            <label class="sample-keep-label">
-              <input type="checkbox" id="keepSampleOnImportChk" onchange="onKeepSampleImportPrefChange(this.checked)" />
-              <span>导入我的微信读书笔记时，<b>保留官方示例</b>（继续参考卡片写法；不勾选则自动清理示例，保持书库纯净）</span>
-            </label>
-            <button type="button" class="ghost sample-clean-now-btn" onclick="manualCleanupSampleData()">🧹 立即清理示例</button>
-          </div>
-
-          <div id="wereadModeSyncPane">
-            <div class="row" style="gap: 6px; margin-bottom: 8px;">
-              <input type="password" id="wereadApiKeyInput" autocomplete="off" placeholder="粘贴你的微信读书同步密钥（wrk- 开头，仅存本机）" oninput="saveWeReadApiKeyFromUI()" style="width: 100%; font-size: 12.5px;" />
-            </div>
-            <div class="row" style="gap: 6px; margin-bottom: 8px;">
-              <select id="wereadSyncRange" onchange="onWeReadSyncRangeChange()" style="width: 100%; font-size: 12.5px;">
-                <option value="7">最近 7 天有更新的书</option>
-                <option value="30" selected>最近 30 天有更新的书</option>
-                <option value="90">最近 90 天有更新的书</option>
-                <option value="all">全部书籍（首次导入或超 90 天选此项）</option>
-                <option value="keyword">按书名 / 作者单本同步</option>
-              </select>
-              <input type="text" id="wereadSyncKeyword" class="hidden" placeholder="输入书名或作者关键词..." style="width: 100%; font-size: 12.5px;" />
-            </div>
-            <div class="row" style="gap: 6px; justify-content: flex-end; flex-wrap: wrap;">
-              <button type="button" id="viewLastImportDiffBtn" class="ghost hidden" onclick="openImportDiffModal()" style="padding: 6px 10px; font-size: 12px;">📋 查看本次新增</button>
-              <button type="button" id="wereadSyncClearCheckpointBtn" class="ghost hidden" onclick="clearWeReadFullSyncCheckpoint()" style="padding: 6px 10px; font-size: 12px;">🧹 清除上次进度重拉</button>
-              <button type="button" id="wereadSyncStartBtn" onclick="runWeReadIncrementalSync()" style="padding: 7px 14px; font-size: 12.5px;">🔄 开始同步</button>
-              <button type="button" id="wereadSyncStopBtn" class="ghost hidden" onclick="cancelWeReadSync()" style="padding: 6px 10px; font-size: 12px;">停止</button>
-            </div>
-            <div id="wereadSyncProgressBox" class="sync-progress-wrap hidden">
-              <div id="wereadSyncProgressText">准备连接微信读书接口...</div>
-              <div class="sync-progress-track"><div id="wereadSyncProgressFill" class="sync-progress-fill"></div></div>
-            </div>
-            <div class="muted" style="font-size: 11.5px; margin-top: 8px; line-height: 1.55;">
-              · 仅补充新书、新划线与新想法，绝不覆盖你写好的标签、备注和永久卡。<br/>
-              · 首次使用如果手头没密钥，直接切左侧「📋 粘贴导入」3 秒就能导入单本书体验。
-            </div>
-            <details style="margin-top: 7px; font-size: 11.5px; color: #475569;">
-              <summary style="cursor: pointer; font-weight: 600; color: #4338ca;">📖 如何获取同步密钥？（3 步操作教程）</summary>
-              <ol class="muted" style="margin: 6px 0 0; padding-left: 18px; line-height: 1.65;">
-                <li>打开微信读书 App → 底部「我」→「设置」→「AI 助手 / 开放接口授权」（或用浏览器登录微信读书官方授权页）。</li>
-                <li>点击「生成新密钥」，复制以 <code>wrk-</code> 开头的完整字符串。</li>
-                <li>粘贴到上方输入框即可开始同步。密钥只保存在当前设备浏览器里，绝不会上传或写入备份文件。</li>
-              </ol>
-            </details>
-            <details id="wereadAdvancedSyncDetails" class="creator-only-block hidden" style="margin-top: 6px; font-size: 11.5px; color: #475569;">
-              <summary style="cursor: pointer; color: #64748b;">⚙️ 高级选项（仅自建服务端用户填写，一般留空）</summary>
-              <div style="margin-top: 6px; padding-left: 8px; border-left: 2px solid #e2e8f0;">
-                <input type="password" id="cloudSyncTokenInput" autocomplete="off" placeholder="自建服务端访问口令（普通用户请留空）" oninput="saveSyncTokenFromUI()" style="width: 100%; font-size: 12px;" />
-              </div>
-            </details>
-          </div>
-
-          <div id="wereadModePastePane" class="hidden">
-            <div style="display: flex; flex-direction: column; gap: 6px;">
-              <div class="muted" style="font-size: 11.5px; line-height: 1.55;">
-                无需密钥：在微信读书 App 打开任意一本书 → 笔记 → 导出 → 复制，再粘贴到下方即可 3 秒导入。
-              </div>
-              <input type="text" id="pasteWeReadBookTitleInput" placeholder="书名（通常自动识别；若原文不含《书名》可在此补填）" style="font-size: 12px;" />
-              <textarea id="pasteWeReadTextarea" rows="5" placeholder="粘贴微信读书 App 导出的单本书笔记文本..." style="font-size: 12px; line-height: 1.5; resize: vertical;"></textarea>
-              <div class="row" style="gap: 6px; flex-wrap: wrap;">
-                <button type="button" class="secondary" onclick="pasteWeReadNotesFromClipboard()" style="padding: 5px 10px; font-size: 12px;">📋 从剪贴板粘贴</button>
-                <button type="button" onclick="importPastedWeReadNotes()" style="padding: 5px 12px; font-size: 12px;">📥 解析并导入</button>
-                <button type="button" class="ghost" onclick="clearPastedWeReadNotes()" style="padding: 5px 10px; font-size: 12px;">清空</button>
-              </div>
-              <div id="pasteWeReadStatus" class="muted" style="font-size: 11.5px; line-height: 1.5;"></div>
-            </div>
+  <div id="settingsModal" class="modal-backdrop ios-settings-backdrop hidden" data-mobile-view="root" onclick="if(event.target===this) closeSettingsModal()">
+    <div class="ios-settings-shell" role="dialog" aria-modal="true" aria-labelledby="iosSettingsMainTitle">
+      <!-- 顶部导航栏（电脑端显示标题+关闭；手机二级页显示返回+子页标题+关闭） -->
+      <div class="ios-settings-topbar">
+        <div class="ios-topbar-left">
+          <button type="button" id="iosSettingsBackBtn" class="ios-back-btn" onclick="settingsMobileBack()" aria-label="返回设置首页">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>设置</span>
+          </button>
+          <div class="ios-topbar-root-title" id="iosSettingsMainTitle">
+            <span>设置</span>
+            <button type="button" class="subtle-help-btn" onclick="openHelpPopover('settings')" title="查看设置与备份说明" aria-label="查看设置与备份说明">❓</button>
           </div>
         </div>
+        <div id="iosSettingsDetailTitle" class="ios-topbar-sub-title" aria-live="polite">微信读书导入与同步</div>
+        <button type="button" class="ios-close-btn" onclick="closeSettingsModal()" aria-label="关闭设置">✕</button>
       </div>
 
-      <!-- 分组 2：备份恢复 -->
-      <div id="settingsPaneBackup" class="hidden">
-        <div class="settings-section">
-          <div class="between" style="margin-bottom: 6px; flex-wrap: nowrap; gap: 6px;">
-            <div class="settings-section-title" id="backupDeviceSectionTitle" style="margin: 0; min-width: 0;">💾 数据备份（自动快照 + 外部文件备份）</div>
-            <button type="button" class="subtle-help-btn" onclick="openHelpPopover('export')" title="查看备份与导出区别" aria-label="查看备份与导出区别">❓</button>
-          </div>
-          <div class="backup-explain-box" id="backupExplainBox">
-            · <b>应用内 7 天自动快照</b>：每天首次打开自动保存 1 份（最多 7 份），适合<b>误删、误改卡片时一键回滚</b>。<br/>
-            · <b>外部 .json 备份文件</b>：适合<b>换设备或清理浏览器缓存前</b>独立留档。
-          </div>
-          <div style="margin-bottom: 10px;">
-            <div class="between" style="gap: 6px; flex-wrap: wrap; margin-bottom: 5px;">
-              <span id="autoSnapshotStatusLabel" class="muted" style="font-size: 11.5px;">最近自动快照：检测中...</span>
-              <button type="button" class="ghost" style="padding: 3px 9px; font-size: 12px;" onclick="toggleAutoSnapshotsList()">🕒 查看 / 回滚 7 天快照</button>
-            </div>
-            <div id="autoSnapshotsList" class="cloud-list hidden"></div>
-          </div>
-          <div style="padding-top: 8px; border-top: 1px dashed #cbd5e1;">
-            <div id="externalBackupStatusLabel" class="muted" style="font-size: 11.5px; margin-bottom: 6px;">最近外部备份：尚未导出</div>
-            <div class="row" style="gap: 8px; flex-wrap: wrap;">
-              <button type="button" class="secondary" style="flex: 1;" onclick="exportFullBackup()">💾 导出备份 (.json)</button>
-              <button type="button" class="secondary" style="flex: 1;" onclick="exportZettelKnowledgeBaseMd()">📦 导出 Obsidian (.zip)</button>
-            </div>
-          </div>
-          <div id="localDirBackupBox" class="hidden" style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;">
-            <div class="between" style="gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
-              <span style="font-size: 12px; font-weight: 600; color: #334155;">📁 电脑备份文件夹（自动滚动保留最新 7 份）：<span id="localDirNameLabel" style="color: #4f46e5;">未选择</span></span>
-              <button type="button" class="ghost" style="padding: 3px 8px; font-size: 11.5px;" onclick="bindLocalBackupDir()">选择/更换位置</button>
-            </div>
-            <div class="row" style="gap: 6px; flex-wrap: wrap;">
-              <button type="button" class="secondary" style="padding: 5px 10px; font-size: 12px;" onclick="backupToLocalDir()">💾 立即存一份</button>
-              <button type="button" style="padding: 5px 10px; font-size: 12px;" onclick="restoreLatestLocalDirBackup()">⚡ 一键恢复最新备份</button>
-              <button type="button" class="ghost" style="padding: 5px 10px; font-size: 12px;" onclick="listLocalDirBackups()">📂 查看历史 7 份</button>
-            </div>
-            <div id="localDirBackupList" class="cloud-list hidden"></div>
-          </div>
-        </div>
-
-        <div class="settings-section" style="margin-bottom: 0;">
-          <div class="settings-section-title">📂 恢复备份文件</div>
-          <label class="settings-upload-label">
-            📂 点击选择 .json 备份文件（支持增量合并 / 覆盖还原）
-            <input type="file" id="fileInput" accept=".json" onchange="handleImport(event)" style="display: none;" />
-          </label>
-          <div class="muted" style="font-size: 11.5px; margin-top: 6px; line-height: 1.55;">
-            导入前会清晰展示「当前本地 vs 将导入备份」的数量对比，推荐选<b>🔀 智能增量合并</b>无损汇总多端数据。
-          </div>
-          <details style="margin-top: 8px; font-size: 11.5px; color: #64748b;">
-            <summary style="cursor: pointer;">兼容旧版：导入第三方导出的 .zip / .md 书摘文件</summary>
-            <div style="margin-top: 6px;">
-              <input type="file" id="legacyFileInput" accept=".zip,.md" multiple onchange="handleImport(event)" style="width: 100%; font-size: 12px;" />
-            </div>
-          </details>
-        </div>
-      </div>
-
-      <!-- 分组 3：偏好与工具 -->
-      <div id="settingsPaneTools" class="hidden">
-        <div class="settings-section">
-          <div class="settings-section-title">📊 本地数据详情</div>
-          <div class="muted" id="dataSummary" style="line-height: 1.55;">仅导入阅读超过 10 分钟或已读完的书籍</div>
-          <div class="muted" id="deletedSummary" style="margin-top: 4px; font-size: 12px;"></div>
-        </div>
-
-        <div id="cloudAiSettingsSection" class="settings-section creator-only-block hidden" style="padding: 10px 12px;">
-          <details id="cloudAiSettingsDetails">
-            <summary class="between" style="cursor: pointer; list-style: none; gap: 8px;">
-              <span style="font-size: 13px; font-weight: 700; color: #0f172a;">☁️ 私人云端 AI（国内免费池 + CF + Gemini · 仅本人）</span>
-              <span id="cloudAiStatusBadge" class="ai-status-pill off">未解锁</span>
-            </summary>
-            <div id="cloudAiStatusDetail" class="muted" style="font-size: 11.5px; margin-top: 7px; line-height: 1.55;">
-              公开访客默认看不到任何云端 AI 按钮。仅本人在 Cloudflare Pages 配置 AI_ACCESS_KEY，并按需填入国内免费 Key（ZHIPU_API_KEY / MODELSCOPE_API_KEY / HUNYUAN_API_KEY）或 GEMINI_API_KEY，在此填一次口令即可解锁自动接力。
-            </div>
-            <div class="row" style="gap: 6px; margin-top: 8px; flex-wrap: nowrap;">
-              <input type="password" id="cloudAiAccessKeyInput" autocomplete="off" placeholder="输入你的专属口令 AI_ACCESS_KEY" style="flex: 1; min-width: 0; font-size: 12.5px; padding: 6px 9px;" />
-            </div>
-            <div class="row" style="gap: 6px; margin-top: 7px; flex-wrap: wrap;">
-              <button type="button" id="cloudAiSaveTestBtn" class="secondary" style="padding: 5px 11px; font-size: 12px;" onclick="saveAndTestCloudAiKey()">🔐 保存并验证连接</button>
-              <button type="button" id="cloudAiClearBtn" class="ghost hidden" style="padding: 5px 10px; font-size: 12px; color: #dc2626;" onclick="clearCloudAiKey()">清除口令</button>
-            </div>
-            <div id="cloudAiBatchWorkbench" class="hidden" style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;">
-              <div class="between" style="gap: 6px; margin-bottom: 7px; flex-wrap: wrap;">
-                <span style="font-size: 12px; font-weight: 700; color: #0369a1;">⚡ 离线增量知识库预标注台（已处理自动跳过）</span>
-                <select id="cloudAiProviderPrefSelect" onchange="setCloudAiProviderPref(this.value)" style="font-size: 11px; padding: 3px 6px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff;">
-                  <option value="auto">自动接力（多云免费池智能分流）</option>
-                  <option value="cn_first">国内免费优先（智谱 / 魔搭 / 混元 → 兜底）</option>
-                  <option value="gemini_first">优先 Google AI Studio 免费池</option>
-                  <option value="cf_only">仅 Cloudflare（零数据留存）</option>
-                </select>
-              </div>
-              <label class="row" style="gap: 6px; cursor: pointer; font-size: 11.5px; color: #475569; margin-bottom: 7px;">
-                <input type="checkbox" id="batchNotesThoughtOnly" checked onchange="renderCloudAiBatchWorkbench()" style="width: 14px; height: 14px; accent-color: #0284c7;" />
-                <span>任务① 优先只扫「带个人想法」的高价值书摘（取消勾选则扫全库未打标）</span>
-              </label>
-              <div id="cloudAiBatchProgress" class="hidden" style="margin-bottom: 8px; padding: 7px 9px; border-radius: 8px; background: #f0f9ff; border: 1px solid #bae6fd;"></div>
-              <div id="cloudAiBatchList" style="display: flex; flex-direction: column; gap: 6px;"></div>
-              <div class="cloud-ai-offline-box" style="margin-top: 9px; padding-top: 9px; border-top: 1px dashed #cbd5e1;">
-                <div class="between" style="gap: 6px; margin-bottom: 5px; flex-wrap: wrap;">
-                  <span style="font-size: 12px; font-weight: 700; color: #334155;">📦 交给外部强 AI 一次性离线批处理（含预制连接）</span>
-                  <span id="cloudAiOfflinePendingSummary" class="muted" style="font-size: 11px;"></span>
+      <!-- 主体双栏容器（电脑左右分栏；手机端为首页分组列表 + 右侧平滑滑入二级页） -->
+      <div class="ios-settings-body">
+        <!-- 左侧导航栏 / 手机端首页 -->
+        <aside class="ios-settings-sidebar" aria-label="设置分组导航">
+          <div class="ios-sidebar-scroll">
+            <!-- 轻盈本地书库概览卡 -->
+            <div class="ios-library-card">
+              <div class="ios-library-card-main">
+                <div class="ios-library-title">我的本地书库</div>
+                <div class="ios-library-sub">
+                  <b id="settingsStatBooks">0</b> 本书 · <b id="settingsStatNotes">0</b> 条划线 · <b id="settingsStatZettels">0</b> 张卡片
                 </div>
-                <div class="muted" style="font-size: 11px; line-height: 1.5; margin-bottom: 7px;">
-                  仅导出未标记「阅读随记」且缺标签/缺隐形词/缺预制连接（含已打标但未预制连接）的待处理数据；跑完把补丁 .json 导回后，线上接口以后只处理新增内容。
+              </div>
+              <span class="ios-local-pill">仅存本机</span>
+            </div>
+
+            <div class="ios-nav-group-label">数据与同步</div>
+            <div class="ios-group-card">
+              <button type="button" class="ios-row clickable active" id="settingsNavSyncBtn" role="tab" aria-selected="true" onclick="switchSettingsTab('sync', true)">
+                <span class="ios-icon-badge" data-color="blue" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                </span>
+                <div class="ios-row-main">
+                  <div class="ios-row-title">微信读书导入与同步</div>
+                  <div class="ios-row-sub ios-mobile-only">粘贴导入或密钥增量同步</div>
                 </div>
-                <div class="row" style="gap: 6px; flex-wrap: wrap;">
-                  <button type="button" class="secondary" style="padding: 5px 9px; font-size: 11.5px;" onclick="copyOfflineAiBatchPrompt()">📋 复制离线 AI Prompt</button>
-                  <button type="button" class="secondary" style="padding: 5px 9px; font-size: 11.5px;" onclick="exportPendingDataForOfflineAi()">📦 导出未处理数据 (.json)</button>
-                  <label class="ghost" style="padding: 5px 9px; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff;">
-                    📥 导入离线补丁 (.json)
-                    <input type="file" id="offlineAiPatchInput" accept=".json" style="display: none;" onchange="importOfflineAiPatchFile(event)" />
+                <div class="ios-row-right">
+                  <span id="iosNavSyncSub" class="ios-row-value ios-mobile-only"></span>
+                  <svg class="ios-chevron ios-mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </div>
+              </button>
+              <button type="button" class="ios-row clickable" id="settingsNavBackupBtn" role="tab" aria-selected="false" onclick="switchSettingsTab('backup', true)">
+                <span class="ios-icon-badge" data-color="green" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </span>
+                <div class="ios-row-main">
+                  <div class="ios-row-title">数据备份与恢复</div>
+                  <div class="ios-row-sub ios-mobile-only">7 天快照 · JSON / Obsidian</div>
+                </div>
+                <div class="ios-row-right">
+                  <span id="iosNavBackupSub" class="ios-row-value ios-mobile-only"></span>
+                  <svg class="ios-chevron ios-mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </div>
+              </button>
+            </div>
+
+            <div class="ios-nav-group-label">阅读与偏好</div>
+            <div class="ios-group-card">
+              <button type="button" class="ios-row clickable" id="settingsNavReadingBtn" role="tab" aria-selected="false" onclick="switchSettingsTab('reading', true)">
+                <span class="ios-icon-badge" data-color="orange" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                </span>
+                <div class="ios-row-main">
+                  <div class="ios-row-title">朗读与编辑偏好</div>
+                  <div class="ios-row-sub ios-mobile-only">语速声线 · 自动保存</div>
+                </div>
+                <div class="ios-row-right">
+                  <span id="iosNavReadingSub" class="ios-row-value ios-mobile-only">1.0x</span>
+                  <svg class="ios-chevron ios-mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </div>
+              </button>
+              <button type="button" class="ios-row clickable" id="settingsNavAiBtn" role="tab" aria-selected="false" onclick="switchSettingsTab('ai', true)">
+                <span class="ios-icon-badge" data-color="purple" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+                </span>
+                <div class="ios-row-main">
+                  <div class="ios-row-title">离线智能联想</div>
+                  <div class="ios-row-sub ios-mobile-only">断网可用 · 0 费用</div>
+                </div>
+                <div class="ios-row-right">
+                  <span id="iosNavAiSub" class="ios-row-value ios-mobile-only">未开启</span>
+                  <svg class="ios-chevron ios-mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </div>
+              </button>
+              <button type="button" class="ios-row clickable" id="settingsNavManageBtn" role="tab" aria-selected="false" onclick="switchSettingsTab('manage', true)">
+                <span class="ios-icon-badge" data-color="gray" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                </span>
+                <div class="ios-row-main">
+                  <div class="ios-row-title">书库与标签整理</div>
+                  <div class="ios-row-sub ios-mobile-only">回收站 · 标签 · 官方示例</div>
+                </div>
+                <div class="ios-row-right">
+                  <span id="iosNavManageSub" class="ios-row-value ios-mobile-only"></span>
+                  <svg class="ios-chevron ios-mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </div>
+              </button>
+            </div>
+
+            <!-- 创作者专属分组（默认隐藏，连点底部版本号 5 次解锁） -->
+            <div class="creator-only-block hidden">
+              <div class="ios-nav-group-label">创作者专属</div>
+              <div class="ios-group-card">
+                <button type="button" class="ios-row clickable" id="settingsNavCreatorBtn" role="tab" aria-selected="false" onclick="switchSettingsTab('creator', true)">
+                  <span class="ios-icon-badge" data-color="indigo" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/></svg>
+                  </span>
+                  <div class="ios-row-main">
+                    <div class="ios-row-title">创作者实验室</div>
+                    <div class="ios-row-sub ios-mobile-only">云端 AI · 开发者模式 · 统计</div>
+                  </div>
+                  <div class="ios-row-right">
+                    <span class="ios-row-value ios-mobile-only">已解锁</span>
+                    <svg class="ios-chevron ios-mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <div class="ios-nav-group-label">帮助与关于</div>
+            <div class="ios-group-card">
+              <button type="button" class="ios-row clickable" id="settingsNavAboutBtn" role="tab" aria-selected="false" onclick="switchSettingsTab('about', true)">
+                <span class="ios-icon-badge" data-color="teal" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </span>
+                <div class="ios-row-main">
+                  <div class="ios-row-title">使用手册与关于</div>
+                  <div class="ios-row-sub ios-mobile-only">手册 · 检查更新 · 更新日志</div>
+                </div>
+                <div class="ios-row-right">
+                  <span id="iosNavAboutSub" class="ios-row-value ios-mobile-only"></span>
+                  <svg class="ios-chevron ios-mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </div>
+              </button>
+            </div>
+
+            <!-- 底部极简版本号（连点 5 次切换创作者模式） -->
+            <div class="ios-sidebar-footer">
+              <div class="ios-version-line">
+                <span>拾页盒</span>
+                <span class="ios-version-sep">·</span>
+                <button type="button" id="settingsVersionBadge" class="ios-version-btn" onclick="handleVersionBadgeClick()" title="查看更新日志">v2.4.0</button>
+              </div>
+              <div class="ios-footer-privacy">个人独立开发 · 与微信读书官方无隶属关系 · 数据 100% 留在本机</div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- 右侧详情区 / 手机端二级滑入页 -->
+        <section class="ios-settings-detail" aria-label="设置详情">
+          <div class="ios-detail-scroll">
+
+            <!-- 子页 1：微信读书导入与同步 -->
+            <div id="settingsPaneSync" class="ios-detail-pane">
+              <div class="ios-pane-header">
+                <h3 class="ios-pane-title">微信读书导入与同步</h3>
+                <span id="wereadLastSyncLabel" class="ios-pane-meta">上次同步：尚未同步</span>
+              </div>
+
+              <div class="ios-group-card ios-card-pad">
+                <div class="import-mode-tabs ios-seg-control" role="tablist">
+                  <button type="button" id="wereadTabPasteBtn" class="import-mode-tab" role="tab" aria-selected="false" onclick="switchWeReadImportMode('paste')">粘贴导入（新手3秒）</button>
+                  <button type="button" id="wereadTabSyncBtn" class="import-mode-tab active" role="tab" aria-selected="true" onclick="switchWeReadImportMode('sync')">密钥自动同步</button>
+                </div>
+
+                <!-- 导入时自选是否保留官方示例（仅当前库含示例数据时显示） -->
+                <div id="sampleKeepOptionBar" class="sample-keep-bar ios-sample-bar hidden">
+                  <label class="ios-switch-inline">
+                    <span class="ios-switch-inline-text">导入时保留官方示例（不开启则自动清理示例，保持书库纯净）</span>
+                    <input type="checkbox" switch role="switch" id="keepSampleOnImportChk" class="ios-switch" onchange="onKeepSampleImportPrefChange(this.checked)" />
                   </label>
+                  <button type="button" class="ios-btn-ghost ios-btn-sm" onclick="manualCleanupSampleData()">立即清理示例</button>
+                </div>
+
+                <div id="wereadModeSyncPane" class="ios-form-stack">
+                  <div class="ios-field">
+                    <label class="ios-field-label" for="wereadApiKeyInput">微信读书同步密钥（仅存本机）</label>
+                    <input type="password" id="wereadApiKeyInput" autocomplete="off" placeholder="粘贴你的同步密钥（wrk- 开头）" oninput="saveWeReadApiKeyFromUI()" />
+                  </div>
+                  <div class="ios-field">
+                    <label class="ios-field-label" for="wereadSyncRange">同步范围</label>
+                    <select id="wereadSyncRange" onchange="onWeReadSyncRangeChange()">
+                      <option value="7">最近 7 天有更新的书</option>
+                      <option value="30" selected>最近 30 天有更新的书</option>
+                      <option value="90">最近 90 天有更新的书</option>
+                      <option value="all">全部书籍（首次导入或超 90 天选此项）</option>
+                      <option value="keyword">按书名 / 作者单本同步</option>
+                    </select>
+                    <input type="text" id="wereadSyncKeyword" class="hidden" placeholder="输入书名或作者关键词..." style="margin-top: 8px;" />
+                  </div>
+                  <div class="ios-btn-row">
+                    <button type="button" id="viewLastImportDiffBtn" class="ios-btn-ghost hidden" onclick="openImportDiffModal()">查看本次新增</button>
+                    <button type="button" id="wereadSyncClearCheckpointBtn" class="ios-btn-ghost hidden" onclick="clearWeReadFullSyncCheckpoint()">清除进度重拉</button>
+                    <button type="button" id="wereadSyncStopBtn" class="ios-btn-ghost hidden" onclick="cancelWeReadSync()">停止</button>
+                    <button type="button" id="wereadSyncStartBtn" class="ios-btn-primary" onclick="runWeReadIncrementalSync()">开始同步</button>
+                  </div>
+                  <div id="wereadSyncProgressBox" class="sync-progress-wrap hidden">
+                    <div id="wereadSyncProgressText">准备连接微信读书接口...</div>
+                    <div class="sync-progress-track"><div id="wereadSyncProgressFill" class="sync-progress-fill"></div></div>
+                  </div>
+                  <div class="ios-hint-text">
+                    · 仅补充新书、新划线与新想法，绝不覆盖你写好的标签、备注和永久卡。<br/>
+                    · 首次使用若无密钥，切换上方「粘贴导入」3 秒就能导入单本书体验。
+                  </div>
+                  <details class="ios-disclosure">
+                    <summary>如何获取同步密钥？（3 步教程）</summary>
+                    <ol>
+                      <li>打开微信读书 App → 底部「我」→「设置」→「AI 助手 / 开放接口授权」（或浏览器登录官方授权页）。</li>
+                      <li>点击「生成新密钥」，复制以 <code>wrk-</code> 开头的完整字符串。</li>
+                      <li>粘贴到上方输入框即可同步。密钥仅保存在当前设备浏览器里，绝不上传或写入备份文件。</li>
+                    </ol>
+                  </details>
+                  <details id="wereadAdvancedSyncDetails" class="ios-disclosure creator-only-block hidden">
+                    <summary>高级选项（自建服务端访问口令）</summary>
+                    <div style="margin-top: 8px;">
+                      <input type="password" id="cloudSyncTokenInput" autocomplete="off" placeholder="自建服务端访问口令（普通用户留空）" oninput="saveSyncTokenFromUI()" />
+                    </div>
+                  </details>
+                </div>
+
+                <div id="wereadModePastePane" class="ios-form-stack hidden">
+                  <div class="ios-hint-text">
+                    无需密钥：在微信读书 App 打开任意一本书 → 笔记 → 导出 → 复制，粘贴到下方即可 3 秒导入。
+                  </div>
+                  <input type="text" id="pasteWeReadBookTitleInput" placeholder="书名（通常自动识别；若原文不含《书名》可在此补填）" />
+                  <textarea id="pasteWeReadTextarea" rows="6" placeholder="粘贴微信读书 App 导出的单本书笔记文本..."></textarea>
+                  <div class="ios-btn-row">
+                    <button type="button" class="ios-btn-ghost" onclick="clearPastedWeReadNotes()">清空</button>
+                    <button type="button" class="ios-btn-soft" onclick="pasteWeReadNotesFromClipboard()">从剪贴板粘贴</button>
+                    <button type="button" class="ios-btn-primary" onclick="importPastedWeReadNotes()">解析并导入</button>
+                  </div>
+                  <div id="pasteWeReadStatus" class="ios-hint-text"></div>
                 </div>
               </div>
-              <details id="cloudAiLimitsDetails" style="margin-top: 9px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 11px; color: #475569;">
-                <summary style="cursor: pointer; font-weight: 700; color: #334155;">📋 查看各云端 AI 免费额度、限制与防坑说明 ▾</summary>
-                <div style="margin-top: 7px; padding: 8px 9px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; line-height: 1.65;">
-                  <div><b>1. 智谱 BigModel（ZHIPU_API_KEY）</b>：<code>glm-4.7-flash / 4.5-flash</code> 永久免费、不扣费；限制：高峰时段偶发并发/频率限流（429），触发时会自动毫秒切到下一家。</div>
-                  <div style="margin-top: 4px;"><b>2. 魔搭 ModelScope（MODELSCOPE_API_KEY）</b>：<code>Qwen3.8-Flash-Next</code> 等免费池，约 <b>2,000 次/天</b>、实测 ~1.1 秒极快；限制：按自然日计次，超额自动切换其他通道。</div>
-                  <div style="margin-top: 4px;"><b>3. 腾讯 TokenHub 新加坡（HUNYUAN_API_KEY）</b>：<code>hy4-flash</code> 新人免费体验包 <b>100 万 Tokens（有效期至 2027-12-31）</b>；限制：不开「按量后付费」用完即停绝不扣钱；Key 限新加坡地域（不可跨区）；需留意控制台 Key 自身的「每日 Tokens 限额」避免设太低（如 10K 仅够点 4~6 次）。</div>
-                  <div style="margin-top: 4px;"><b>4. Cloudflare Workers AI（原生绑定 AI）</b>：<code>gemma-4 / glm-4.7-flash</code> <b>每天 10,000 Neurons 免费</b>（UTC 00:00 重置），零数据留存最私密；限制：大批量跑完每日免费池后当天暂停，次日恢复。</div>
-                  <div style="margin-top: 4px;"><b>5. Google AI Studio（GEMINI_API_KEY）</b>：6 款 Gemini/Gemma 免费模型池（各算独立日配额）+ <b>Gemini 3.8 自然中文朗读</b>（6 种男女声线，单次上限 480 字，本机缓存 25 条不重复扣额）；限制：免费层请求受 RPM/RPD 限流，且 Google 免费层数据可能用于模型改进（切勿在书摘里写密码/银行卡等绝密信息）；务必使用未绑卡的免费项目 Key。</div>
-                  <div style="margin-top: 5px; padding-top: 5px; border-top: 1px dashed #cbd5e1; color: #334155;">
-                    <b>🛡️ 通用保护红线</b>：服务端每日总软上限 <b>500 次</b>（可配 <code>AI_DAILY_LIMIT</code>，UTC 00:00 重置）；单模型超时 <b>12~15 秒</b>、单次总请求 <b>28 秒</b> 熔断防卡死；口令连续输错 8 次自动锁定 IP 15 分钟；本机口令绝不进备份文件。
+            </div>
+
+            <!-- 子页 2：数据备份与恢复 -->
+            <div id="settingsPaneBackup" class="ios-detail-pane hidden">
+              <div class="ios-pane-header">
+                <h3 class="ios-pane-title" id="backupDeviceSectionTitle">数据备份与恢复</h3>
+                <button type="button" class="subtle-help-btn" onclick="openHelpPopover('export')" title="查看备份与导出区别" aria-label="查看备份与导出区别">❓</button>
+              </div>
+
+              <div class="ios-group-label">外部文件备份</div>
+              <div class="ios-group-card ios-card-pad">
+                <div id="externalBackupStatusLabel" class="ios-hint-text" style="margin-bottom: 10px;">最近外部备份：尚未导出</div>
+                <div class="ios-btn-grid-2">
+                  <button type="button" class="ios-btn-primary" onclick="exportFullBackup()">导出全量备份 (.json)</button>
+                  <button type="button" class="ios-btn-soft" onclick="exportZettelKnowledgeBaseMd()">导出 Obsidian (.zip)</button>
+                </div>
+                <div id="localDirBackupBox" class="ios-sub-divider hidden">
+                  <div class="between" style="gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
+                    <span style="font-size: 13px; font-weight: 600;">电脑固定备份文件夹：<span id="localDirNameLabel" style="color: #007aff;">未选择</span></span>
+                    <button type="button" class="ios-btn-ghost ios-btn-sm" onclick="bindLocalBackupDir()">选择 / 更换</button>
+                  </div>
+                  <div class="ios-btn-row" style="justify-content: flex-start;">
+                    <button type="button" class="ios-btn-soft ios-btn-sm" onclick="backupToLocalDir()">立即存一份</button>
+                    <button type="button" class="ios-btn-primary ios-btn-sm" onclick="restoreLatestLocalDirBackup()">一键恢复最新</button>
+                    <button type="button" class="ios-btn-ghost ios-btn-sm" onclick="listLocalDirBackups()">查看历史 7 份</button>
+                  </div>
+                  <div id="localDirBackupList" class="cloud-list hidden"></div>
+                </div>
+              </div>
+
+              <div class="ios-group-label">应用内 7 天自动快照</div>
+              <div class="ios-group-card ios-card-pad">
+                <div class="between" style="gap: 8px; flex-wrap: wrap;">
+                  <div style="min-width: 0; flex: 1;">
+                    <div id="autoSnapshotStatusLabel" style="font-size: 13px; font-weight: 500; color: #1c1c1e;">最近自动快照：检测中...</div>
+                    <div class="ios-hint-text" style="margin-top: 3px;">每天首次打开自动留存（最多 7 份），适合误删卡片时一键回滚。</div>
+                  </div>
+                  <button type="button" class="ios-btn-soft ios-btn-sm" onclick="toggleAutoSnapshotsList()">查看 / 回滚</button>
+                </div>
+                <div id="autoSnapshotsList" class="cloud-list hidden"></div>
+              </div>
+
+              <div class="ios-group-label">恢复或合并备份</div>
+              <div class="ios-group-card ios-card-pad">
+                <label class="ios-upload-dropzone">
+                  <span>选择 .json 备份文件（支持智能增量合并 / 覆盖还原）</span>
+                  <input type="file" id="fileInput" accept=".json" onchange="handleImport(event)" style="display: none;" />
+                </label>
+                <div class="ios-hint-text" style="margin-top: 8px;">
+                  导入前会展示「当前本地 vs 将导入备份」的数量对比，推荐选<b>智能增量合并</b>无损汇总多端数据。
+                </div>
+                <details class="ios-disclosure">
+                  <summary>兼容旧版：导入第三方 .zip / .md 书摘文件</summary>
+                  <div style="margin-top: 8px;">
+                    <input type="file" id="legacyFileInput" accept=".zip,.md" multiple onchange="handleImport(event)" />
+                  </div>
+                </details>
+              </div>
+            </div>
+
+            <!-- 子页 3：朗读与编辑偏好 -->
+            <div id="settingsPaneReading" class="ios-detail-pane hidden">
+              <div class="ios-pane-header">
+                <h3 class="ios-pane-title">朗读与编辑偏好</h3>
+              </div>
+
+              <div class="ios-group-label">书摘语音朗读</div>
+              <div id="ttsSettingsSection" class="ios-group-card ios-card-pad">
+                <div class="between" style="gap: 8px; margin-bottom: 12px;">
+                  <span style="font-size: 13.5px; font-weight: 600;">朗读语速：<b id="ttsRateValue" style="color: #007aff;">1.0x</b></span>
+                  <div class="row" style="gap: 6px;">
+                    <button type="button" class="ios-chip-btn" onclick="setTtsRate(1.0)">1.0x</button>
+                    <button type="button" class="ios-chip-btn" onclick="setTtsRate(1.2)">1.2x</button>
+                    <button type="button" class="ios-chip-btn" onclick="setTtsRate(1.5)">1.5x</button>
+                    <button type="button" id="ttsPreviewBtn" class="ios-btn-soft ios-btn-sm" onclick="previewTtsVoice()">▶ 试听</button>
                   </div>
                 </div>
-              </details>
-            </div>
-          </details>
-        </div>
+                <input type="range" id="ttsRateRange" class="ios-range" min="0.7" max="1.8" step="0.1" value="1.0" oninput="setTtsRate(this.value)" />
 
-        <div id="ttsSettingsSection" class="settings-section">
-          <div class="between" style="gap: 8px; margin-bottom: 6px;">
-            <div class="settings-section-title" style="margin: 0;">🔊 书摘语音朗读</div>
-            <button type="button" id="ttsPreviewBtn" class="ghost" style="padding: 3px 9px; font-size: 11.5px;" onclick="previewTtsVoice()">▶ 试听一句</button>
-          </div>
-          <div id="ttsEngineRow" class="hidden" style="margin-bottom: 7px;">
-            <label class="field-label" style="font-size: 11.5px; margin-bottom: 3px;">朗读引擎（可随时试听对比切换）</label>
-            <select id="ttsEngineSelect" onchange="setTtsEngine(this.value)" style="width: 100%; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff;">
-              <option value="local">📱 本地离线朗读（0 延迟 · 断网可用）</option>
-              <option value="gemini_tts">✨ Gemini 3.8 自然人声（免费 Key · 6 种声线）</option>
-            </select>
-          </div>
-          <div id="ttsGeminiVoiceWrap" class="hidden" style="margin-bottom: 7px;">
-            <label class="field-label" style="font-size: 11.5px; margin-bottom: 3px;">Gemini 3.8 中文人声风格</label>
-            <select id="ttsGeminiVoiceSelect" onchange="setTtsGeminiVoice(this.value)" style="width: 100%; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff;">
-              <option value="Kore">🎙️ Kore · 温和知性女声（推荐）</option>
-              <option value="Aoede">🎙️ Aoede · 沉稳舒缓女声</option>
-              <option value="Leda">🎙️ Leda · 青春清澈女声</option>
-              <option value="Puck">🎙️ Puck · 清亮自然男声</option>
-              <option value="Charon">🎙️ Charon · 低沉磁性男声</option>
-              <option value="Fenrir">🎙️ Fenrir · 沉着叙事男声</option>
-            </select>
-          </div>
-          <div class="between" style="gap: 8px; margin-bottom: 6px;">
-            <span style="font-size: 12px; color: #334155;">朗读语速：<b id="ttsRateValue" style="color: #4f46e5;">1.0x</b></span>
-            <div class="row" style="gap: 4px;">
-              <button type="button" class="sort-chip" style="padding: 1px 6px; font-size: 11px;" onclick="setTtsRate(1.0)">1.0x</button>
-              <button type="button" class="sort-chip" style="padding: 1px 6px; font-size: 11px;" onclick="setTtsRate(1.2)">1.2x</button>
-              <button type="button" class="sort-chip" style="padding: 1px 6px; font-size: 11px;" onclick="setTtsRate(1.5)">1.5x</button>
-            </div>
-          </div>
-          <input type="range" id="ttsRateRange" min="0.7" max="1.8" step="0.1" value="1.0" oninput="setTtsRate(this.value)" style="width: 100%; accent-color: #4f46e5; margin-bottom: 8px;" />
-          <div id="ttsLocalVoiceWrap" style="margin-bottom: 7px;">
-            <label class="field-label" style="font-size: 11.5px; margin-bottom: 3px;">本地中文声线（自动优先高质量语音包）</label>
-            <select id="ttsVoiceSelect" onchange="setTtsVoice(this.value)" style="width: 100%; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff;"></select>
-          </div>
-          <label class="row" style="gap: 7px; cursor: pointer; font-size: 12px; color: #334155;">
-            <input type="checkbox" id="ttsIncludeThoughtChk" onchange="setTtsIncludeThought(this.checked)" style="width: 15px; height: 15px; accent-color: #4f46e5;" />
-            <span>朗读时连同「当时想法」一起读出（默认仅读划线原文）</span>
-          </label>
-          <div id="ttsVoiceHint" class="muted" style="font-size: 11px; margin-top: 5px; line-height: 1.5;"></div>
-        </div>
+                <div id="ttsEngineRow" class="ios-field hidden" style="margin-top: 12px;">
+                  <label class="ios-field-label" for="ttsEngineSelect">朗读引擎</label>
+                  <select id="ttsEngineSelect" onchange="setTtsEngine(this.value)">
+                    <option value="local">本地离线朗读（0 延迟 · 断网可用）</option>
+                    <option value="gemini_tts">Gemini 3.8 自然人声（免费 Key · 6 种声线）</option>
+                  </select>
+                </div>
+                <div id="ttsGeminiVoiceWrap" class="ios-field hidden" style="margin-top: 10px;">
+                  <label class="ios-field-label" for="ttsGeminiVoiceSelect">Gemini 3.8 中文人声风格</label>
+                  <select id="ttsGeminiVoiceSelect" onchange="setTtsGeminiVoice(this.value)">
+                    <option value="Kore">Kore · 温和知性女声（推荐）</option>
+                    <option value="Aoede">Aoede · 沉稳舒缓女声</option>
+                    <option value="Leda">Leda · 青春清澈女声</option>
+                    <option value="Puck">Puck · 清亮自然男声</option>
+                    <option value="Charon">Charon · 低沉磁性男声</option>
+                    <option value="Fenrir">Fenrir · 沉着叙事男声</option>
+                  </select>
+                </div>
+                <div id="ttsLocalVoiceWrap" class="ios-field" style="margin-top: 12px;">
+                  <label class="ios-field-label" for="ttsVoiceSelect">本地中文声线</label>
+                  <select id="ttsVoiceSelect" onchange="setTtsVoice(this.value)"></select>
+                </div>
 
-        <div id="localAiSettingsSection" class="settings-section ai-sem-settings-card">
-          <div class="between" style="gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
-            <div class="settings-section-title" style="margin: 0;">🧠 离线智能联想（断网可用 · 0 费用）</div>
-            <span id="localAiStatusBadge" class="ai-status-pill off">未开启</span>
-          </div>
-          <label class="row" style="gap: 8px; cursor: pointer; font-size: 13.5px; color: #1e293b; flex-wrap: nowrap; align-items: flex-start;">
-            <input type="checkbox" id="prefLocalAiEnabled" onchange="toggleLocalAiSemantic(this.checked)" style="width: 17px; height: 17px; flex-shrink: 0; margin-top: 2px; accent-color: #6366f1;" />
-            <span style="line-height: 1.45;">开启<strong>本机跨书智能推荐</strong>（写卡片时自动联想相关旧笔记）</span>
-          </label>
-          <div id="localAiStatusDetail" class="muted" style="font-size: 11.5px; margin-top: 6px; line-height: 1.55;">
-            开启后首次需下载约 24MB 中文智能词库并永久缓存在本机，以后断网也能用、完全免费、你的笔记绝不上传。
-          </div>
-          <div id="localAiProgressWrap" class="ai-sem-progress-wrap hidden">
-            <div class="ai-sem-progress-track"><div id="localAiProgressFill" class="ai-sem-progress-fill" style="width: 0%;"></div></div>
-            <div id="localAiProgressText" class="ai-sem-progress-text">准备中...</div>
-          </div>
-          <div class="row" style="gap: 8px; margin-top: 8px; flex-wrap: nowrap; align-items: flex-start;">
-            <label class="row" style="gap: 6px; cursor: pointer; font-size: 12px; color: #475569; flex-wrap: nowrap; align-items: flex-start;">
-              <input type="checkbox" id="prefLocalAiMirror" checked onchange="setLocalAiMirror(this.checked)" style="width: 15px; height: 15px; flex-shrink: 0; margin-top: 2px; accent-color: #6366f1;" />
-              <span style="line-height: 1.45;">优先使用国内加速线路下载词库（更稳更快）</span>
-            </label>
-          </div>
-          <div id="localAiActionsRow" class="row hidden" style="gap: 6px; margin-top: 9px; flex-wrap: wrap;">
-            <button type="button" id="localAiIndexBtn" class="secondary" style="padding: 5px 10px; font-size: 12px;" onclick="rebuildLocalAiIndex()">⚡ 索引全部卡片与书摘</button>
-            <button type="button" id="localAiStopBtn" class="ghost hidden" style="padding: 5px 10px; font-size: 12px; color: #b45309;" onclick="stopLocalAiIndex()">⏹ 暂停索引</button>
-            <button type="button" id="localAiExportVecBtn" class="ghost" style="padding: 5px 10px; font-size: 12px;" onclick="exportLocalAiVectors()">📤 导出联想缓存</button>
-            <label class="ghost" style="padding: 5px 10px; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff;">
-              📥 导入联想缓存
-              <input type="file" id="localAiImportVecInput" accept=".json" style="display: none;" onchange="importLocalAiVectors(event)" />
-            </label>
-            <button type="button" class="ghost" style="padding: 5px 10px; font-size: 12px; color: #dc2626;" onclick="clearLocalAiCache()">🗑️ 清理词库缓存</button>
-          </div>
-        </div>
+                <label class="ios-switch-row ios-sub-divider">
+                  <div class="ios-row-main">
+                    <div class="ios-row-title">连同「当时想法」一起朗读</div>
+                    <div class="ios-row-sub">关闭时仅读划线原文</div>
+                  </div>
+                  <input type="checkbox" switch role="switch" id="ttsIncludeThoughtChk" class="ios-switch" onchange="setTtsIncludeThought(this.checked)" />
+                </label>
+                <div id="ttsVoiceHint" class="ios-hint-text" style="margin-top: 6px;"></div>
+              </div>
 
-        <div class="settings-section">
-          <div class="settings-section-title">📝 编辑器保存偏好</div>
-          <label class="row" style="gap: 8px; cursor: pointer; font-size: 13.5px; color: #1e293b;">
-            <input type="checkbox" id="prefAutoSaveOnClose" onchange="toggleAutoSaveOnClosePref(this.checked)" style="width: 17px; height: 17px; accent-color: #4f46e5;" />
-            <span>所有编辑器修改后，关闭或点空白处时<strong>自动保存</strong></span>
-          </label>
-          <div class="muted" style="font-size: 11.5px; margin-top: 5px;">关闭此项时，若卡片有未保存的改动直接退出，会先弹窗询问“保存并关闭”或“放弃修改”。</div>
-        </div>
+              <div class="ios-group-label">编辑器行为</div>
+              <div class="ios-group-card">
+                <label class="ios-row ios-row-noicon" style="cursor: pointer;">
+                  <div class="ios-row-main">
+                    <div class="ios-row-title">关闭编辑器自动保存</div>
+                    <div class="ios-row-sub">关闭或点空白处时直接保存；关闭此项则先弹窗确认</div>
+                  </div>
+                  <input type="checkbox" switch role="switch" id="prefAutoSaveOnClose" class="ios-switch" onchange="toggleAutoSaveOnClosePref(this.checked)" />
+                </label>
+              </div>
+            </div>
 
-        <div class="settings-section" style="margin-bottom: 0;">
-          <div class="settings-section-title">🛠️ 常用管理与帮助</div>
-          <div class="settings-tool-grid">
-            <button type="button" id="settingsAnnualReportBtn" class="settings-tool-tile" onclick="closeSettingsModal(); openAnnualReportModal()">📖 年度报告</button>
-            <button type="button" id="settingsSampleManageBtn" class="settings-tool-tile" onclick="handleSampleManageTileClick()">🧪 官方示例</button>
-            <button type="button" id="settingsUsageStatsBtn" class="settings-tool-tile creator-only-block hidden" onclick="openUsageStatsModal()">📊 使用统计</button>
-            <button type="button" class="settings-tool-tile" onclick="openTrashModal()">🗑️ 回收站 <span id="trashBadgeCount"></span></button>
-            <button type="button" class="settings-tool-tile" onclick="openTagManagerModal()">🏷️ 标签管理</button>
-            <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openHelpGuide('workflow')">📖 完整使用手册</button>
-            <button type="button" class="settings-tool-tile" onclick="openChangelogModal()">📋 更新日志</button>
-            <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openFeedbackModal()">💬 提建议 / 反馈</button>
-            <button type="button" id="settingsCheckUpdateBtn" class="settings-tool-tile" onclick="checkForAppUpdate(true)">🔄 检查新版本</button>
-          </div>
-          <details id="devStudioSettingsFold" class="creator-only-block hidden" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 12px; color: #475569;">
-            <summary style="cursor: pointer; font-weight: 600;">🛠️ 可视化开发者模式（调按钮 · 改文字 · 写点评 · 导出 AI 修改单）</summary>
-            <div class="muted" style="font-size: 11.5px; line-height: 1.55; margin-top: 6px;">
-              开启后可直接点选页面任意按钮或文字进行可视化调优、附带修改点评，并一键导出修改单发给 AI 固化。所有临时修改与真实笔记完全隔离，随时可一键还原。
+            <!-- 子页 4：离线智能联想 -->
+            <div id="settingsPaneAi" class="ios-detail-pane hidden">
+              <div class="ios-pane-header">
+                <h3 class="ios-pane-title">离线智能联想</h3>
+                <span id="localAiStatusBadge" class="ai-status-pill off">未开启</span>
+              </div>
+
+              <div id="localAiSettingsSection" class="ios-group-card">
+                <label class="ios-row ios-row-noicon" style="cursor: pointer;">
+                  <div class="ios-row-main">
+                    <div class="ios-row-title">本机跨书智能推荐</div>
+                    <div class="ios-row-sub">写卡片时自动联想相关旧笔记 · 断网可用 · 0 费用</div>
+                  </div>
+                  <input type="checkbox" switch role="switch" id="prefLocalAiEnabled" class="ios-switch" onchange="toggleLocalAiSemantic(this.checked)" />
+                </label>
+                <label class="ios-row ios-row-noicon" style="cursor: pointer;">
+                  <div class="ios-row-main">
+                    <div class="ios-row-title">优先使用国内加速线路</div>
+                    <div class="ios-row-sub">下载约 24MB 中文智能词库更稳更快</div>
+                  </div>
+                  <input type="checkbox" switch role="switch" id="prefLocalAiMirror" class="ios-switch" checked onchange="setLocalAiMirror(this.checked)" />
+                </label>
+                <div class="ios-card-pad" style="border-top: 1px solid rgba(60, 60, 67, 0.12);">
+                  <div id="localAiStatusDetail" class="ios-hint-text">
+                    开启后首次需下载约 24MB 中文智能词库并永久缓存在本机，以后断网也能用、完全免费、你的笔记绝不上传。
+                  </div>
+                  <div id="localAiProgressWrap" class="ai-sem-progress-wrap hidden">
+                    <div class="ai-sem-progress-track"><div id="localAiProgressFill" class="ai-sem-progress-fill" style="width: 0%;"></div></div>
+                    <div id="localAiProgressText" class="ai-sem-progress-text">准备中...</div>
+                  </div>
+                  <div id="localAiActionsRow" class="ios-btn-row hidden" style="justify-content: flex-start; margin-top: 10px;">
+                    <button type="button" id="localAiIndexBtn" class="ios-btn-soft ios-btn-sm" onclick="rebuildLocalAiIndex()">索引全部卡片与书摘</button>
+                    <button type="button" id="localAiStopBtn" class="ios-btn-ghost ios-btn-sm hidden" style="color: #b45309;" onclick="stopLocalAiIndex()">暂停索引</button>
+                    <button type="button" id="localAiExportVecBtn" class="ios-btn-ghost ios-btn-sm" onclick="exportLocalAiVectors()">导出联想缓存</button>
+                    <label class="ios-btn-ghost ios-btn-sm" style="cursor: pointer; display: inline-flex; align-items: center;">
+                      导入联想缓存
+                      <input type="file" id="localAiImportVecInput" accept=".json" style="display: none;" onchange="importLocalAiVectors(event)" />
+                    </label>
+                    <button type="button" class="ios-btn-ghost ios-btn-sm" style="color: #ff3b30;" onclick="clearLocalAiCache()">清理词库缓存</button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="row" style="gap: 8px; margin-top: 8px; flex-wrap: wrap;">
-              <button type="button" id="devStudioToggleBtn" class="secondary" onclick="toggleDevStudioMode()">🛠️ 开启可视化开发者模式</button>
-              <button type="button" class="ghost" onclick="copyDevStudioLink()">🔗 复制 ?dev=1 入口链接</button>
+
+            <!-- 子页 5：书库与标签整理 -->
+            <div id="settingsPaneManage" class="ios-detail-pane hidden">
+              <div class="ios-pane-header">
+                <h3 class="ios-pane-title">书库与标签整理</h3>
+              </div>
+
+              <div class="ios-group-card">
+                <button type="button" class="ios-row clickable ios-row-noicon" onclick="openTrashModal()">
+                  <div class="ios-row-main">
+                    <div class="ios-row-title">回收站</div>
+                    <div class="ios-row-sub">查看或恢复误删的书籍、划线与永久卡片</div>
+                  </div>
+                  <div class="ios-row-right">
+                    <span id="trashBadgeCount" class="ios-row-value"></span>
+                    <svg class="ios-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </div>
+                </button>
+                <button type="button" class="ios-row clickable ios-row-noicon" onclick="openTagManagerModal()">
+                  <div class="ios-row-main">
+                    <div class="ios-row-title">标签管理</div>
+                    <div class="ios-row-sub">重命名、合并或整理自定义主题标签</div>
+                  </div>
+                  <div class="ios-row-right">
+                    <svg class="ios-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </div>
+                </button>
+                <button type="button" class="ios-row clickable ios-row-noicon" onclick="handleSampleManageTileClick()">
+                  <div class="ios-row-main">
+                    <div class="ios-row-title">官方示例数据</div>
+                    <div class="ios-row-sub">一键载入或清理 5 本方法论示例书与卡片</div>
+                  </div>
+                  <div class="ios-row-right">
+                    <span id="settingsSampleManageBtn" class="ios-row-value">官方示例</span>
+                    <svg class="ios-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </div>
+                </button>
+              </div>
+
+              <div class="ios-group-label">本地书库状态</div>
+              <div class="ios-group-card ios-card-pad">
+                <div id="dataSummary" class="ios-hint-text" style="color: #3a3a3c;">仅导入阅读超过 10 分钟或已读完的书籍</div>
+                <div id="deletedSummary" class="ios-hint-text" style="margin-top: 6px;"></div>
+              </div>
             </div>
-          </details>
-          <div id="creatorModeStatusBar" class="creator-only-block hidden" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
-            <span class="muted" style="font-size: 11.5px;">🔓 当前为创作者模式（连点版本号 5 次解锁）</span>
-            <button type="button" class="ghost" style="padding: 4px 9px; font-size: 11.5px;" onclick="setCreatorMode(false)">👁️ 切回普通访客视图</button>
+
+            <!-- 子页 6：创作者实验室（仅解锁创作者模式后显示） -->
+            <div id="settingsPaneCreator" class="ios-detail-pane hidden">
+              <div class="ios-pane-header">
+                <h3 class="ios-pane-title">创作者实验室</h3>
+              </div>
+
+              <div id="cloudAiSettingsSection" class="ios-group-card ios-card-pad creator-only-block hidden" style="margin-bottom: 14px;">
+                <details id="cloudAiSettingsDetails">
+                  <summary class="between" style="cursor: pointer; list-style: none; gap: 8px;">
+                    <span style="font-size: 14px; font-weight: 600; color: #000;">私人云端 AI（多云免费池接力）</span>
+                    <span id="cloudAiStatusBadge" class="ai-status-pill off">未解锁</span>
+                  </summary>
+                  <div id="cloudAiStatusDetail" class="ios-hint-text" style="margin-top: 8px;">
+                    公开访客默认看不到任何云端 AI 按钮。在 Cloudflare Pages 配置 AI_ACCESS_KEY 与各平台免费 Key 后，在此填一次口令即可解锁自动接力。
+                  </div>
+                  <div style="margin-top: 8px;">
+                    <input type="password" id="cloudAiAccessKeyInput" autocomplete="off" placeholder="输入你的专属口令 AI_ACCESS_KEY" />
+                  </div>
+                  <div class="ios-btn-row" style="justify-content: flex-start; margin-top: 8px;">
+                    <button type="button" id="cloudAiSaveTestBtn" class="ios-btn-primary ios-btn-sm" onclick="saveAndTestCloudAiKey()">保存并验证连接</button>
+                    <button type="button" id="cloudAiClearBtn" class="ios-btn-ghost ios-btn-sm hidden" style="color: #ff3b30;" onclick="clearCloudAiKey()">清除口令</button>
+                  </div>
+                  <div id="cloudAiBatchWorkbench" class="ios-sub-divider hidden">
+                    <div class="between" style="gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
+                      <span style="font-size: 12.5px; font-weight: 600; color: #007aff;">离线增量知识库预标注台</span>
+                      <select id="cloudAiProviderPrefSelect" onchange="setCloudAiProviderPref(this.value)" style="width: auto; font-size: 12px; padding: 4px 8px;">
+                        <option value="auto">自动接力（多云免费池智能分流）</option>
+                        <option value="cn_first">国内免费优先（智谱 / 魔搭 / 混元 → 兜底）</option>
+                        <option value="gemini_first">优先 Google AI Studio 免费池</option>
+                        <option value="cf_only">仅 Cloudflare（零数据留存）</option>
+                      </select>
+                    </div>
+                    <label class="row" style="gap: 6px; cursor: pointer; font-size: 12px; color: #475569; margin-bottom: 8px;">
+                      <input type="checkbox" id="batchNotesThoughtOnly" checked onchange="renderCloudAiBatchWorkbench()" style="width: 15px; height: 15px; accent-color: #007aff;" />
+                      <span>任务① 优先只扫「带个人想法」的高价值书摘（取消勾选则扫全库未打标）</span>
+                    </label>
+                    <div id="cloudAiBatchProgress" class="hidden" style="margin-bottom: 8px; padding: 7px 9px; border-radius: 8px; background: #f0f9ff; border: 1px solid #bae6fd;"></div>
+                    <div id="cloudAiBatchList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+                    <div class="ios-sub-divider">
+                      <div class="between" style="gap: 6px; margin-bottom: 5px; flex-wrap: wrap;">
+                        <span style="font-size: 12.5px; font-weight: 600;">交给外部强 AI 一次性离线批处理</span>
+                        <span id="cloudAiOfflinePendingSummary" class="ios-hint-text"></span>
+                      </div>
+                      <div class="ios-hint-text" style="margin-bottom: 8px;">
+                        仅导出未标记「阅读随记」且缺标签/隐形词/预制连接的待处理数据；跑完把补丁 .json 导回后，线上接口只处理新增内容。
+                      </div>
+                      <div class="ios-btn-row" style="justify-content: flex-start;">
+                        <button type="button" class="ios-btn-soft ios-btn-sm" onclick="copyOfflineAiBatchPrompt()">复制离线 Prompt</button>
+                        <button type="button" class="ios-btn-soft ios-btn-sm" onclick="exportPendingDataForOfflineAi()">导出未处理 (.json)</button>
+                        <label class="ios-btn-ghost ios-btn-sm" style="cursor: pointer; display: inline-flex; align-items: center;">
+                          导入离线补丁 (.json)
+                          <input type="file" id="offlineAiPatchInput" accept=".json" style="display: none;" onchange="importOfflineAiPatchFile(event)" />
+                        </label>
+                      </div>
+                    </div>
+                    <details id="cloudAiLimitsDetails" class="ios-disclosure">
+                      <summary>查看各云端 AI 免费额度、限制与防坑说明</summary>
+                      <div class="ios-hint-text" style="margin-top: 8px; background: #f2f2f7; padding: 10px; border-radius: 10px;">
+                        <div><b>1. 智谱 BigModel</b>：<code>glm-4.7-flash / 4.5-flash</code> 永久免费；限流自动切下一家。</div>
+                        <div style="margin-top: 4px;"><b>2. 魔搭 ModelScope</b>：约 <b>2,000 次/天</b>，按自然日计次。</div>
+                        <div style="margin-top: 4px;"><b>3. 腾讯 TokenHub 新加坡</b>：<code>hy4-flash</code> 100 万 Tokens 免费体验包，不开按量后付费绝不扣钱。</div>
+                        <div style="margin-top: 4px;"><b>4. Cloudflare Workers AI</b>：每天 10,000 Neurons 免费，零数据留存。</div>
+                        <div style="margin-top: 4px;"><b>5. Google AI Studio</b>：免费模型池 + Gemini 3.8 自然中文朗读（本机缓存 25 条）。</div>
+                        <div style="margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(60,60,67,0.2);">
+                          <b>保护红线</b>：服务端每日软上限 500 次；单模型超时 12~15 秒熔断；口令输错 8 次锁定 15 分钟。
+                        </div>
+                      </div>
+                    </details>
+                  </div>
+                </details>
+              </div>
+
+              <div class="ios-group-card creator-only-block hidden" style="margin-bottom: 14px;">
+                <button type="button" id="settingsUsageStatsBtn" class="ios-row clickable ios-row-noicon creator-only-block hidden" onclick="openUsageStatsModal()">
+                  <div class="ios-row-main">
+                    <div class="ios-row-title">使用统计</div>
+                    <div class="ios-row-sub">查看工具内使用频次与功能分布</div>
+                  </div>
+                  <div class="ios-row-right">
+                    <svg class="ios-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </div>
+                </button>
+                <div class="ios-card-pad" style="border-top: 1px solid rgba(60, 60, 67, 0.12);">
+                  <details id="devStudioSettingsFold" class="ios-disclosure creator-only-block hidden" style="margin-top: 0;">
+                    <summary>可视化开发者模式（调按钮 · 写点评 · 导出修改单）</summary>
+                    <div class="ios-hint-text" style="margin-top: 6px;">
+                      开启后可直接点选页面任意按钮或文字调优并导出修改单发给 AI 固化，与真实笔记完全隔离。
+                    </div>
+                    <div class="ios-btn-row" style="justify-content: flex-start; margin-top: 8px;">
+                      <button type="button" id="devStudioToggleBtn" class="ios-btn-soft ios-btn-sm" onclick="toggleDevStudioMode()">开启可视化开发者模式</button>
+                      <button type="button" class="ios-btn-ghost ios-btn-sm" onclick="copyDevStudioLink()">复制 ?dev=1 入口链接</button>
+                    </div>
+                  </details>
+                </div>
+              </div>
+
+              <div id="creatorModeStatusBar" class="ios-group-card ios-card-pad creator-only-block hidden">
+                <div class="between" style="gap: 8px; flex-wrap: wrap;">
+                  <span class="ios-hint-text">当前已解锁创作者模式（连点版本号 5 次可切换）</span>
+                  <button type="button" class="ios-btn-ghost ios-btn-sm" onclick="setCreatorMode(false)">切回普通访客视图</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 子页 7：使用手册与关于 -->
+            <div id="settingsPaneAbout" class="ios-detail-pane hidden">
+              <div class="ios-pane-header">
+                <h3 class="ios-pane-title">使用手册与关于</h3>
+              </div>
+
+              <div class="ios-group-card">
+                <button type="button" class="ios-row clickable ios-row-noicon" onclick="closeSettingsModal(); openHelpGuide('workflow')">
+                  <div class="ios-row-main">
+                    <div class="ios-row-title">完整使用手册</div>
+                    <div class="ios-row-sub">卡片笔记工作流、随机回顾与快捷操作说明</div>
+                  </div>
+                  <div class="ios-row-right">
+                    <svg class="ios-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </div>
+                </button>
+                <button type="button" id="settingsCheckUpdateBtn" class="ios-row clickable ios-row-noicon" onclick="checkForAppUpdate(true)">
+                  <div class="ios-row-main">
+                    <div class="ios-row-title">检查新版本</div>
+                    <div class="ios-row-sub">更新不会丢失任何本地笔记数据</div>
+                  </div>
+                  <div class="ios-row-right">
+                    <span id="settingsCheckUpdateState" class="ios-row-value">点击检查</span>
+                    <svg class="ios-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </div>
+                </button>
+                <button type="button" class="ios-row clickable ios-row-noicon" onclick="openChangelogModal()">
+                  <div class="ios-row-main">
+                    <div class="ios-row-title">更新日志</div>
+                    <div class="ios-row-sub">查看历次版本功能迭代记录</div>
+                  </div>
+                  <div class="ios-row-right">
+                    <svg class="ios-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </div>
+                </button>
+              </div>
+
+              <div class="ios-group-label">隐私与声明</div>
+              <div class="ios-group-card ios-card-pad">
+                <div class="ios-hint-text">
+                  拾页盒为个人独立开发的阅读辅助工具，与腾讯及微信读书官方无隶属关系。<br/>
+                  你的所有书目、划线与永久卡片 100% 仅保存在当前设备本地，绝不上传至任何云端数据库。
+                </div>
+              </div>
+            </div>
+
           </div>
-          <div class="muted" style="margin-top: 10px; padding-top: 8px; border-top: 1px solid #f1f5f9; font-size: 11px; line-height: 1.55; text-align: center;">
-            拾页盒为个人独立开发的阅读辅助工具，与腾讯及微信读书官方无隶属关系。<br/>
-            你的所有书目、划线与卡片 100% 仅保存在当前设备本地，不上传任何云端数据库。
-          </div>
-        </div>
+        </section>
       </div>
     </div>
   </div>

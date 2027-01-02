@@ -880,7 +880,7 @@ const PRESET_TOPIC_TAGS = [
 const TAG_COLLAPSE_LIMIT = 8;
 
 const APP_VERSION = "v2.4.0";
-const APP_BUILD = "20270102-r33";
+const APP_BUILD = "20270102-r34";
 window.APP_VERSION = APP_VERSION;
 window.APP_BUILD = APP_BUILD;
 
@@ -2017,15 +2017,70 @@ document.addEventListener("fullscreenchange", syncFullscreenBtnIcon);
 document.addEventListener("webkitfullscreenchange", syncFullscreenBtnIcon);
 
 let currentSettingsTab = "sync";
-function switchSettingsTab(tab = "sync") {
-  currentSettingsTab = (tab === "backup" || tab === "tools") ? tab : "sync";
-  const map = [
-    { k: "sync", btn: "settingsTabSyncBtn", pane: "settingsPaneSync" },
-    { k: "backup", btn: "settingsTabBackupBtn", pane: "settingsPaneBackup" },
-    { k: "tools", btn: "settingsTabToolsBtn", pane: "settingsPaneTools" }
-  ];
-  map.forEach((it) => {
+const SETTINGS_SECTIONS = [
+  { k: "sync", btn: "settingsNavSyncBtn", pane: "settingsPaneSync", title: "微信读书导入与同步" },
+  { k: "backup", btn: "settingsNavBackupBtn", pane: "settingsPaneBackup", title: "数据备份与恢复" },
+  { k: "reading", btn: "settingsNavReadingBtn", pane: "settingsPaneReading", title: "朗读与编辑偏好" },
+  { k: "ai", btn: "settingsNavAiBtn", pane: "settingsPaneAi", title: "离线智能联想" },
+  { k: "manage", btn: "settingsNavManageBtn", pane: "settingsPaneManage", title: "书库与标签整理" },
+  { k: "creator", btn: "settingsNavCreatorBtn", pane: "settingsPaneCreator", title: "创作者实验室" },
+  { k: "about", btn: "settingsNavAboutBtn", pane: "settingsPaneAbout", title: "使用手册与关于" }
+];
+
+function _normalizeSettingsSection(tab = "sync") {
+  if (tab === "tools") return "ai";
+  if (tab === "creator" && typeof isCreatorModeEnabled === "function" && !isCreatorModeEnabled()) {
+    return "sync";
+  }
+  return SETTINGS_SECTIONS.some((s) => s.k === tab) ? tab : "sync";
+}
+
+function refreshSettingsNavSummaries() {
+  const syncEl = document.getElementById("iosNavSyncSub");
+  const lastSyncEl = document.getElementById("wereadLastSyncLabel");
+  if (syncEl && lastSyncEl) {
+    const raw = String(lastSyncEl.textContent || "").replace(/^上次同步：/, "").trim();
+    syncEl.textContent = raw && raw !== "尚未同步" ? raw : "未同步";
+  }
+
+  const backupEl = document.getElementById("iosNavBackupSub");
+  if (backupEl) {
+    let lastExt = 0;
+    try { lastExt = Number(window.localStorage.getItem("wr_last_external_backup_at") || 0); } catch {}
+    if (!lastExt) {
+      backupEl.textContent = "未导出";
+    } else {
+      const days = Math.floor((Date.now() - lastExt) / 86400000);
+      backupEl.textContent = days === 0 ? "今天已备" : `${days}天前`;
+    }
+  }
+
+  const readingEl = document.getElementById("iosNavReadingSub");
+  const rateEl = document.getElementById("ttsRateValue");
+  if (readingEl && rateEl) {
+    readingEl.textContent = rateEl.textContent || "1.0x";
+  }
+
+  const aiEl = document.getElementById("iosNavAiSub");
+  const aiChk = document.getElementById("prefLocalAiEnabled");
+  if (aiEl && aiChk) {
+    aiEl.textContent = aiChk.checked ? "已开启" : "未开启";
+  }
+
+  const manageEl = document.getElementById("iosNavManageSub");
+  const trashBadge = document.getElementById("trashBadgeCount");
+  if (manageEl && trashBadge) {
+    const m = String(trashBadge.textContent || "").match(/\d+/);
+    manageEl.textContent = m ? `回收站 ${m[0]}` : "";
+  }
+}
+
+function switchSettingsTab(tab = "sync", enterMobileDetail = false) {
+  currentSettingsTab = _normalizeSettingsSection(tab);
+  let activeTitle = "设置";
+  SETTINGS_SECTIONS.forEach((it) => {
     const active = it.k === currentSettingsTab;
+    if (active) activeTitle = it.title;
     const b = document.getElementById(it.btn);
     const p = document.getElementById(it.pane);
     if (b) {
@@ -2034,7 +2089,24 @@ function switchSettingsTab(tab = "sync") {
     }
     if (p) p.classList.toggle("hidden", !active);
   });
+
+  const detailTitleEl = document.getElementById("iosSettingsDetailTitle");
+  if (detailTitleEl) detailTitleEl.textContent = activeTitle;
+
+  const modal = document.getElementById("settingsModal");
+  if (modal && enterMobileDetail) {
+    modal.dataset.mobileView = "detail";
+    const detailScroll = modal.querySelector(".ios-detail-scroll");
+    if (detailScroll) detailScroll.scrollTop = 0;
+  }
 }
+
+function settingsMobileBack() {
+  const modal = document.getElementById("settingsModal");
+  if (modal) modal.dataset.mobileView = "root";
+  refreshSettingsNavSummaries();
+}
+window.settingsMobileBack = settingsMobileBack;
 
 function openSettingsModal(initialTab = "") {
   if (typeof syncSyncTokenToUI === "function") syncSyncTokenToUI();
@@ -2046,8 +2118,17 @@ function openSettingsModal(initialTab = "") {
   if (typeof refreshTtsSettingsUI === "function") refreshTtsSettingsUI();
   if (typeof syncCreatorModeUI === "function") syncCreatorModeUI();
   if (typeof refreshSampleKeepOptionUI === "function") refreshSampleKeepOptionUI();
-  const targetTab = initialTab || currentSettingsTab || "sync";
-  switchSettingsTab(targetTab);
+  refreshSettingsNavSummaries();
+
+  const hasExplicitTab = Boolean(initialTab);
+  const targetTab = _normalizeSettingsSection(initialTab || currentSettingsTab || "sync");
+  switchSettingsTab(targetTab, hasExplicitTab);
+
+  const modal = document.getElementById("settingsModal");
+  if (modal && !hasExplicitTab) {
+    modal.dataset.mobileView = "root";
+  }
+
   if (targetTab === "sync" && typeof switchWeReadImportMode === "function") {
     const hasKey = Boolean(
       (typeof getWeReadApiKey === "function" && getWeReadApiKey()) ||
@@ -2055,11 +2136,15 @@ function openSettingsModal(initialTab = "") {
     );
     switchWeReadImportMode(hasKey ? "sync" : "paste");
   }
-  document.getElementById("settingsModal")?.classList.remove("hidden");
+  modal?.classList.remove("hidden");
   pushNavState({ tab: currentTabName, view: "modal-settings" });
 }
 function closeSettingsModal() {
-  document.getElementById("settingsModal")?.classList.add("hidden");
+  const modal = document.getElementById("settingsModal");
+  if (modal) {
+    modal.classList.add("hidden");
+    modal.dataset.mobileView = "root";
+  }
 }
 const APP_UPDATE_ATTEMPT_TS_KEY = "weread_pwa_update_attempt_ts";
 
@@ -2116,9 +2201,20 @@ let _appUpdateCheckerInited = false;
 function _markUpdateAvailableBadge(hasUpdate) {
   const settingsBtn = document.getElementById("topSettingsBtn");
   if (settingsBtn) settingsBtn.classList.toggle("has-update-dot", Boolean(hasUpdate));
-  const checkBtn = document.getElementById("settingsCheckUpdateBtn");
-  if (checkBtn) {
-    checkBtn.textContent = hasUpdate ? "🆕 发现新版本 · 点此更新" : "🔄 检查新版本";
+  const stateEl = document.getElementById("settingsCheckUpdateState");
+  if (stateEl) {
+    stateEl.textContent = hasUpdate ? "发现新版本" : "点击检查";
+    stateEl.classList.toggle("has-update", Boolean(hasUpdate));
+  } else {
+    const checkBtn = document.getElementById("settingsCheckUpdateBtn");
+    if (checkBtn) {
+      checkBtn.textContent = hasUpdate ? "🆕 发现新版本 · 点此更新" : "🔄 检查新版本";
+    }
+  }
+  const navAboutSub = document.getElementById("iosNavAboutSub");
+  if (navAboutSub) {
+    navAboutSub.textContent = hasUpdate ? "有新版本" : "";
+    navAboutSub.classList.toggle("has-update", Boolean(hasUpdate));
   }
 }
 
@@ -3576,8 +3672,13 @@ function syncCreatorModeUI() {
 function setCreatorMode(enabled, silent = false) {
   safeStorage.setItem(CREATOR_MODE_KEY, enabled ? "1" : "0");
   syncCreatorModeUI();
+  if (!enabled && currentSettingsTab === "creator") {
+    switchSettingsTab("sync", false);
+    const modal = document.getElementById("settingsModal");
+    if (modal) modal.dataset.mobileView = "root";
+  }
   if (!silent && typeof showToast === "function") {
-    showToast(enabled ? "🔓 已开启创作者模式（私人 AI / 开发者工具已显示）" : "👁️ 已切回普通访客视图（连点版本号 5 次可重新呼出）");
+    showToast(enabled ? "🔓 已开启创作者模式（创作者实验室已显示）" : "👁️ 已切回普通访客视图（连点版本号 5 次可重新呼出）");
   }
 }
 
@@ -3744,7 +3845,7 @@ function refreshSampleKeepOptionUI() {
   if (chk) chk.checked = shouldKeepSampleOnImport();
   const tileBtn = document.getElementById("settingsSampleManageBtn");
   if (tileBtn) {
-    tileBtn.textContent = hasSample ? "🧹 清理示例" : "🧪 载入示例";
+    tileBtn.textContent = hasSample ? "清理示例" : "载入示例";
   }
 }
 
