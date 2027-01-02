@@ -266,13 +266,21 @@ export async function onRequest(context) {
     const reqBody = await request.json();
     const { action } = reqBody || {};
 
-    // Action 1: 拉取最近有笔记更新的书籍清单（支持按天数 / 全部历史 / 书名关键词过滤）
+    // Action 1: 拉取最近有笔记更新的书籍清单（支持按精确 sinceSec / 天数 / 全部历史 / 书名关键词 / 失败重试 ID 过滤）
     if (action === "notebooks") {
       const daysRaw = reqBody.days;
+      const sinceSec = Math.max(0, Number(reqBody.sinceSec || 0));
+      const retryIdSet = new Set(
+        (Array.isArray(reqBody.retryBookIds) ? reqBody.retryBookIds : [])
+          .map((x) => String(x || "").trim())
+          .filter(Boolean)
+      );
       const days = (daysRaw === 0 || daysRaw === "0") ? 0 : Number(daysRaw || 30); // 0 表示拉取全部历史有笔记的书
       const keyword = String(reqBody.keyword || "").trim().toLowerCase();
-      const maxPages = days === 0 ? 10 : (keyword ? 5 : 2);
-      const cutoffSec = days > 0 ? Math.floor(Date.now() / 1000) - days * 86400 : 0;
+      const maxPages = days === 0 ? 10 : (keyword || retryIdSet.size ? 5 : 2);
+      const cutoffSec = sinceSec > 0
+        ? sinceSec
+        : (days > 0 ? Math.floor(Date.now() / 1000) - days * 86400 : 0);
 
       const rawBooks = [];
       let lastSort = undefined;
@@ -284,16 +292,21 @@ export async function onRequest(context) {
         if (!list.length) break;
         rawBooks.push(...list);
         lastSort = list[list.length - 1].sort;
-        if (!keyword && cutoffSec > 0 && Number(lastSort || 0) < cutoffSec) break;
+        if (!keyword && !retryIdSet.size && cutoffSec > 0 && Number(lastSort || 0) <= cutoffSec) break;
         if (res.hasMore !== 1) break;
       }
 
       const filtered = rawBooks
         .filter((nb) => {
           const b = nb.book || {};
+          const bid = String(nb.bookId || "");
           if (keyword) {
             const hay = `${b.title || ""} ${b.author || ""}`.toLowerCase();
             return hay.includes(keyword);
+          }
+          if (retryIdSet.has(bid)) return true;
+          if (sinceSec > 0) {
+            return Number(nb.sort || 0) > sinceSec;
           }
           if (cutoffSec > 0) {
             return Number(nb.sort || 0) >= cutoffSec;
@@ -760,7 +773,7 @@ export async function onRequest(context) {
           const title = cleanInline(nb?.book?.title || bid);
           if (bid) {
             const prev = updatedMap.get(bid);
-            if (!prev || sortTs > prev.ts) updatedMap.set(bid, { title, ts: sortTs, kind: "note" });
+            if (!prev || sortTs > prev.ts) updatedMap.set(bid, { bookId: bid, title, ts: sortTs, kind: "note" });
           }
         }
       }
@@ -775,7 +788,7 @@ export async function onRequest(context) {
           const title = cleanInline(sb.title || bid);
           if (bid) {
             const prev = updatedMap.get(bid);
-            if (!prev || rTs > prev.ts) updatedMap.set(bid, { title, ts: rTs, kind: prev ? "both" : "shelf" });
+            if (!prev || rTs > prev.ts) updatedMap.set(bid, { bookId: bid, title, ts: rTs, kind: prev ? "both" : "shelf" });
           }
         }
       }
@@ -788,6 +801,7 @@ export async function onRequest(context) {
         updatedNotesCount,
         updatedShelfCount,
         sampleTitles: sortedUpdated.slice(0, 5).map((x) => x.title),
+        books: sortedUpdated,
         latestActivitySec
       });
     }

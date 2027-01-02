@@ -239,10 +239,26 @@ export async function onRequest(context) {
     return jsonRes({ ok: false, error: "请求体不是合法的 JSON" }, 400, request);
   }
 
+  const honeypot = sanitizeText(body && body.website, 200);
+  if (honeypot) {
+    return jsonRes({ ok: true, id: "ignored" }, 200, request);
+  }
+
   const content = sanitizeText(body && body.content, MAX_CONTENT_LENGTH);
   if (!content) {
     return jsonRes({ ok: false, error: "反馈内容不能为空" }, 400, request);
   }
+
+  // 全局每日反馈软上限（保护 Cloudflare KV 免费日写入额度与飞书通知不被恶意刷爆）
+  const dailyKey = `fb:daily:${new Date().toISOString().slice(0, 10)}`;
+  const dailyMax = Math.max(20, Number(env && env.FEEDBACK_DAILY_LIMIT) || 80);
+  let dailyUsed = 0;
+  try {
+    dailyUsed = Number((await kv.get(dailyKey)) || 0);
+    if (dailyUsed >= dailyMax) {
+      return jsonRes({ ok: false, error: "今日反馈通道已满，请明天再试，感谢理解" }, 429, request);
+    }
+  } catch {}
 
   const contact = sanitizeText(body && body.contact, MAX_CONTACT_LENGTH);
   const page = sanitizeText(body && body.page, MAX_META_LENGTH);
@@ -269,10 +285,13 @@ export async function onRequest(context) {
   };
 
   try {
-    // 1. 暂存到 KV（30 天过期）
+    // 1. 暂存到 KV（30 天过期）并累加当日计数
     await kv.put(`fb:${id}`, JSON.stringify(record), {
       expirationTtl: KV_TTL_SECONDS
     });
+    try {
+      await kv.put(dailyKey, String(dailyUsed + 1), { expirationTtl: 48 * 60 * 60 });
+    } catch {}
 
     // 2. 生成签名采纳链接
     const sig = await signFeedbackId(id, signingSecret);

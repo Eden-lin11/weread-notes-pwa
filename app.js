@@ -2044,7 +2044,17 @@ function openSettingsModal(initialTab = "") {
   if (typeof refreshLocalAiSettingsUI === "function") refreshLocalAiSettingsUI();
   if (typeof refreshCloudAiSettingsUI === "function") refreshCloudAiSettingsUI();
   if (typeof refreshTtsSettingsUI === "function") refreshTtsSettingsUI();
-  switchSettingsTab(initialTab || currentSettingsTab || "sync");
+  if (typeof syncCreatorModeUI === "function") syncCreatorModeUI();
+  if (typeof refreshSampleKeepOptionUI === "function") refreshSampleKeepOptionUI();
+  const targetTab = initialTab || currentSettingsTab || "sync";
+  switchSettingsTab(targetTab);
+  if (targetTab === "sync" && typeof switchWeReadImportMode === "function") {
+    const hasKey = Boolean(
+      (typeof getWeReadApiKey === "function" && getWeReadApiKey()) ||
+      (typeof getWeReadSyncToken === "function" && getWeReadSyncToken())
+    );
+    switchWeReadImportMode(hasKey ? "sync" : "paste");
+  }
   document.getElementById("settingsModal")?.classList.remove("hidden");
   pushNavState({ tab: currentTabName, view: "modal-settings" });
 }
@@ -2278,6 +2288,9 @@ function initAppUpdateChecker() {
 function updateEmptyWelcomeCard() {
   const el = document.getElementById("emptyWelcomeCard");
   if (el) el.classList.toggle("hidden", books.length > 0 || notes.length > 0);
+  if (typeof refreshQuickStartGuideUI === "function") refreshQuickStartGuideUI();
+  if (typeof refreshSampleKeepOptionUI === "function") refreshSampleKeepOptionUI();
+  if (typeof refreshTopBackupRemindDot === "function") refreshTopBackupRemindDot();
 }
 
 let currentShelfSubMode = "unified";
@@ -3469,34 +3482,373 @@ function exportFullBackup() {
 }
 
 const BUILTIN_SAMPLE_BOOK_TITLES = new Set([
+  // 兼容旧版示例书目清理
   "老友、爱人和大麻烦：《老友记》“钱德勒”唯一亲笔自传",
   "悉达多（知书经典）",
-  "1984"
+  "1984",
+  // 新版方法论官方示例书目
+  "卡片笔记写作法",
+  "原子习惯",
+  "如何阅读一本书",
+  "打造第二大脑",
+  "深度工作"
 ]);
 
-function cleanupUntouchedSampleData(silent = false) {
-  const linkedNoteIds = new Set();
+const CREATOR_MODE_KEY = "wr_creator_mode_v1";
+const KEEP_SAMPLE_IMPORT_KEY = "wr_keep_sample_on_import_v1";
+const QUICKSTART_STATE_KEY = "wr_quickstart_guide_v1";
+const INAPP_DISMISS_KEY = "wr_inapp_banner_dismissed_v1";
+
+function _makeSampleBookCoverSvg(title, subtitle, author, bg1, bg2, accent) {
+  const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="500" viewBox="0 0 360 500">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${bg1}"/>
+        <stop offset="100%" stop-color="${bg2}"/>
+      </linearGradient>
+    </defs>
+    <rect width="360" height="500" rx="18" fill="url(#g)"/>
+    <rect x="22" y="22" width="316" height="456" rx="12" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>
+    <rect x="40" y="54" width="52" height="5" rx="2.5" fill="${accent}"/>
+    <text x="40" y="92" fill="rgba(255,255,255,0.78)" font-size="16" font-family="sans-serif" letter-spacing="2">${esc(subtitle)}</text>
+    <text x="40" y="176" fill="#ffffff" font-size="34" font-weight="700" font-family="sans-serif">${esc(title.slice(0, 6))}</text>
+    ${title.length > 6 ? `<text x="40" y="224" fill="#ffffff" font-size="34" font-weight="700" font-family="sans-serif">${esc(title.slice(6, 12))}</text>` : ""}
+    <circle cx="290" cy="340" r="56" fill="${accent}" fill-opacity="0.22"/>
+    <circle cx="265" cy="368" r="32" fill="#ffffff" fill-opacity="0.12"/>
+    <line x1="40" y1="402" x2="320" y2="402" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>
+    <text x="40" y="438" fill="rgba(255,255,255,0.9)" font-size="17" font-family="sans-serif">${esc(author)}</text>
+    <text x="320" y="438" text-anchor="end" fill="rgba(255,255,255,0.62)" font-size="13" font-family="sans-serif">拾页盒 · 示例书</text>
+  </svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+// ==================== 创作者模式暗门（连点设置页版本号 5 次解锁） ====================
+let _verBadgeClickCount = 0;
+let _verBadgeClickTimer = null;
+let _verBadgeSingleOpenTimer = null;
+
+function isCreatorModeEnabled() {
+  try {
+    const params = new URLSearchParams(window.location.search || "");
+    if (params.get("dev") === "1" || params.get("admin") === "1") {
+      safeStorage.setItem(CREATOR_MODE_KEY, "1");
+      return true;
+    }
+    const stored = safeStorage.getItem(CREATOR_MODE_KEY);
+    if (stored === "1") return true;
+    if (stored === "0") return false;
+    // 兼容老设备：已配置过私人云端 AI 口令或自建同步口令的创作者设备默认保持开启
+    const hasPersonalSecret = Boolean(
+      (window.localStorage && (window.localStorage.getItem("wr_cloud_ai_key") || window.localStorage.getItem("wr_weread_sync_token")))
+    );
+    if (hasPersonalSecret) {
+      safeStorage.setItem(CREATOR_MODE_KEY, "1");
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+function syncCreatorModeUI() {
+  const on = isCreatorModeEnabled();
+  document.querySelectorAll(".creator-only-block").forEach((el) => {
+    el.classList.toggle("hidden", !on);
+  });
+  const verBtn = document.getElementById("settingsVersionBadge");
+  if (verBtn) {
+    verBtn.title = on ? "创作者模式已解锁（点击看更新日志，连点5次可切换）" : "查看更新日志";
+  }
+}
+
+function setCreatorMode(enabled, silent = false) {
+  safeStorage.setItem(CREATOR_MODE_KEY, enabled ? "1" : "0");
+  syncCreatorModeUI();
+  if (!silent && typeof showToast === "function") {
+    showToast(enabled ? "🔓 已开启创作者模式（私人 AI / 开发者工具已显示）" : "👁️ 已切回普通访客视图（连点版本号 5 次可重新呼出）");
+  }
+}
+
+function handleVersionBadgeClick() {
+  _verBadgeClickCount += 1;
+  if (_verBadgeSingleOpenTimer) {
+    clearTimeout(_verBadgeSingleOpenTimer);
+    _verBadgeSingleOpenTimer = null;
+  }
+  if (_verBadgeClickTimer) clearTimeout(_verBadgeClickTimer);
+  _verBadgeClickTimer = setTimeout(() => {
+    _verBadgeClickCount = 0;
+  }, 2200);
+
+  if (_verBadgeClickCount === 1) {
+    _verBadgeSingleOpenTimer = setTimeout(() => {
+      _verBadgeSingleOpenTimer = null;
+      if (_verBadgeClickCount === 1 && typeof openChangelogModal === "function") {
+        openChangelogModal();
+      }
+    }, 450);
+    return;
+  }
+
+  const remain = 5 - _verBadgeClickCount;
+  if (remain > 0 && remain <= 2) {
+    if (typeof showToast === "function") showToast(`再连点 ${remain} 次切换创作者模式`, 1200);
+    return;
+  }
+
+  if (_verBadgeClickCount >= 5) {
+    _verBadgeClickCount = 0;
+    if (_verBadgeClickTimer) { clearTimeout(_verBadgeClickTimer); _verBadgeClickTimer = null; }
+    setCreatorMode(!isCreatorModeEnabled(), false);
+  }
+}
+window.isCreatorModeEnabled = isCreatorModeEnabled;
+window.syncCreatorModeUI = syncCreatorModeUI;
+window.setCreatorMode = setCreatorMode;
+window.handleVersionBadgeClick = handleVersionBadgeClick;
+
+// ==================== 微信/小红书内置浏览器检测 + 7天未备份提醒 ====================
+function isInAppWebViewBrowser() {
+  const ua = (typeof navigator !== "undefined" ? navigator.userAgent : "") || "";
+  return /MicroMessenger|Xiaohongshu|xhs|aweme|BytedanceWebview|Weibo|QQ\//i.test(ua);
+}
+
+function initInAppBrowserBanner() {
+  const el = document.getElementById("inAppBrowserBanner");
+  if (!el) return;
+  const dismissed = safeStorage.getItem(INAPP_DISMISS_KEY) === "1";
+  el.classList.toggle("hidden", dismissed || !isInAppWebViewBrowser());
+}
+
+function dismissInAppBrowserBanner() {
+  safeStorage.setItem(INAPP_DISMISS_KEY, "1");
+  document.getElementById("inAppBrowserBanner")?.classList.add("hidden");
+}
+window.isInAppWebViewBrowser = isInAppWebViewBrowser;
+window.initInAppBrowserBanner = initInAppBrowserBanner;
+window.dismissInAppBrowserBanner = dismissInAppBrowserBanner;
+
+function refreshTopBackupRemindDot() {
+  const dot = document.getElementById("topBackupRemindDot");
+  if (!dot) return;
+  const realBooks = (books || []).filter((b) => b && b.isSample !== true && !BUILTIN_SAMPLE_BOOK_TITLES.has(b.title));
+  const realNotesCount = (notes || []).filter((n) => n && n.isSample !== true && !String(n.id || "").startsWith("sample::")).length;
+  const realZettelsCount = (zettelCards || []).filter((z) => z && z.isSample !== true && !String(z.id || "").startsWith("sample_z_")).length;
+  if (realBooks.length === 0 && realNotesCount < 5 && realZettelsCount === 0) {
+    dot.classList.add("hidden");
+    return;
+  }
+  let lastBackupAt = 0;
+  try {
+    lastBackupAt = Number(window.localStorage.getItem("wr_last_external_backup_at") || 0);
+  } catch {}
+  const overSevenDays = !lastBackupAt || (Date.now() - lastBackupAt > 7 * 86400 * 1000);
+  dot.classList.toggle("hidden", !overSevenDays);
+}
+window.refreshTopBackupRemindDot = refreshTopBackupRemindDot;
+
+// ==================== 3 步快捷上手体验条（仅示例体验阶段展示，随时可关） ====================
+function _readQuickStartState() {
+  try {
+    const raw = safeStorage.getItem(QUICKSTART_STATE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return { dismissed: false, s1: false, s2: false, s3: false };
+}
+
+function _writeQuickStartState(st) {
+  try { safeStorage.setItem(QUICKSTART_STATE_KEY, JSON.stringify(st)); } catch {}
+}
+
+function refreshQuickStartGuideUI() {
+  const strip = document.getElementById("quickStartGuideStrip");
+  if (!strip) return;
+  const st = _readQuickStartState();
+  const hasAnySample = hasSampleDataInLibrary();
+  const hasRealBook = (books || []).some((b) => b && b.isSample !== true && !BUILTIN_SAMPLE_BOOK_TITLES.has(b.title));
+  const shouldShow = hasAnySample && !hasRealBook && !st.dismissed;
+  strip.classList.toggle("hidden", !shouldShow);
+  if (!shouldShow) return;
+
+  [1, 2, 3].forEach((n) => {
+    const done = Boolean(st[`s${n}`]);
+    const btn = document.getElementById(`qsStep${n}Btn`);
+    const mark = document.getElementById(`qsStep${n}Mark`);
+    if (btn) btn.classList.toggle("done", done);
+    if (mark) mark.textContent = done ? "✓" : String(n);
+  });
+}
+
+function markQuickStartStepDone(stepNum) {
+  if (!hasSampleDataInLibrary()) return;
+  const st = _readQuickStartState();
+  if (st.dismissed || st[`s${stepNum}`]) return;
+  st[`s${stepNum}`] = true;
+  _writeQuickStartState(st);
+  refreshQuickStartGuideUI();
+  if (st.s1 && st.s2 && st.s3 && typeof showToast === "function") {
+    showToast("🎉 3 步核心体验已完成！点「📥 导入我的笔记」就能开启自己的书库", 4200);
+  }
+}
+
+function runQuickStartStep(stepNum) {
+  if (stepNum === 1) {
+    if (typeof switchTab === "function") switchTab("review");
+    if (typeof switchReviewMode === "function") switchReviewMode("digest");
+    showToast("👇 点卡片下方任意一个用途标签（如「💡 洞察/观点」）即可完成第 1 步");
+  } else if (stepNum === 2) {
+    markQuickStartStepDone(2);
+    if (typeof openAnnualReportModal === "function") openAnnualReportModal("2026");
+  } else if (stepNum === 3) {
+    markQuickStartStepDone(3);
+    if (typeof switchTab === "function") switchTab("vault");
+    if (typeof switchVaultMode === "function") switchVaultMode("graph");
+  }
+}
+
+function dismissQuickStartGuide() {
+  const st = _readQuickStartState();
+  st.dismissed = true;
+  _writeQuickStartState(st);
+  refreshQuickStartGuideUI();
+}
+
+function openImportForNewUser() {
+  if (typeof openSettingsModal === "function") openSettingsModal("sync");
+}
+
+window.refreshQuickStartGuideUI = refreshQuickStartGuideUI;
+window.markQuickStartStepDone = markQuickStartStepDone;
+window.runQuickStartStep = runQuickStartStep;
+window.dismissQuickStartGuide = dismissQuickStartGuide;
+window.openImportForNewUser = openImportForNewUser;
+
+// ==================== 示例数据检测、自选保留与清理 ====================
+function hasSampleDataInLibrary() {
+  const hasBook = (books || []).some((b) => b && (b.isSample === true || BUILTIN_SAMPLE_BOOK_TITLES.has(b.title)));
+  const hasNote = (notes || []).some((n) => n && (n.isSample === true || String(n.id || "").startsWith("sample::")));
+  const hasZettel = (zettelCards || []).some((z) => z && (z.isSample === true || String(z.id || "").startsWith("sample_z_")));
+  const hasMoc = (mocCards || []).some((m) => m && (m.isSample === true || String(m.id || "").startsWith("sample_moc_")));
+  return hasBook || hasNote || hasZettel || hasMoc;
+}
+
+function shouldKeepSampleOnImport() {
+  return safeStorage.getItem(KEEP_SAMPLE_IMPORT_KEY) === "1";
+}
+
+function onKeepSampleImportPrefChange(checked) {
+  safeStorage.setItem(KEEP_SAMPLE_IMPORT_KEY, checked ? "1" : "0");
+  if (typeof showToast === "function") {
+    showToast(checked ? "已设为：导入真实笔记时保留官方示例" : "已设为：导入真实笔记时自动清理官方示例");
+  }
+}
+
+function refreshSampleKeepOptionUI() {
+  const hasSample = hasSampleDataInLibrary();
+  const bar = document.getElementById("sampleKeepOptionBar");
+  if (bar) bar.classList.toggle("hidden", !hasSample);
+  const chk = document.getElementById("keepSampleOnImportChk");
+  if (chk) chk.checked = shouldKeepSampleOnImport();
+  const tileBtn = document.getElementById("settingsSampleManageBtn");
+  if (tileBtn) {
+    tileBtn.textContent = hasSample ? "🧹 清理示例" : "🧪 载入示例";
+  }
+}
+
+function manualCleanupSampleData() {
+  const res = cleanupUntouchedSampleData(false, { force: true, keepSample: false });
+  if (!res || (res.removedBooks === 0 && res.removedNotes === 0 && res.removedZettels === 0 && res.removedMocs === 0)) {
+    showToast("当前书库中已没有未编辑的官方示例数据");
+    refreshSampleKeepOptionUI();
+    return;
+  }
+  saveAll();
+  updateSummary();
+  renderShelf();
+  renderBooks();
+  renderVault();
+  pickFiveNotes();
+  refreshSampleKeepOptionUI();
+  refreshQuickStartGuideUI();
+}
+
+function handleSampleManageTileClick() {
+  if (hasSampleDataInLibrary()) {
+    manualCleanupSampleData();
+  } else {
+    closeSettingsModal();
+    loadSampleData();
+  }
+}
+window.hasSampleDataInLibrary = hasSampleDataInLibrary;
+window.shouldKeepSampleOnImport = shouldKeepSampleOnImport;
+window.onKeepSampleImportPrefChange = onKeepSampleImportPrefChange;
+window.refreshSampleKeepOptionUI = refreshSampleKeepOptionUI;
+window.manualCleanupSampleData = manualCleanupSampleData;
+window.handleSampleManageTileClick = handleSampleManageTileClick;
+
+function cleanupUntouchedSampleData(silent = false, opts = {}) {
+  const keepPref = opts && typeof opts.keepSample === "boolean"
+    ? opts.keepSample
+    : (!opts?.force && shouldKeepSampleOnImport());
+  if (keepPref) {
+    return { removedBooks: 0, removedNotes: 0, removedZettels: 0, removedMocs: 0, keptByUser: true };
+  }
+
+  const isSampleZettel = (z) => Boolean(z && (z.isSample === true || String(z.id || "").startsWith("sample_z_")));
+  const isSampleMoc = (m) => Boolean(m && (m.isSample === true || String(m.id || "").startsWith("sample_moc_")));
+  const isSampleNote = (n) => Boolean(n && (n.isSample === true || String(n.id || "").startsWith("sample::")));
+
+  // 1. 先清理未编辑过的示例主题索引卡
+  const removedMocIds = [];
+  const keptMocs = [];
+  (mocCards || []).forEach((m) => {
+    const edited = Boolean(m && m.sampleEdited === true);
+    if (isSampleMoc(m) && (opts.force || !edited)) {
+      removedMocIds.push(m.id);
+    } else {
+      keptMocs.push(m);
+    }
+  });
+
+  // 2. 再清理未被真实主题卡引用且未编辑过的示例永久卡
+  const referencedByRealMoc = new Set();
+  keptMocs.forEach((m) => (m.cardIds || []).forEach((id) => referencedByRealMoc.add(id)));
+
+  const removedZettelIds = [];
+  const keptZettels = [];
   (zettelCards || []).forEach((z) => {
+    const edited = Boolean(z && z.sampleEdited === true);
+    if (isSampleZettel(z) && (opts.force || (!edited && !referencedByRealMoc.has(z.id)))) {
+      removedZettelIds.push(z.id);
+    } else {
+      keptZettels.push(z);
+    }
+  });
+
+  // 3. 收集仍然存活的卡片所引用的书摘 ID
+  const linkedNoteIds = new Set();
+  keptZettels.forEach((z) => {
     (z.sourceNoteIds || []).forEach((id) => linkedNoteIds.add(id));
     (z.links || []).forEach((id) => linkedNoteIds.add(id));
   });
-  (mocCards || []).forEach((m) => {
+  keptMocs.forEach((m) => {
     (m.cardIds || []).forEach((id) => linkedNoteIds.add(id));
   });
 
-  const isSampleNote = (n) => Boolean(n && (n.isSample === true || String(n.id || "").startsWith("sample::")));
   const isSampleNoteEdited = (n) => {
     if (!n) return true;
+    if (opts.force) return false;
     if (modifiedNotes.includes(n.id)) return true;
     if (linkedNoteIds.has(n.id)) return true;
     const ne = noteEdits[n.id];
-    if (ne && ((Array.isArray(ne.tags) && ne.tags.length > 0) || (ne.extra && ne.extra.trim() !== ""))) return true;
+    if (ne && ne.isSampleDefault !== true && ((Array.isArray(ne.tags) && ne.tags.length > 0) || (ne.extra && ne.extra.trim() !== ""))) {
+      return true;
+    }
     return false;
   };
 
-  // 先记录当前哪些书带有示例划线（兼容旧版未打 isSample 标记的示例书）
   const booksWithSampleNotes = new Set(notes.filter(isSampleNote).map((n) => n.book));
-
   const removedNoteIds = [];
   const keptNotes = [];
   notes.forEach((n) => {
@@ -3513,10 +3865,11 @@ function cleanupUntouchedSampleData(silent = false) {
   );
   const isSampleBookEdited = (b) => {
     if (!b) return true;
+    if (opts.force) return false;
     if (modifiedBooks.includes(b.title)) return true;
     if (survivingNoteBooks.has(b.title)) return true;
     const be = bookEdits[b.title];
-    if (be && ((be.myScore !== undefined && String(be.myScore).trim() !== "") || (be.review && be.review.trim() !== "") || be.customCover)) {
+    if (be && be.isSampleDefault !== true && ((be.myScore !== undefined && String(be.myScore).trim() !== "") || (be.review && be.review.trim() !== "") || be.customCover)) {
       return true;
     }
     return false;
@@ -3532,10 +3885,12 @@ function cleanupUntouchedSampleData(silent = false) {
     }
   });
 
-  if (!removedBookTitles.length && !removedNoteIds.length) {
-    return { removedBooks: 0, removedNotes: 0 };
+  if (!removedBookTitles.length && !removedNoteIds.length && !removedZettelIds.length && !removedMocIds.length) {
+    return { removedBooks: 0, removedNotes: 0, removedZettels: 0, removedMocs: 0 };
   }
 
+  mocCards = keptMocs;
+  zettelCards = keptZettels;
   notes = keptNotes;
   books = keptBooks;
   removedNoteIds.forEach((id) => { delete noteEdits[id]; });
@@ -3544,105 +3899,394 @@ function cleanupUntouchedSampleData(silent = false) {
     const dIdx = droppedBooks.indexOf(t);
     if (dIdx !== -1) droppedBooks.splice(dIdx, 1);
   });
-  if (!silent && typeof showToast === "function" && removedBookTitles.length > 0) {
-    showToast(`已自动清理 ${removedBookTitles.length} 本未编辑的示例书目及划线`);
+
+  if (!silent && typeof showToast === "function") {
+    const parts = [];
+    if (removedBookTitles.length) parts.push(`${removedBookTitles.length} 本示例书`);
+    if (removedZettelIds.length) parts.push(`${removedZettelIds.length} 张示例卡`);
+    if (removedMocIds.length) parts.push(`${removedMocIds.length} 个示例主题`);
+    showToast(`🧹 已清理官方示例：${parts.join("、") || "已清空"}`);
   }
-  return { removedBooks: removedBookTitles.length, removedNotes: removedNoteIds.length };
+  return {
+    removedBooks: removedBookTitles.length,
+    removedNotes: removedNoteIds.length,
+    removedZettels: removedZettelIds.length,
+    removedMocs: removedMocIds.length
+  };
 }
 window.cleanupUntouchedSampleData = cleanupUntouchedSampleData;
 
 function loadSampleData() {
+  const ts = nowStamp();
   const sampleBooks = [
     {
-      title: "老友、爱人和大麻烦：《老友记》“钱德勒”唯一亲笔自传",
-      author: "马修·派瑞",
-      category: "人物传记",
+      title: "卡片笔记写作法",
+      author: "[德]申克·阿伦斯",
+      category: "笔记管理",
       status: "读完",
-      duration: "1时15分",
-      durationMins: 75,
-      finishDate: "2025-11-10",
-      isbn: "9787544798501",
-      wereadUrl: "https://weread.qq.com/web/reader/e4c323d0813ab8682g01052b",
-      coverUrl: "https://cdn.weread.qq.com/weread/cover/57/cpplatform_5q1vpxjhhea9ve78nojccc/t6_cpplatform_5q1vpxjhhea9ve78nojccc1703144603.jpg",
+      duration: "4时20分",
+      durationMins: 260,
+      words: 14.5,
+      progress: 100,
+      startDate: "2026-03-04",
+      finishDate: "2026-03-18",
+      coverUrl: _makeSampleBookCoverSvg("卡片笔记写作法", "ZETTELKASTEN", "申克·阿伦斯", "#1e3a8a", "#312e81", "#60a5fa"),
       isSample: true
     },
     {
-      title: "悉达多（知书经典）",
-      author: "[德]赫尔曼·黑塞",
-      category: "文学经典",
+      title: "原子习惯",
+      author: "[美]詹姆斯·克利尔",
+      category: "习惯养成",
       status: "读完",
+      duration: "3时50分",
+      durationMins: 230,
+      words: 16.0,
+      progress: 100,
+      startDate: "2026-05-06",
+      finishDate: "2026-05-22",
+      coverUrl: _makeSampleBookCoverSvg("原子习惯", "ATOMIC HABITS", "詹姆斯·克利尔", "#065f46", "#064e3b", "#34d399"),
+      isSample: true
+    },
+    {
+      title: "如何阅读一本书",
+      author: "[美]莫提默·艾德勒",
+      category: "阅读方法",
+      status: "读完",
+      duration: "5时45分",
+      durationMins: 345,
+      words: 28.0,
+      progress: 100,
+      startDate: "2026-07-20",
+      finishDate: "2026-08-14",
+      coverUrl: _makeSampleBookCoverSvg("如何阅读一本书", "HOW TO READ", "莫提默·艾德勒", "#9a3412", "#7c2d12", "#fbbf24"),
+      isSample: true
+    },
+    {
+      title: "打造第二大脑",
+      author: "[美]蒂亚戈·福特",
+      category: "知识管理",
+      status: "读完",
+      duration: "3时30分",
+      durationMins: 210,
+      words: 15.2,
+      progress: 100,
+      startDate: "2026-09-26",
+      finishDate: "2026-10-09",
+      coverUrl: _makeSampleBookCoverSvg("打造第二大脑", "SECOND BRAIN", "蒂亚戈·福特", "#4c1d95", "#3b0764", "#c084fc"),
+      isSample: true
+    },
+    {
+      title: "深度工作",
+      author: "[美]卡尔·纽波特",
+      category: "专注与效率",
+      status: "在读",
       duration: "2时40分",
       durationMins: 160,
-      finishDate: "2026-04-12",
-      isbn: "",
-      wereadUrl: "",
-      coverUrl: "https://cdn.weread.qq.com/weread/cover/18/cpplatform_78ucqwlymvuccph4dbn5jj/t6_cpplatform_78ucqwlymvuccph4dbn5jj1773114223.jpg",
-      isSample: true
-    },
-    {
-      title: "1984",
-      author: "乔治·奥威尔",
-      category: "文学-外国文学",
-      status: "在读",
-      duration: "3时55分",
-      durationMins: 235,
+      words: 17.0,
+      progress: 65,
+      startDate: "2026-12-02",
       finishDate: "",
-      isbn: "9787802567368",
-      wereadUrl: "https://weread.qq.com/web/reader/76a321e07273bdec76a42a9",
-      isSample: true
-    }
-  ];
-  const sampleNotes = [
-    {
-      id: "sample::1",
-      book: "老友、爱人和大麻烦：《老友记》“钱德勒”唯一亲笔自传",
-      chapter: "开场白",
-      quote: "人在真正病重时，会出现一种断片反应——一种名为“神只透露你能处理的信息”的机制会发挥作用。",
-      thought: "很真实，人在极端压力下确实会自动开启心理保护。",
-      isSample: true
-    },
-    {
-      id: "sample::2",
-      book: "悉达多（知书经典）",
-      chapter: "河边",
-      quote: "知识可以传授，但智慧不能。人们可以找到它，生活它，被它承载，因它创造奇迹，但无法言说或传授它。",
-      thought: "很多道理只有自己经历过才真正算懂。",
-      isSample: true
-    },
-    {
-      id: "sample::3",
-      book: "1984",
-      chapter: "第一部",
-      quote: "谁控制过去，谁就控制未来；谁控制现在，谁就控制过去。",
-      thought: "经典名句。",
-      isSample: true
-    },
-    {
-      id: "sample::4",
-      book: "老友、爱人和大麻烦：《老友记》“钱德勒”唯一亲笔自传",
-      chapter: "开场白",
-      quote: "到这个时候，号叫声已经点醒了其他人，他们意识到浴室地板上可能到处都是那只狗的内脏，要么就是有人遭遇了真正的疼痛。",
-      thought: "钱钱式幽默",
-      isSample: true
-    },
-    {
-      id: "sample::5",
-      book: "1984",
-      chapter: "第二部",
-      quote: "自由就是可以说二加二等于四的自由。",
-      thought: "保持清醒和独立思考的勇气。",
+      coverUrl: _makeSampleBookCoverSvg("深度工作", "DEEP WORK", "卡尔·纽波特", "#1e293b", "#0f172a", "#38bdf8"),
       isSample: true
     }
   ];
 
-  books = sampleBooks.filter((b) => !deletedBooks.includes(b.title));
-  notes = sampleNotes.filter((n) => !deletedBooks.includes(n.book) && !deletedNotes.includes(n.id));
+  const sampleNotes = [
+    // 前 5 条已分流并作为下方 5 张示例永久卡的来源书摘
+    {
+      id: "sample::1",
+      book: "卡片笔记写作法",
+      chapter: "第 2 章 · 写下永久笔记",
+      quote: "笔记的价值不在于你囤了多少条摘抄，而在于你用自己的语言把观点写清，并让它与过去的思考建立连接。",
+      thought: "这正是用卡片盒替代纯高亮列表的原因：每张卡片只讲清一个核心念头。",
+      createdAt: "2026-03-10 21:15",
+      isSample: true
+    },
+    {
+      id: "sample::2",
+      book: "原子习惯",
+      chapter: "第 11 章 · 慢步前行但绝不后退",
+      quote: "把好习惯的启动动作缩小到两分钟以内，减少环境阻力，比每天靠意志力硬扛有效得多。",
+      thought: "对应到读书复盘：每天只消化 3～5 条书摘，轻松无压力反而能坚持一整年。",
+      createdAt: "2026-05-14 08:40",
+      isSample: true
+    },
+    {
+      id: "sample::3",
+      book: "如何阅读一本书",
+      chapter: "第 5 章 · 如何做一个自我要求的读者",
+      quote: "主动阅读的核心是向书本提问并在空白处作答；如果不经消化直接翻页，读过的书很快就会从记忆里蒸发。",
+      thought: "只划线不整理，本质上是给自己制造了“我已经学过”的囤积幻觉。",
+      createdAt: "2026-08-03 22:05",
+      isSample: true
+    },
+    {
+      id: "sample::4",
+      book: "打造第二大脑",
+      chapter: "第 6 章 · 渐进式总结",
+      quote: "好的笔记系统应该像滤网一样逐层提纯：先收集原文，再标出重点，最后浓缩成一眼能看懂的个人摘要。",
+      thought: "原始划线 → 用途标签 → 永久卡片，正好构成三层提纯漏斗。",
+      createdAt: "2026-10-03 19:30",
+      isSample: true
+    },
+    {
+      id: "sample::5",
+      book: "深度工作",
+      chapter: "第一部分 · 理论",
+      quote: "高质量的知识产出等于投入的时间乘以专注度；频繁切换注意力会留下注意力残留，打断深层思考。",
+      thought: "通勤时适合刷卡打标，但把几张卡串成一篇主题思考还是需要整块安静时间。",
+      createdAt: "2026-12-08 20:50",
+      isSample: true
+    },
+    // 后 5 条故意保持未整理状态，留给新用户在「🎲 随机回顾」亲手试玩打标与提炼
+    {
+      id: "sample::6",
+      book: "卡片笔记写作法",
+      chapter: "第 8 章 · 让想法自然涌现",
+      quote: "不要先空想写作大纲再去硬找素材，而是平时持续积累卡片，等某个主题下的卡片变厚时，文章结构会自然浮现。",
+      thought: "主题索引（MOC）就是等卡片自然聚拢后，顺手把它们串成脉络。",
+      createdAt: "2026-03-16 21:42",
+      isSample: true
+    },
+    {
+      id: "sample::7",
+      book: "原子习惯",
+      chapter: "第 2 章 · 身份认同塑造习惯",
+      quote: "真正持久的改变来自身份认同：不是逼自己“我要去整理笔记”，而是把自己当成“会沉淀思考的阅读者”。",
+      thought: "每次整理完一条书摘，都是在给新的自己投一票。",
+      createdAt: "2026-05-19 22:18",
+      isSample: true
+    },
+    {
+      id: "sample::8",
+      book: "如何阅读一本书",
+      chapter: "第 20 章 · 主题阅读",
+      quote: "最高层次的阅读是主题阅读：同时围绕同一个问题，让不同作者的观点在同一张桌子上对话与碰撞。",
+      thought: "跨书双链和「⚡ 双卡碰撞」就是为了促成不同书之间的隔空对话。",
+      createdAt: "2026-08-11 15:20",
+      isSample: true
+    },
+    {
+      id: "sample::9",
+      book: "打造第二大脑",
+      chapter: "第 1 章 · 第二大脑的起点",
+      quote: "大脑天生擅长产生灵感和做判断，而不是死记硬背；把记忆交给外部可靠系统，头脑才能腾出空间去创造。",
+      thought: "所有书摘存进自己的本地知识库，需要用时随时搜出来。",
+      createdAt: "2026-10-06 11:10",
+      isSample: true
+    },
+    {
+      id: "sample::10",
+      book: "深度工作",
+      chapter: "第二部分 · 准则",
+      quote: "给每一天安排固定的收尾仪式，把未完成的念头记录到靠谱的地方，休息时大脑才能真正关机。",
+      thought: "睡前 5 分钟用右下角「＋ 闪念」记下当天的想法，明天再连入卡片盒。",
+      createdAt: "2026-12-18 23:05",
+      isSample: true
+    }
+  ];
+
+  const sampleBookEdits = {
+    "卡片笔记写作法": { words: "14.5", douban: "8.4", myScore: "9.2", review: "卡片盒方法的最佳入门书，核心是把划线变成可复用的永久卡片。", isSampleDefault: true },
+    "原子习惯": { words: "16.0", douban: "8.3", myScore: "9.0", review: "降低行动门槛的“两分钟法则”非常实用，适合养成每天刷 5 张书摘卡的习惯。", isSampleDefault: true },
+    "如何阅读一本书": { words: "28.0", douban: "8.4", myScore: "8.8", review: "主题阅读那一章最启发人——多本书围绕同一议题对话才是深度阅读。", isSampleDefault: true },
+    "打造第二大脑": { words: "15.2", douban: "7.7", myScore: "8.6", review: "渐进式总结很契合电子书摘整理流程：收集 → 筛选 → 提炼 → 表达。", isSampleDefault: true },
+    "深度工作": { words: "17.0", douban: "8.3", myScore: "", review: "", isSampleDefault: true }
+  };
+
+  const sampleNoteEdits = {
+    "sample::1": { tags: ["方法/实践"], extra: "已提炼为 #1 概念卡", updatedAt: ts, isSampleDefault: true },
+    "sample::2": { tags: ["方法/实践"], extra: "已提炼为 #2 观点卡", updatedAt: ts, isSampleDefault: true },
+    "sample::3": { tags: ["洞察/观点"], extra: "已提炼为 #3 观点卡", updatedAt: ts, isSampleDefault: true },
+    "sample::4": { tags: ["知识/事实"], extra: "已提炼为 #4 概念卡", updatedAt: ts, isSampleDefault: true },
+    "sample::5": { tags: ["洞察/观点"], extra: "已提炼为 #5 观点卡", updatedAt: ts, isSampleDefault: true }
+  };
+
+  const sampleZettels = [
+    {
+      id: "sample_z_1",
+      code: "1",
+      parentCode: "",
+      cardKind: "concept",
+      title: "一卡一念：写给未来自己的永久卡片",
+      body: "每张永久卡片只讲清一个独立、完整的念头：用自己的大白话写出「核心观点 + 为什么」，让它即便脱离原书上下文，半年后回看也能一秒看懂并直接复用进写作与思考中。",
+      tags: ["卡片笔记", "笔记管理"],
+      links: ["sample_z_4"],
+      linkReasons: {
+        "sample_z_4": "⬅️ 类比：都是把厚书逐层浓缩为可复用知识模块",
+        "sample::1": "📊 论据：明确指出笔记价值来自重写与连接而非囤积"
+      },
+      sourceNoteIds: ["sample::1"],
+      sourceBook: "卡片笔记写作法",
+      aiDomains: ["知识管理", "学习方法"],
+      aiKeywords: ["永久卡片", "原子化笔记", "知识连接"],
+      isSeed: false,
+      isSample: true,
+      createdAt: "2026-03-18 20:00",
+      updatedAt: "2026-03-18 20:00"
+    },
+    {
+      id: "sample_z_2",
+      code: "2",
+      parentCode: "",
+      cardKind: "insight",
+      title: "复盘习惯靠“降低摩擦”，而不是靠意志力",
+      body: "很多人放弃整理读书笔记，不是不想学，而是一次想整理完一整本书压力太大。把动作拆小到“每天打开随机回顾只刷 3～5 张卡、花 2 分钟打标签”，启动阻力降到零，长期复利才会发生。",
+      tags: ["习惯养成", "阅读方法"],
+      links: ["sample_z_3"],
+      linkReasons: {
+        "sample_z_3": "⬇️ 延伸：用每天 2 分钟微习惯落地主动消化，破除划线吃灰",
+        "sample::2": "📊 论据：两分钟法则通过降低环境阻力建立长期行为"
+      },
+      sourceNoteIds: ["sample::2"],
+      sourceBook: "原子习惯",
+      aiDomains: ["行为心理学", "个人效能"],
+      aiKeywords: ["微习惯", "降低摩擦", "长期主义"],
+      isSeed: false,
+      isSample: true,
+      createdAt: "2026-05-22 21:10",
+      updatedAt: "2026-05-22 21:10"
+    },
+    {
+      id: "sample_z_3",
+      code: "3",
+      parentCode: "",
+      cardKind: "insight",
+      title: "只划线不整理，本质上是“囤积幻觉”",
+      body: "在电子书里顺手划线只需 1 秒，大脑却会误以为已经学会了。真正把书读薄需要主动加工：删掉水句、保留启发、用自己的话重述并连到已有观点上。",
+      tags: ["阅读方法", "笔记管理"],
+      links: ["sample_z_1", "sample_z_2"],
+      linkReasons: {
+        "sample_z_1": "⬆️ 溯源：破除囤积幻觉的标准出口是把划线改写为永久卡",
+        "sample_z_2": "⬇️ 延伸：靠每日随机刷 5 张卡的微习惯把整理变成日常",
+        "sample::3": "📊 论据：主动阅读要求读者持续提问与消化"
+      },
+      sourceNoteIds: ["sample::3"],
+      sourceBook: "如何阅读一本书",
+      aiDomains: ["学习方法", "认知科学"],
+      aiKeywords: ["主动阅读", "囤积幻觉", "内化输出"],
+      isSeed: false,
+      isSample: true,
+      createdAt: "2026-08-14 21:30",
+      updatedAt: "2026-08-14 21:30"
+    },
+    {
+      id: "sample_z_4",
+      code: "4",
+      parentCode: "",
+      cardKind: "concept",
+      title: "渐进式总结：把厚书读薄的三层漏斗",
+      body: "笔记不需要一次做到完美，而是分三层逐步提纯：第 1 层导入原始划线；第 2 层用「洞察/方法/知识/金句」标签快速分流、把水句归入阅读随记；第 3 层仅把最精华的 10% 提炼为永久卡片。",
+      tags: ["笔记管理", "知识管理"],
+      links: ["sample_z_1"],
+      linkReasons: {
+        "sample_z_1": "⬅️ 类比：与卢曼卡片盒的“闪念→文献→永久卡”异曲同工",
+        "sample::4": "📊 论据：逐层过滤让高价值信息自然浮到顶层"
+      },
+      sourceNoteIds: ["sample::4"],
+      sourceBook: "打造第二大脑",
+      aiDomains: ["知识管理", "信息架构"],
+      aiKeywords: ["渐进式总结", "信息提纯", "第二大脑"],
+      isSeed: false,
+      isSample: true,
+      createdAt: "2026-10-09 20:45",
+      updatedAt: "2026-10-09 20:45"
+    },
+    {
+      id: "sample_z_5",
+      code: "5",
+      parentCode: "",
+      cardKind: "insight",
+      title: "碎片时间刷卡分流，整块时间深度织网",
+      body: "笔记整理不是非黑即白：通勤和排队时的 3 分钟碎片时间，非常适合刷随机回顾、听书摘语音和打标签；但把几张跨书观点卡连成主题脉络，仍需要每周留出 30 分钟不受打扰的深度时间。",
+      tags: ["习惯养成", "知识管理"],
+      links: ["sample_z_2", "sample_z_4"],
+      linkReasons: {
+        "sample_z_2": "➡️ 碰撞：微习惯解决启动和分流，但深度串联仍离不开整块专注时间",
+        "sample_z_4": "⬆️ 溯源：不同提纯阶段对应不同的注意力深度要求",
+        "sample::5": "📊 论据：注意力残留会显著拉低深度思考质量"
+      },
+      sourceNoteIds: ["sample::5"],
+      sourceBook: "深度工作",
+      aiDomains: ["时间管理", "认知科学"],
+      aiKeywords: ["深度工作", "碎片时间", "注意力管理"],
+      isSeed: false,
+      isSample: true,
+      createdAt: "2026-12-10 21:20",
+      updatedAt: "2026-12-10 21:20"
+    }
+  ];
+
+  const sampleMocs = [
+    {
+      id: "sample_moc_1",
+      title: "让读书划线不再吃灰的实战闭环",
+      desc: "一条完整的电子书消化流水线：破除只划不看的囤积幻觉 → 用三层漏斗筛选 → 写成一卡一念的永久卡片。",
+      cardIds: ["sample_z_3", "sample_z_1", "sample_z_4"],
+      isSample: true,
+      createdAt: "2026-10-12 20:00",
+      updatedAt: "2026-10-12 20:00"
+    },
+    {
+      id: "sample_moc_2",
+      title: "微习惯与深度思考的平衡术",
+      desc: "示范同一张卡片如何跨主题复用：日常用 2 分钟微习惯降阻力，周末用 30 分钟整块专注把零散卡片织成网。",
+      cardIds: ["sample_z_2", "sample_z_5", "sample_z_3"],
+      isSample: true,
+      createdAt: "2026-12-12 20:30",
+      updatedAt: "2026-12-12 20:30"
+    }
+  ];
+
+  // 追加（不覆盖已有真实书目，同时去重）
+  const existBookSet = new Set((books || []).map((b) => b.title));
+  sampleBooks.forEach((b) => {
+    if (!existBookSet.has(b.title) && !deletedBooks.includes(b.title)) {
+      books.push(b);
+    }
+  });
+  Object.entries(sampleBookEdits).forEach(([title, ed]) => {
+    if (!bookEdits[title]) bookEdits[title] = { ...ed };
+  });
+
+  const existNoteSet = new Set((notes || []).map((n) => n.id));
+  sampleNotes.forEach((n) => {
+    if (!existNoteSet.has(n.id) && !deletedBooks.includes(n.book) && !deletedNotes.includes(n.id)) {
+      notes.push(n);
+    }
+  });
+  Object.entries(sampleNoteEdits).forEach(([nid, ed]) => {
+    if (!noteEdits[nid]) noteEdits[nid] = { ...ed };
+  });
+
+  const existZettelSet = new Set((zettelCards || []).map((z) => z.id));
+  sampleZettels.forEach((z) => {
+    if (!existZettelSet.has(z.id)) zettelCards.push(z);
+  });
+
+  const existMocSet = new Set((mocCards || []).map((m) => m.id));
+  sampleMocs.forEach((m) => {
+    if (!existMocSet.has(m.id)) mocCards.push(m);
+  });
+
+  // 重置 3 步体验条为未关闭状态，便于新用户跟着体验
+  _writeQuickStartState({ dismissed: false, s1: false, s2: false, s3: false });
+
   applyPrefilledCatalog();
+  syncVaultTagOptions();
   saveAll();
+  updateZettelBadge();
+  updateMocBadge();
   updateSummary();
   pickFiveNotes();
   renderShelf();
   renderBooks();
+  renderVault();
+  refreshQuickStartGuideUI();
+  refreshSampleKeepOptionUI();
+  if (typeof showToast === "function") {
+    showToast("🧪 已载入 5 本官方示例书、5 张互链永久卡与 2 个主题索引，跟着顶部 3 步体验吧！");
+  }
 }
 
 function updateSummary() {
@@ -4197,10 +4841,14 @@ function toggleCardTag(idx, encodedTag) {
   }
   const ts = nowStamp();
   edit.updatedAt = ts;
+  if (edit.isSampleDefault) delete edit.isSampleDefault;
   note.updatedAt = ts;
   noteEdits[note.id] = edit;
   saveNoteEditsOnly();
-  if (pos === -1) recordHabitAction("note", note.id);
+  if (pos === -1) {
+    recordHabitAction("note", note.id);
+    if (typeof markQuickStartStepDone === "function") markQuickStartStepDone(1);
+  }
   if (typeof updateMutedCountBadge === "function") updateMutedCountBadge();
   if (typeof renderReviewPoolKpi === "function") renderReviewPoolKpi();
   renderWeeklyPipeline();
@@ -7340,7 +7988,10 @@ function switchVaultMode(mode) {
   if (mode === "zettel") renderZettelBox();
   else if (typeof renderWeeklyPipeline === "function") renderWeeklyPipeline();
   if (mode === "moc") renderMocBox();
-  if (mode === "graph") requestAnimationFrame(() => renderZettelGraph(true));
+  if (mode === "graph") {
+    requestAnimationFrame(() => renderZettelGraph(true));
+    if (typeof markQuickStartStepDone === "function") markQuickStartStepDone(3);
+  }
   // 图谱页自动隐藏「+ 闪念」悬浮球，避免压住底部图例与节点；离开即恢复
   const fab = document.getElementById("quickCaptureFab");
   if (fab) fab.classList.toggle("hidden", mode === "graph");
@@ -15601,6 +16252,8 @@ async function initApp() {
   renderHabitBar();
   renderWeeklyPipeline();
   syncVersionBadges();
+  syncCreatorModeUI();
+  initInAppBrowserBanner();
   syncVaultTagOptions();
   updateZettelBadge();
   updateZettelDraftBadge();
@@ -15611,6 +16264,9 @@ async function initApp() {
   renderBooks();
   renderVault();
   if (notes.length > 0) pickFiveNotes();
+  refreshQuickStartGuideUI();
+  refreshSampleKeepOptionUI();
+  refreshTopBackupRemindDot();
   setTimeout(() => {
     if (typeof runDailyAutoSnapshotIfNeeded === "function") runDailyAutoSnapshotIfNeeded(false);
   }, 800);

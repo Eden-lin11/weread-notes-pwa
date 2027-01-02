@@ -1,7 +1,7 @@
 {
-  "name": "卢曼卡片笔记盒 · 微信读书整理",
-  "short_name": "卢曼卡片盒",
-  "description": "离线可用的微信读书划线整理、书籍统计与卢曼卡片笔记法知识库",
+  "name": "拾页盒 · 微信读书笔记整理与年度报告",
+  "short_name": "拾页盒",
+  "description": "离线可用的微信读书划线整理、卡片知识库、语音朗读与高颜值年度阅读报告工具",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

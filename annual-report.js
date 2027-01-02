@@ -781,6 +781,7 @@
     overlay.classList.remove("hidden");
     _bindReportEventsOnce();
     _renderCurrentReportPage(0);
+    if (typeof markQuickStartStepDone === "function") markQuickStartStepDone(2);
     if (typeof pushNavState === "function") {
       pushNavState({ tab: currentTabName, view: "modal-annual-report" });
     }
@@ -1103,15 +1104,67 @@ ${noteSummary || "暂无"}`;
     return lines;
   }
 
-  function _triggerCanvasDownload(canvas, filename) {
+  let _lastExportedImageUrl = "";
+  let _lastExportedFilename = "";
+
+  function _openAnnualImagePreviewModal(url, filename) {
+    _lastExportedImageUrl = url || "";
+    _lastExportedFilename = filename || "拾页盒_年度报告.png";
+    const modal = document.getElementById("arImagePreviewModal");
+    const img = document.getElementById("arImagePreviewImg");
+    const titleEl = document.getElementById("arImagePreviewTitle");
+    if (!modal || !img) return false;
+    img.src = _lastExportedImageUrl;
+    if (titleEl) titleEl.textContent = `🖼️ ${_lastExportedFilename.replace(/\.png$/i, "")}`;
+    modal.classList.remove("hidden");
+    return true;
+  }
+
+  function closeAnnualImagePreviewModal() {
+    document.getElementById("arImagePreviewModal")?.classList.add("hidden");
+  }
+
+  function retryAnnualImageDirectDownload() {
+    if (!_lastExportedImageUrl) return;
     try {
-      const url = canvas.toDataURL("image/png");
       const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
+      a.href = _lastExportedImageUrl;
+      a.download = _lastExportedFilename || "拾页盒_年度报告.png";
       document.body.appendChild(a);
       a.click();
       a.remove();
+      if (typeof showToast === "function") showToast("已触发直接下载；若微信/小红书拦截，请直接长按上方图片保存");
+    } catch (_) {
+      if (typeof showToast === "function") showToast("请直接长按上方图片保存到相册");
+    }
+  }
+  window.closeAnnualImagePreviewModal = closeAnnualImagePreviewModal;
+  window.retryAnnualImageDirectDownload = retryAnnualImageDirectDownload;
+
+  function _triggerCanvasDownload(canvas, filename) {
+    try {
+      const url = canvas.toDataURL("image/png");
+      const ua = (typeof navigator !== "undefined" ? navigator.userAgent : "") || "";
+      const isInApp = (typeof isInAppWebViewBrowser === "function" && isInAppWebViewBrowser()) || /MicroMessenger|Xiaohongshu|xhs|aweme|Weibo|QQ\//i.test(ua);
+      const isMobile = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(ua);
+
+      if (!isInApp) {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      if (isInApp || isMobile) {
+        if (_openAnnualImagePreviewModal(url, filename)) {
+          if (typeof showToast === "function") {
+            showToast(isInApp ? "📱 已生成高清图，请直接长按图片保存到相册" : `✅ 已保存并展开预览：${filename}`);
+          }
+          return;
+        }
+      }
       if (typeof showToast === "function") showToast(`✅ 已保存高清图片：${filename}`);
     } catch (err) {
       if (typeof showToast === "function") showToast("⚠️ 图片导出受浏览器限制，请长按截图保存");

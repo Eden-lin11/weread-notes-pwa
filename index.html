@@ -7,14 +7,25 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="theme-color" content="#f5f6f8" />
-  <title>微信读书笔记整理与书架工具</title>
+  <title>拾页盒 · 微信读书笔记整理与年度报告</title>
+  <meta name="description" content="把吃灰的微信读书划线变成可回顾卡片、知识图谱与高颜值互动年度报告。纯本地存储，隐私安全，免登录即用。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="拾页盒 · 让微信读书划线不再吃灰" />
+  <meta property="og:description" content="3秒导入微信读书笔记，刷卡片复习、语音听书摘、一键生成暖纸风年度阅读报告与封面墙长图，纯本地保存更安心。" />
   <link rel="stylesheet" href="./styles.css" />
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon-192.svg" />
   <link rel="apple-touch-icon" href="./icon-192.svg" />
 </head>
 <body>
 
   <div class="app-shell">
+  <!-- 微信 / 小红书等 App 内置浏览器柔提示条 -->
+  <div id="inAppBrowserBanner" class="inapp-browser-banner hidden" role="status">
+    <span class="inapp-browser-text">💡 检测到 App 内置浏览器：建议点右上角 <b>···</b> 选择「在浏览器打开」，保存图片更稳、数据不随缓存丢失。</span>
+    <button type="button" class="inapp-browser-close" onclick="dismissInAppBrowserBanner()" aria-label="关闭提示">✕</button>
+  </div>
+
   <!-- 原生 App 极简顶栏 -->
   <div class="app-top-bar">
     <div class="app-top-left">
@@ -22,9 +33,9 @@
       <button type="button" class="subtle-help-btn" id="globalContextHelpBtn" onclick="openContextualHelp()" title="查看当前界面功能说明" aria-label="查看当前界面功能说明">❓</button>
     </div>
     <div class="row" style="gap: 6px; align-items: center; flex-shrink: 0;">
-      <button type="button" id="topQuickSyncBtn" class="app-top-pill-btn sync-pill" onclick="runWeReadQuickSync()" title="一键导入微信读书最新书架进度、阅读时长与笔记">🔄 导入最新</button>
+      <button type="button" id="topQuickSyncBtn" class="app-top-pill-btn sync-pill" onclick="runWeReadQuickSync()" title="导入或同步微信读书最新书架与笔记">🔄 导入最新</button>
       <button type="button" class="app-top-pill-btn feedback-pill" onclick="openFeedbackModal()" title="提建议或反馈问题">💬 反馈</button>
-      <button type="button" id="topSettingsBtn" class="app-top-pill-btn" onclick="openSettingsModal()" title="设置、同步与数据管理">⚙️ 设置</button>
+      <button type="button" id="topSettingsBtn" class="app-top-pill-btn" onclick="openSettingsModal()" title="设置、同步与数据管理">⚙️ 设置<span id="topBackupRemindDot" class="backup-remind-dot hidden" title="建议导出备份防丢失"></span></button>
     </div>
   </div>
 
@@ -37,14 +48,38 @@
     <div class="quick-sync-banner-track"><div id="quickSyncBannerFill" class="quick-sync-banner-fill" style="width: 0%;"></div></div>
   </div>
 
-  <!-- 首次空库欢迎引导卡（导入数据后自动隐藏） -->
-  <div id="emptyWelcomeCard" class="card hidden" style="border-left: 4px solid #4f46e5; background: #f8fafc;">
-    <div style="font-weight: 700; font-size: 15px; color: #0f172a; margin-bottom: 6px;">👋 欢迎使用你的个人卡片笔记库</div>
-    <div class="muted" style="line-height: 1.6; margin-bottom: 10px;">导入微信读书导出文件（.zip / .md）或 JSON 备份即可开始；后续导入、备份、回收站与 Obsidian 导出都收纳在右上角 <b>⚙️ 设置</b> 里。</div>
-    <div class="row" style="gap: 8px;">
-      <button type="button" onclick="openSettingsModal()">📂 导入数据 / 恢复备份</button>
-      <button type="button" class="secondary" onclick="loadSampleData()">🧪 载入示例体验</button>
-      <button type="button" class="ghost" onclick="openHelpGuide('workflow')">📖 先看使用手册</button>
+  <!-- 3 步快捷上手体验条（载入官方示例后自动出现，可随时关闭） -->
+  <div id="quickStartGuideStrip" class="quickstart-strip hidden" role="region" aria-label="新手 3 步快捷上手">
+    <div class="quickstart-head">
+      <span class="quickstart-title">🎯 30 秒上手体验（当前为官方示例）</span>
+      <div class="row" style="gap: 6px;">
+        <button type="button" class="quickstart-import-btn" onclick="openImportForNewUser()">📥 导入我的笔记</button>
+        <button type="button" class="quickstart-close-btn" onclick="dismissQuickStartGuide()" aria-label="关闭指引" title="关闭指引">✕</button>
+      </div>
+    </div>
+    <div class="quickstart-steps">
+      <button type="button" class="quickstart-step-btn" id="qsStep1Btn" onclick="runQuickStartStep(1)"><span class="qs-num" id="qsStep1Mark">1</span><span>刷张卡片打标签</span></button>
+      <button type="button" class="quickstart-step-btn" id="qsStep2Btn" onclick="runQuickStartStep(2)"><span class="qs-num" id="qsStep2Mark">2</span><span>看互动年度报告</span></button>
+      <button type="button" class="quickstart-step-btn" id="qsStep3Btn" onclick="runQuickStartStep(3)"><span class="qs-num" id="qsStep3Mark">3</span><span>看卡片知识图谱</span></button>
+    </div>
+  </div>
+
+  <!-- 首次空库欢迎引导卡（导入或载入示例后自动隐藏） -->
+  <div id="emptyWelcomeCard" class="card welcome-hero-card hidden">
+    <div class="welcome-hero-head">
+      <div class="welcome-hero-title">👋 欢迎来到「拾页盒」</div>
+      <div class="welcome-hero-sub">把吃灰的微信读书划线，变成可回顾卡片、知识图谱与高颜值年度报告</div>
+    </div>
+    <div class="welcome-highlights">
+      <div class="welcome-hl-item"><b>🎲 刷卡防吃灰</b><span>碎片时间翻阅划线、语音听书摘，轻松分流打标签</span></div>
+      <div class="welcome-hl-item"><b>🗺️ 卡片织成网</b><span>提炼自己的观点与主题脉络，一键导出 Obsidian</span></div>
+      <div class="welcome-hl-item"><b>📖 高颜值年报</b><span>自动统计书架与时长，导出暖纸风书签与封面墙长图</span></div>
+    </div>
+    <div class="welcome-privacy-note">🔒 <b>隐私安心：</b>免注册免登录，笔记 100% 保存在当前设备本地不上传服务器；换设备或清缓存前记得点右上角「⚙️ 设置 → 备份」留档。</div>
+    <div class="row" style="gap: 8px; flex-wrap: wrap;">
+      <button type="button" onclick="loadSampleData()">🧪 载入官方示例（30秒上手）</button>
+      <button type="button" class="secondary" onclick="openImportForNewUser()">📥 导入我的微信读书</button>
+      <button type="button" class="ghost" onclick="openHelpGuide('workflow')">📖 简明手册</button>
     </div>
   </div>
 
@@ -154,6 +189,7 @@
         </div>
         <div class="row shelf-head-actions">
           <button type="button" id="annualResetDateBtn" class="vault-outline-link-btn hidden" onclick="resetDateFilters()">重置筛选</button>
+          <button type="button" id="shelfAnnualReportBtn" class="vault-subtle-btn annual-entry-btn" onclick="openAnnualReportModal()" title="打开互动翻页年度阅读报告与封面墙长图">📖 年度报告</button>
           <button type="button" id="batchDoubanBtn" class="vault-subtle-btn" onclick="startBatchDoubanLookup()" title="按 ISBN 优先批量自动查询缺失的豆瓣评分并填入">🔍 批量查豆瓣</button>
           <button type="button" class="vault-subtle-btn" onclick="toggleAiHelper()" title="使用 AI 批量补全缺失字数与豆瓣评分">🤖 AI补全</button>
         </div>
@@ -515,7 +551,7 @@
         <div class="row" style="gap: 7px; align-items: center;">
           <h2 style="margin: 0;">⚙️ 设置与数据管理</h2>
           <button type="button" class="subtle-help-btn" onclick="openHelpPopover('settings')" title="查看设置与备份说明" aria-label="查看设置与备份说明">❓</button>
-          <button type="button" id="settingsVersionBadge" class="version-pill-btn" onclick="openChangelogModal()" title="查看更新日志">v2.4.0</button>
+          <button type="button" id="settingsVersionBadge" class="version-pill-btn" onclick="handleVersionBadgeClick()" title="查看更新日志">v2.4.0</button>
         </div>
         <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeSettingsModal()">关闭</button>
       </div>
@@ -542,8 +578,17 @@
             <span id="wereadLastSyncLabel" class="muted" style="font-size: 11.5px;">上次同步：尚未同步</span>
           </div>
           <div class="import-mode-tabs" role="tablist">
-            <button type="button" id="wereadTabSyncBtn" class="import-mode-tab active" role="tab" aria-selected="true" onclick="switchWeReadImportMode('sync')">🔄 自动同步</button>
-            <button type="button" id="wereadTabPasteBtn" class="import-mode-tab" role="tab" aria-selected="false" onclick="switchWeReadImportMode('paste')">📋 粘贴导入</button>
+            <button type="button" id="wereadTabPasteBtn" class="import-mode-tab" role="tab" aria-selected="false" onclick="switchWeReadImportMode('paste')">📋 粘贴导入（新手3秒）</button>
+            <button type="button" id="wereadTabSyncBtn" class="import-mode-tab active" role="tab" aria-selected="true" onclick="switchWeReadImportMode('sync')">🔄 密钥自动同步</button>
+          </div>
+
+          <!-- 导入时自选是否保留官方示例（仅当前库含示例数据时显示） -->
+          <div id="sampleKeepOptionBar" class="sample-keep-bar hidden">
+            <label class="sample-keep-label">
+              <input type="checkbox" id="keepSampleOnImportChk" onchange="onKeepSampleImportPrefChange(this.checked)" />
+              <span>导入我的微信读书笔记时，<b>保留官方示例</b>（继续参考卡片写法；不勾选则自动清理示例，保持书库纯净）</span>
+            </label>
+            <button type="button" class="ghost sample-clean-now-btn" onclick="manualCleanupSampleData()">🧹 立即清理示例</button>
           </div>
 
           <div id="wereadModeSyncPane">
@@ -571,8 +616,8 @@
               <div class="sync-progress-track"><div id="wereadSyncProgressFill" class="sync-progress-fill"></div></div>
             </div>
             <div class="muted" style="font-size: 11.5px; margin-top: 8px; line-height: 1.55;">
-              · 导入真实笔记或新建卡片后，未编辑过的示例书目与划线会自动清理。<br/>
-              · 仅补充新书、新划线与新想法，绝不覆盖你写好的标签、备注和永久卡。
+              · 仅补充新书、新划线与新想法，绝不覆盖你写好的标签、备注和永久卡。<br/>
+              · 首次使用如果手头没密钥，直接切左侧「📋 粘贴导入」3 秒就能导入单本书体验。
             </div>
             <details style="margin-top: 7px; font-size: 11.5px; color: #475569;">
               <summary style="cursor: pointer; font-weight: 600; color: #4338ca;">📖 如何获取同步密钥？（3 步操作教程）</summary>
@@ -582,7 +627,7 @@
                 <li>粘贴到上方输入框即可开始同步。密钥只保存在当前设备浏览器里，绝不会上传或写入备份文件。</li>
               </ol>
             </details>
-            <details id="wereadAdvancedSyncDetails" style="margin-top: 6px; font-size: 11.5px; color: #475569;">
+            <details id="wereadAdvancedSyncDetails" class="creator-only-block hidden" style="margin-top: 6px; font-size: 11.5px; color: #475569;">
               <summary style="cursor: pointer; color: #64748b;">⚙️ 高级选项（仅自建服务端用户填写，一般留空）</summary>
               <div style="margin-top: 6px; padding-left: 8px; border-left: 2px solid #e2e8f0;">
                 <input type="password" id="cloudSyncTokenInput" autocomplete="off" placeholder="自建服务端访问口令（普通用户请留空）" oninput="saveSyncTokenFromUI()" style="width: 100%; font-size: 12px;" />
@@ -593,7 +638,7 @@
           <div id="wereadModePastePane" class="hidden">
             <div style="display: flex; flex-direction: column; gap: 6px;">
               <div class="muted" style="font-size: 11.5px; line-height: 1.55;">
-                无需密钥：在微信读书 App 打开任意一本书 → 笔记 → 导出 → 复制，再粘贴到下方即可导入单本笔记。
+                无需密钥：在微信读书 App 打开任意一本书 → 笔记 → 导出 → 复制，再粘贴到下方即可 3 秒导入。
               </div>
               <input type="text" id="pasteWeReadBookTitleInput" placeholder="书名（通常自动识别；若原文不含《书名》可在此补填）" style="font-size: 12px;" />
               <textarea id="pasteWeReadTextarea" rows="5" placeholder="粘贴微信读书 App 导出的单本书笔记文本..." style="font-size: 12px; line-height: 1.5; resize: vertical;"></textarea>
@@ -673,7 +718,7 @@
           <div class="muted" id="deletedSummary" style="margin-top: 4px; font-size: 12px;"></div>
         </div>
 
-        <div id="cloudAiSettingsSection" class="settings-section" style="padding: 10px 12px;">
+        <div id="cloudAiSettingsSection" class="settings-section creator-only-block hidden" style="padding: 10px 12px;">
           <details id="cloudAiSettingsDetails">
             <summary class="between" style="cursor: pointer; list-style: none; gap: 8px;">
               <span style="font-size: 13px; font-weight: 700; color: #0f172a;">☁️ 私人云端 AI（国内免费池 + CF + Gemini · 仅本人）</span>
@@ -784,15 +829,15 @@
 
         <div id="localAiSettingsSection" class="settings-section ai-sem-settings-card">
           <div class="between" style="gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
-            <div class="settings-section-title" style="margin: 0;">🧠 本地 AI 智能双链（断网可用 · 0 费用）</div>
+            <div class="settings-section-title" style="margin: 0;">🧠 离线智能联想（断网可用 · 0 费用）</div>
             <span id="localAiStatusBadge" class="ai-status-pill off">未开启</span>
           </div>
           <label class="row" style="gap: 8px; cursor: pointer; font-size: 13.5px; color: #1e293b; flex-wrap: nowrap; align-items: flex-start;">
             <input type="checkbox" id="prefLocalAiEnabled" onchange="toggleLocalAiSemantic(this.checked)" style="width: 17px; height: 17px; flex-shrink: 0; margin-top: 2px; accent-color: #6366f1;" />
-            <span style="line-height: 1.45;">开启<strong>本地中文语义向量匹配</strong>（WebGPU / WASM）</span>
+            <span style="line-height: 1.45;">开启<strong>本机跨书智能推荐</strong>（写卡片时自动联想相关旧笔记）</span>
           </label>
           <div id="localAiStatusDetail" class="muted" style="font-size: 11.5px; margin-top: 6px; line-height: 1.55;">
-            开启后首次下载约 24MB 量化版中文语义模型（bge-small-zh-v1.5），永久缓存在本机浏览器，断网可用、0 费用、笔记绝不上传。
+            开启后首次需下载约 24MB 中文智能词库并永久缓存在本机，以后断网也能用、完全免费、你的笔记绝不上传。
           </div>
           <div id="localAiProgressWrap" class="ai-sem-progress-wrap hidden">
             <div class="ai-sem-progress-track"><div id="localAiProgressFill" class="ai-sem-progress-fill" style="width: 0%;"></div></div>
@@ -801,18 +846,18 @@
           <div class="row" style="gap: 8px; margin-top: 8px; flex-wrap: nowrap; align-items: flex-start;">
             <label class="row" style="gap: 6px; cursor: pointer; font-size: 12px; color: #475569; flex-wrap: nowrap; align-items: flex-start;">
               <input type="checkbox" id="prefLocalAiMirror" checked onchange="setLocalAiMirror(this.checked)" style="width: 15px; height: 15px; flex-shrink: 0; margin-top: 2px; accent-color: #6366f1;" />
-              <span style="line-height: 1.45;">优先使用国内镜像源（hf-mirror.com，不通自动回退官方源）</span>
+              <span style="line-height: 1.45;">优先使用国内加速线路下载词库（更稳更快）</span>
             </label>
           </div>
           <div id="localAiActionsRow" class="row hidden" style="gap: 6px; margin-top: 9px; flex-wrap: wrap;">
             <button type="button" id="localAiIndexBtn" class="secondary" style="padding: 5px 10px; font-size: 12px;" onclick="rebuildLocalAiIndex()">⚡ 索引全部卡片与书摘</button>
             <button type="button" id="localAiStopBtn" class="ghost hidden" style="padding: 5px 10px; font-size: 12px; color: #b45309;" onclick="stopLocalAiIndex()">⏹ 暂停索引</button>
-            <button type="button" id="localAiExportVecBtn" class="ghost" style="padding: 5px 10px; font-size: 12px;" onclick="exportLocalAiVectors()">📤 导出向量缓存</button>
+            <button type="button" id="localAiExportVecBtn" class="ghost" style="padding: 5px 10px; font-size: 12px;" onclick="exportLocalAiVectors()">📤 导出联想缓存</button>
             <label class="ghost" style="padding: 5px 10px; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff;">
-              📥 导入向量缓存
+              📥 导入联想缓存
               <input type="file" id="localAiImportVecInput" accept=".json" style="display: none;" onchange="importLocalAiVectors(event)" />
             </label>
-            <button type="button" class="ghost" style="padding: 5px 10px; font-size: 12px; color: #dc2626;" onclick="clearLocalAiCache()">🗑️ 清理模型缓存</button>
+            <button type="button" class="ghost" style="padding: 5px 10px; font-size: 12px; color: #dc2626;" onclick="clearLocalAiCache()">🗑️ 清理词库缓存</button>
           </div>
         </div>
 
@@ -829,7 +874,8 @@
           <div class="settings-section-title">🛠️ 常用管理与帮助</div>
           <div class="settings-tool-grid">
             <button type="button" id="settingsAnnualReportBtn" class="settings-tool-tile" onclick="closeSettingsModal(); openAnnualReportModal()">📖 年度报告</button>
-            <button type="button" id="settingsUsageStatsBtn" class="settings-tool-tile" onclick="openUsageStatsModal()">📊 使用统计</button>
+            <button type="button" id="settingsSampleManageBtn" class="settings-tool-tile" onclick="handleSampleManageTileClick()">🧪 官方示例</button>
+            <button type="button" id="settingsUsageStatsBtn" class="settings-tool-tile creator-only-block hidden" onclick="openUsageStatsModal()">📊 使用统计</button>
             <button type="button" class="settings-tool-tile" onclick="openTrashModal()">🗑️ 回收站 <span id="trashBadgeCount"></span></button>
             <button type="button" class="settings-tool-tile" onclick="openTagManagerModal()">🏷️ 标签管理</button>
             <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openHelpGuide('workflow')">📖 完整使用手册</button>
@@ -837,7 +883,7 @@
             <button type="button" class="settings-tool-tile" onclick="closeSettingsModal(); openFeedbackModal()">💬 提建议 / 反馈</button>
             <button type="button" id="settingsCheckUpdateBtn" class="settings-tool-tile" onclick="checkForAppUpdate(true)">🔄 检查新版本</button>
           </div>
-          <details style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 12px; color: #475569;">
+          <details id="devStudioSettingsFold" class="creator-only-block hidden" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 12px; color: #475569;">
             <summary style="cursor: pointer; font-weight: 600;">🛠️ 可视化开发者模式（调按钮 · 改文字 · 写点评 · 导出 AI 修改单）</summary>
             <div class="muted" style="font-size: 11.5px; line-height: 1.55; margin-top: 6px;">
               开启后可直接点选页面任意按钮或文字进行可视化调优、附带修改点评，并一键导出修改单发给 AI 固化。所有临时修改与真实笔记完全隔离，随时可一键还原。
@@ -847,6 +893,14 @@
               <button type="button" class="ghost" onclick="copyDevStudioLink()">🔗 复制 ?dev=1 入口链接</button>
             </div>
           </details>
+          <div id="creatorModeStatusBar" class="creator-only-block hidden" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+            <span class="muted" style="font-size: 11.5px;">🔓 当前为创作者模式（连点版本号 5 次解锁）</span>
+            <button type="button" class="ghost" style="padding: 4px 9px; font-size: 11.5px;" onclick="setCreatorMode(false)">👁️ 切回普通访客视图</button>
+          </div>
+          <div class="muted" style="margin-top: 10px; padding-top: 8px; border-top: 1px solid #f1f5f9; font-size: 11px; line-height: 1.55; text-align: center;">
+            拾页盒为个人独立开发的阅读辅助工具，与腾讯及微信读书官方无隶属关系。<br/>
+            你的所有书目、划线与卡片 100% 仅保存在当前设备本地，不上传任何云端数据库。
+          </div>
         </div>
       </div>
     </div>
@@ -1657,6 +1711,10 @@
         <label class="field-label" for="feedbackContactInput">联系方式（选填，方便后续同步进展）</label>
         <input type="text" id="feedbackContactInput" maxlength="200" placeholder="微信号 / 邮箱 / 飞书等，可留空" oninput="onFeedbackInputChange()" />
       </div>
+      <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">
+        <label for="feedbackHpInput">Website</label>
+        <input type="text" id="feedbackHpInput" name="website" tabindex="-1" autocomplete="off" />
+      </div>
       <div id="feedbackVersionMeta" class="muted" style="font-size: 11px; margin-bottom: 4px;"></div>
       <div class="muted" style="font-size: 11px; line-height: 1.5; margin-bottom: 10px;">
         提交时会自动附带当前页面、版本号与浏览器类型以辅助排查，绝不含任何个人笔记内容或同步密钥。
@@ -1809,6 +1867,26 @@
           <button type="button" class="ar-icon-btn" onclick="toggleAnnualReportToc(false)">✕</button>
         </div>
         <div id="arTocList" class="ar-toc-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 高清图片长按保存预览弹窗（专治微信/小红书/手机内置浏览器下载拦截） -->
+  <div id="arImagePreviewModal" class="modal-backdrop hidden" style="z-index: 990;" onclick="if(event.target===this) closeAnnualImagePreviewModal()">
+    <div class="modal-card" style="max-width: 440px; max-height: 90vh; display: flex; flex-direction: column; gap: 10px;">
+      <div class="between" style="gap: 8px;">
+        <h2 id="arImagePreviewTitle" style="margin: 0; font-size: 15.5px;">🖼️ 高清图片已生成</h2>
+        <button type="button" class="ghost" style="padding: 4px 10px;" onclick="closeAnnualImagePreviewModal()">关闭</button>
+      </div>
+      <div class="muted" style="font-size: 12px; line-height: 1.55; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 7px 10px; border-radius: 8px;">
+        📱 <b>手机 / 微信 / 小红书用户：</b>直接<b>长按下方图片</b> → 选择「保存到相册」即可 100% 保存高清原图！
+      </div>
+      <div style="flex: 1; min-height: 0; overflow-y: auto; text-align: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px;">
+        <img id="arImagePreviewImg" src="" alt="年度报告高清导出图" style="max-width: 100%; height: auto; border-radius: 8px; box-shadow: 0 4px 16px rgba(15,23,42,0.12);" />
+      </div>
+      <div class="row" style="justify-content: flex-end; gap: 8px;">
+        <button type="button" id="arImagePreviewRetryDownloadBtn" class="secondary" onclick="retryAnnualImageDirectDownload()">⬇️ 直接下载原图</button>
+        <button type="button" onclick="closeAnnualImagePreviewModal()">完成</button>
       </div>
     </div>
   </div>

@@ -197,6 +197,7 @@
         body: JSON.stringify({
           content,
           contact,
+          website: (document.getElementById("feedbackHpInput")?.value || "").trim(),
           page: _detectCurrentPageContext(),
           userAgent: typeof navigator !== "undefined" ? (navigator.userAgent || "") : "",
           appVersion: _detectAppVersion()
